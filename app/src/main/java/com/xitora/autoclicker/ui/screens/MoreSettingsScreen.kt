@@ -1,515 +1,619 @@
 package com.xitora.autoclicker.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.BuildConfig
-import com.xitora.autoclicker.model.*
+import com.xitora.autoclicker.domain.ReportCalculator
+import com.xitora.autoclicker.model.AutoClickerDataState
+import com.xitora.autoclicker.model.BackupSnapshotMeta
+import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.components.AppUpdateUiState
-import com.xitora.autoclicker.ui.components.ConfirmActionDialog
-import com.xitora.autoclicker.ui.components.MiuixColorPickerDialog
-import com.xitora.autoclicker.ui.components.MiuixGlassIcon
-import com.xitora.autoclicker.ui.components.formatRgbHex
-import com.xitora.autoclicker.ui.theme.AutoClickerMotion
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.*
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
+import com.xitora.autoclicker.ui.components.tora.CollapsingTopBar
+import com.xitora.autoclicker.ui.components.tora.ConfirmActionDialog
+import com.xitora.autoclicker.ui.components.tora.ToraButton
+import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
+import com.xitora.autoclicker.ui.components.tora.ToraCard
+import com.xitora.autoclicker.ui.components.tora.ToraChip
+import com.xitora.autoclicker.ui.components.tora.ToraDialog
+import com.xitora.autoclicker.ui.components.tora.ToraDivider
+import com.xitora.autoclicker.ui.components.tora.ToraSegmentedTabs
+import com.xitora.autoclicker.ui.components.tora.ToraSwitch
+import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
+import com.xitora.autoclicker.ui.icons.ToraIcons
+import com.xitora.autoclicker.ui.theme.ToraTheme
+import com.xitora.autoclicker.ui.theme.elasticOverscroll
 
 @Composable
 fun MoreSettingsScreen(
     state: AutoClickerDataState,
-    isAccessibilityEnabled: Boolean,
-    scrollBehavior: ScrollBehavior,
+    snapshots: List<BackupSnapshotMeta>,
     updateUiState: AppUpdateUiState,
-    onOpenAccessibilitySettings: () -> Unit,
+    onBack: () -> Unit,
     onUpdateTheme: (ThemeOption) -> Unit,
-    onUpdateThemeColorStyle: (ThemeColorStyle) -> Unit,
-    onUpdateCustomKeyColor: (Long?) -> Unit,
-    onUpdateNavBarStyle: (NavBarStyle) -> Unit,
-    onUpdateWideDualLayout: (Boolean) -> Unit,
-    onUpdateTargetSizeDp: (Int) -> Unit,
+    onUpdateAmoled: (Boolean) -> Unit,
+    onUpdateTargetSize: (Int) -> Unit,
     onUpdateTargetOpacity: (Int) -> Unit,
-    onUpdateShowAntiBotZoneGuide: (Boolean) -> Unit,
+    onUpdateAntiBotGuide: (Boolean) -> Unit,
     onUpdateOverlayLocked: (Boolean) -> Unit,
     onUpdateKeepScreenOn: (Boolean) -> Unit,
     onUpdateMaxRunMinutes: (Int) -> Unit,
-    onUpdateBatteryStopPercent: (Int) -> Unit,
-    onUpdateVolumeKeyControl: (Boolean) -> Unit,
-    onUpdateAutoSwitchPresetByApp: (Boolean) -> Unit,
-    onExportJson: () -> String,
-    onImportJson: (String) -> Result<Unit>,
+    onUpdateBatteryStop: (Int) -> Unit,
+    onUpdateVolumeKey: (Boolean) -> Unit,
+    onUpdateAutoSwitchApp: (Boolean) -> Unit,
+    onCreateSnapshot: () -> Unit,
+    onRestoreSnapshot: (Long) -> Unit,
+    onExportAllJson: () -> String,
+    onImportAllJson: (String) -> Result<Unit>,
     onResetAllData: () -> Unit,
-    onCheckForUpdate: () -> Unit,
-    onNotify: (String) -> Unit,
-    topInset: Dp = 0.dp
+    onCheckUpdate: () -> Unit,
+    onFeedback: (String) -> Unit
 ) {
     val context = LocalContext.current
-    @Suppress("DEPRECATION")
-    val clipboardManager = LocalClipboardManager.current
+    val colors = ToraTheme.colors
+    val listState = rememberLazyListState()
+    val settings = state.settings
 
-    var showAppColorDialog by remember { mutableStateOf(false) }
-    var showOverlayStyleDialog by remember { mutableStateOf(false) }
-    var showPasteRestoreDialog by remember { mutableStateOf(false) }
+    val collapsedFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
+        }
+    }
+
+    var showLicenseDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshotMeta?>(null) }
 
-    val exportFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(onExportJson().toByteArray(Charsets.UTF_8))
-                }
-            }.onSuccess {
-                onNotify("JSON 백업 파일을 저장했습니다.")
-            }.onFailure {
-                onNotify("백업 파일 저장에 실패했습니다.")
-            }
+    val importFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("파일을 읽을 수 없습니다.")
+        }.onSuccess { raw ->
+            onImportAllJson(raw)
+                .onSuccess { onFeedback("전체 백업 JSON을 가져왔습니다.") }
+                .onFailure { onFeedback("가져오기 실패: ${it.message}") }
+        }.onFailure {
+            onFeedback("파일 읽기 오류: ${it.message}")
         }
     }
 
-    val importFileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    input.bufferedReader(Charsets.UTF_8).readText()
-                } ?: error("파일을 읽을 수 없습니다.")
-            }.fold(
-                onSuccess = { jsonText ->
-                    onImportJson(jsonText).onSuccess {
-                        onNotify("백업 데이터를 복원했습니다.")
-                    }.onFailure {
-                        onNotify("올바른 오토 클리커 백업 파일이 아닙니다.")
-                    }
-                },
-                onFailure = {
-                    onNotify("백업 파일 읽기에 실패했습니다.")
-                }
-            )
+    val exportFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(onExportAllJson().toByteArray(Charsets.UTF_8))
+            } ?: error("파일에 쓸 수 없습니다.")
+        }.onSuccess {
+            onFeedback("백업 JSON 파일을 저장했습니다.")
+        }.onFailure {
+            onFeedback("저장 오류: ${it.message}")
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val sidePad = ((maxWidth - 620.dp) / 2f).coerceAtLeast(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.canvas)
+    ) {
+        CollapsingTopBar(
+            title = "설정",
+            subtitle = "AutoClicker v${BuildConfig.VERSION_NAME} · ToraDS 2.0",
+            collapsedFraction = collapsedFraction,
+            onBackClick = onBack
+        )
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .overScrollVertical()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = PaddingValues(start = sidePad, end = sidePad, top = topInset + 8.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .elasticOverscroll(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                SmallTitle(text = "화면 · 테마 설정")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    val options = ThemeOption.entries
-                    OverlayDropdownPreference(
-                        title = "테마 모드",
-                        summary = state.settings.themeOption.label,
-                        items = options.map { it.label },
-                        selectedIndex = options.indexOf(state.settings.themeOption),
-                        onSelectedIndexChange = { onUpdateTheme(options[it]) },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Theme, MiuixTheme.colorScheme.primary)
+            // 1) 화면 및 테마 (Light / Dark / AMOLED Pure Black)
+            item(key = "section_theme") {
+                SettingsSectionHeader("화면 및 테마")
+                Spacer(Modifier.height(8.dp))
+                ToraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BasicText(
+                                text = "테마 모드",
+                                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                            )
+                            ToraSegmentedTabs(
+                                tabs = listOf("시스템", "라이트", "다크"),
+                                selectedIndex = settings.themeOption.ordinal,
+                                onSelect = { onUpdateTheme(ThemeOption.entries[it]) }
+                            )
                         }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    val colorStyles = ThemeColorStyle.entries
-                    val colorStyle = state.settings.resolvedColorStyle()
-                    OverlayDropdownPreference(
-                        title = "테마 컬러 스타일",
-                        summary = colorStyle.label,
-                        items = colorStyles.map { it.label },
-                        selectedIndex = colorStyles.indexOf(colorStyle),
-                        onSelectedIndexChange = { index ->
-                            val chosen = colorStyles[index]
-                            onUpdateThemeColorStyle(chosen)
-                            onNotify("테마 컬러가 '${chosen.label}'으로 적용되었습니다")
-                        },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Favorites, Color(0xFF7C5CFF))
-                        }
-                    )
-                    AnimatedVisibility(
-                        visible = colorStyle == ThemeColorStyle.CUSTOM,
-                        enter = AutoClickerMotion.expandEnter(),
-                        exit = AutoClickerMotion.shrinkExit()
-                    ) {
-                        val previewHex = state.settings.customKeyColorHex ?: 0xFF3482FF
-                        Column {
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(
-                                title = "커스텀 포인트 색상 지정",
-                                summary = "현재 ${formatRgbHex(previewHex)} 적용 중 · 탭하여 변경",
-                                onClick = { showAppColorDialog = true },
-                                startAction = {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(end = 8.dp)
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(previewHex))
-                                            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.16f), CircleShape)
+                        ToraDivider()
+                        SettingSwitchRow(
+                            title = "AMOLED 순수 블랙",
+                            subtitle = "다크 모드에서 배경을 #000000 순수 블랙으로 표시합니다.",
+                            checked = settings.amoledBlackEnabled,
+                            onCheckedChange = onUpdateAmoled
+                        )
+                    }
+                }
+            }
+
+            // 2) 오버레이 표시 및 타겟
+            item(key = "section_overlay") {
+                SettingsSectionHeader("오버레이 표시")
+                Spacer(Modifier.height(8.dp))
+                ToraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BasicText(
+                                    text = "타겟 크기",
+                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                )
+                                BasicText(
+                                    text = "${settings.targetSizeDp}dp",
+                                    style = ToraTheme.typography.code.copy(color = colors.brand)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(38, 46, 54, 64).forEach { sz ->
+                                    ToraChip(
+                                        label = "${sz}dp",
+                                        selected = settings.targetSizeDp == sz,
+                                        onClick = { onUpdateTargetSize(sz) }
                                     )
                                 }
+                            }
+                        }
+                        ToraDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BasicText(
+                                    text = "타겟 투명도",
+                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                )
+                                BasicText(
+                                    text = "${settings.targetOpacityPercent}%",
+                                    style = ToraTheme.typography.code.copy(color = colors.brand)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(50, 75, 92, 100).forEach { pct ->
+                                    ToraChip(
+                                        label = "$pct%",
+                                        selected = settings.targetOpacityPercent == pct,
+                                        onClick = { onUpdateTargetOpacity(pct) }
+                                    )
+                                }
+                            }
+                        }
+                        ToraDivider()
+                        SettingSwitchRow(
+                            title = "안티봇 반경 가이드 표시",
+                            subtitle = "랜덤 클릭 범위를 점선 원으로 표시합니다.",
+                            checked = settings.showAntiBotZoneGuide,
+                            onCheckedChange = onUpdateAntiBotGuide
+                        )
+                        ToraDivider()
+                        SettingSwitchRow(
+                            title = "오버레이 타겟 잠금",
+                            subtitle = "실수로 타겟 위치가 드래그되지 않도록 잠급니다.",
+                            checked = settings.isOverlayLocked,
+                            onCheckedChange = onUpdateOverlayLocked
+                        )
+                    }
+                }
+            }
+
+            // 3) 안전 및 제어
+            item(key = "section_safety") {
+                SettingsSectionHeader("안전 및 제어")
+                Spacer(Modifier.height(8.dp))
+                ToraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        SettingSwitchRow(
+                            title = "실행 중 화면 켜짐 유지",
+                            subtitle = "자동 클릭 동안 화면 절전을 방지합니다.",
+                            checked = settings.keepScreenOnWhileRunning,
+                            onCheckedChange = onUpdateKeepScreenOn
+                        )
+                        ToraDivider()
+                        SettingSwitchRow(
+                            title = "볼륨키 두 번 눌러 제어",
+                            subtitle = "볼륨↓ 2회: 시작/정지 · 볼륨↑ 2회: 타겟 잠금",
+                            checked = settings.volumeKeyControlEnabled,
+                            onCheckedChange = onUpdateVolumeKey
+                        )
+                        ToraDivider()
+                        SettingSwitchRow(
+                            title = "앱별 자동 프리셋 전환",
+                            subtitle = "연결된 앱이 열리면 해당 프리셋을 자동으로 불러옵니다.",
+                            checked = settings.autoSwitchPresetByApp,
+                            onCheckedChange = onUpdateAutoSwitchApp
+                        )
+                        ToraDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BasicText(
+                                    text = "최대 연속 실행 시간",
+                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                )
+                                BasicText(
+                                    text = if (settings.maxRunMinutes <= 0) "제한 없음" else "${settings.maxRunMinutes}분",
+                                    style = ToraTheme.typography.code.copy(color = colors.brand)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(0 to "없음", 30 to "30분", 60 to "60분", 180 to "3시간").forEach { (m, label) ->
+                                    ToraChip(
+                                        label = label,
+                                        selected = settings.maxRunMinutes == m,
+                                        onClick = { onUpdateMaxRunMinutes(m) }
+                                    )
+                                }
+                            }
+                        }
+                        ToraDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                BasicText(
+                                    text = "배터리 보호 자동 중지",
+                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                )
+                                BasicText(
+                                    text = if (settings.batteryStopPercent <= 0) "사용 안 함" else "${settings.batteryStopPercent}% 이하",
+                                    style = ToraTheme.typography.code.copy(color = colors.brand)
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(0 to "끔", 15 to "15%", 20 to "20%", 30 to "30%").forEach { (p, label) ->
+                                    ToraChip(
+                                        label = label,
+                                        selected = settings.batteryStopPercent == p,
+                                        onClick = { onUpdateBatteryStop(p) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4) 데이터 · SQLite 7-스냅샷 백업
+            item(key = "section_data") {
+                SettingsSectionHeader("데이터 · 자동 스냅샷 (최근 7개)")
+                Spacer(Modifier.height(8.dp))
+                ToraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToraButton(
+                                text = "스냅샷 저장",
+                                icon = ToraIcons.Database,
+                                style = ToraButtonStyle.TONAL,
+                                height = 40.dp,
+                                onClick = onCreateSnapshot,
+                                modifier = Modifier.weight(1f)
+                            )
+                            ToraButton(
+                                text = "JSON 내보내기",
+                                icon = ToraIcons.Export,
+                                style = ToraButtonStyle.SECONDARY,
+                                height = 40.dp,
+                                onClick = {
+                                    exportFileLauncher.launch("autoclicker_backup_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.json")
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ToraButton(
+                                text = "JSON 파일 가져오기",
+                                icon = ToraIcons.FolderOpen,
+                                style = ToraButtonStyle.SECONDARY,
+                                height = 40.dp,
+                                onClick = { importFileLauncher.launch(arrayOf("application/json", "text/*")) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ToraButton(
+                                text = "초기화",
+                                icon = ToraIcons.Trash,
+                                style = ToraButtonStyle.DESTRUCTIVE,
+                                height = 40.dp,
+                                onClick = { showResetConfirm = true },
+                                modifier = Modifier.weight(0.7f)
+                            )
+                        }
+
+                        ToraDivider()
+                        if (snapshots.isEmpty()) {
+                            BasicText(
+                                text = "저장된 로컬 스냅샷이 없습니다.",
+                                style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                snapshots.forEach { snap ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(colors.surfaceSecondary)
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            BasicText(
+                                                text = snap.reason,
+                                                style = ToraTheme.typography.labelLarge.copy(color = colors.textPrimary),
+                                                maxLines = 1
+                                            )
+                                            BasicText(
+                                                text = "${ReportCalculator.formatShortDateTime(snap.createdAtMs)} · 프리셋 ${snap.presetCount}개 · 이력 ${snap.runCount}건",
+                                                style = ToraTheme.typography.code.copy(color = colors.textTertiary)
+                                            )
+                                        }
+                                        ToraButton(
+                                            text = "복원",
+                                            style = ToraButtonStyle.TONAL,
+                                            height = 30.dp,
+                                            contentPadding = PaddingValues(horizontal = 10.dp),
+                                            onClick = { pendingRestoreSnapshot = snap }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5) 앱 정보 & 오픈소스 라이선스
+            item(key = "section_about") {
+                SettingsSectionHeader("앱 정보")
+                Spacer(Modifier.height(8.dp))
+                ToraCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onCheckUpdate)
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                BasicText(
+                                    text = "버전 v${BuildConfig.VERSION_NAME}",
+                                    style = ToraTheme.typography.titleSmall.copy(
+                                        color = colors.textPrimary,
+                                        fontFeatureSettings = "tnum"
+                                    )
+                                )
+                                BasicText(
+                                    text = updateUiState.lastStatusNote ?: "탭하여 최신 업데이트 확인",
+                                    style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+                                )
+                            }
+                            ToraDuotoneIcon(
+                                icon = ToraIcons.Refresh,
+                                tint = colors.brand,
+                                size = 20.dp
+                            )
+                        }
+                        ToraDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showLicenseDialog = true }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                BasicText(
+                                    text = "오픈소스 라이선스",
+                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                )
+                                BasicText(
+                                    text = "Solar Icons · Wanted Sans · ZXing · Jetpack Compose",
+                                    style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+                                )
+                            }
+                            ToraDuotoneIcon(
+                                icon = ToraIcons.ChevronRight,
+                                tint = colors.textTertiary,
+                                size = 18.dp
+                            )
+                        }
+                        ToraDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("app_backup", onExportAllJson()))
+                                    onFeedback("전체 백업 JSON을 클립보드에 복사했습니다.")
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            BasicText(
+                                text = "백업 JSON 클립보드 복사",
+                                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                            )
+                            ToraDuotoneIcon(
+                                icon = ToraIcons.Copy,
+                                tint = colors.textTertiary,
+                                size = 18.dp
                             )
                         }
                     }
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    val navStyles = NavBarStyle.entries
-                    val navStyle = state.settings.resolvedNavBarStyle()
-                    OverlayDropdownPreference(
-                        title = "인터페이스 스타일",
-                        summary = navStyle.label,
-                        items = navStyles.map { it.label },
-                        selectedIndex = navStyles.indexOf(navStyle),
-                        onSelectedIndexChange = { index ->
-                            val chosen = navStyles[index]
-                            onUpdateNavBarStyle(chosen)
-                            onNotify("인터페이스 스타일이 '${chosen.label}'으로 적용되었습니다")
-                        },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Tune, Color(0xFF14B8A6))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "대화면 듀얼 칼럼 보기",
-                        summary = "태블릿·폴더블에서 좌우 2단 분할 표시",
-                        checked = state.settings.wideDualLayoutEnabled,
-                        onCheckedChange = { enabled ->
-                            onUpdateWideDualLayout(enabled)
-                            onNotify(
-                                if (enabled) "넓은 화면에서 듀얼 칼럼 레이아웃이 활성화되었습니다"
-                                else "대화면에서도 중앙 단일 보기로 표시됩니다"
-                            )
-                        },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.ScreenMirroring, Color(0xFF3B82F6))
-                        }
-                    )
-                }
-            }
-
-            item {
-                SmallTitle(text = "접근성 서비스 · 오버레이 외형")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
-                        title = "접근성 권한 상태",
-                        summary = if (isAccessibilityEnabled) {
-                            "활성화됨 · 오버레이 및 자동 터치 사용 가능"
-                        } else {
-                            "비활성화됨 · 탭하여 안드로이드 접근성 설정 열기"
-                        },
-                        onClick = onOpenAccessibilitySettings,
-                        startAction = {
-                            PreferenceStartIcon(
-                                MiuixIcons.Settings,
-                                if (isAccessibilityEnabled) Color(0xFF10B981) else Color(0xFFF59E0B)
-                            )
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    ArrowPreference(
-                        title = "타겟 과녁 크기 · 투명도",
-                        summary = "크기 ${state.settings.targetSizeDp}dp · 불투명도 ${state.settings.targetOpacityPercent}%",
-                        onClick = { showOverlayStyleDialog = true },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Location, Color(0xFF3482FF))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "봇 방지 랜덤 영역 점선 원 표시",
-                        summary = "랜덤 클릭 활성화 시 타겟 주위에 점선 가이드를 표시",
-                        checked = state.settings.showAntiBotZoneGuide,
-                        onCheckedChange = onUpdateShowAntiBotZoneGuide,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Stopwatch, Color(0xFF06B6D4))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "오버레이 타겟 위치 잠금",
-                        summary = "화면에 배치된 타겟을 실수로 이동·터치하지 않도록 잠급니다",
-                        checked = state.settings.isOverlayLocked,
-                        onCheckedChange = onUpdateOverlayLocked,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Lock, Color(0xFFF59E0B))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "실행 중 화면 켜짐 유지",
-                        summary = "자동 터치 실행 동안 화면이 자동으로 꺼지지 않도록 유지",
-                        checked = state.settings.keepScreenOnWhileRunning,
-                        onCheckedChange = onUpdateKeepScreenOn,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Play, Color(0xFF10B981))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    val maxRunOptions = listOf(0 to "제한 없음", 30 to "30분", 60 to "1시간", 120 to "2시간", 240 to "4시간")
-                    OverlayDropdownPreference(
-                        title = "최대 연속 실행 안전 정지",
-                        summary = maxRunOptions.firstOrNull { it.first == state.settings.maxRunMinutes }?.second
-                            ?: "${state.settings.maxRunMinutes}분",
-                        items = maxRunOptions.map { it.second },
-                        selectedIndex = maxRunOptions.indexOfFirst { it.first == state.settings.maxRunMinutes }.coerceAtLeast(0),
-                        onSelectedIndexChange = { idx -> onUpdateMaxRunMinutes(maxRunOptions[idx].first) },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Stopwatch, Color(0xFF7C5CFF))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    val batteryOptions = listOf(0 to "사용 안 함", 10 to "10% 이하", 15 to "15% 이하", 20 to "20% 이하", 30 to "30% 이하")
-                    OverlayDropdownPreference(
-                        title = "배터리 부족 시 자동 정지",
-                        summary = batteryOptions.firstOrNull { it.first == state.settings.batteryStopPercent }?.second
-                            ?: "${state.settings.batteryStopPercent}% 이하",
-                        items = batteryOptions.map { it.second },
-                        selectedIndex = batteryOptions.indexOfFirst { it.first == state.settings.batteryStopPercent }.coerceAtLeast(0),
-                        onSelectedIndexChange = { idx -> onUpdateBatteryStopPercent(batteryOptions[idx].first) },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Settings, Color(0xFFF59E0B))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "볼륨키 단축 제어",
-                        summary = "오버레이 표시 중 볼륨- 2연타: 시작/일시정지 · 볼륨+ 2연타: 잠금",
-                        checked = state.settings.volumeKeyControlEnabled,
-                        onCheckedChange = onUpdateVolumeKeyControl,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Tune, Color(0xFF06B6D4))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    SwitchPreference(
-                        title = "앱 실행 시 프리셋 자동 전환",
-                        summary = "프리셋에 연동한 앱이 열리면 자동으로 오버레이와 프리셋을 전환",
-                        checked = state.settings.autoSwitchPresetByApp,
-                        onCheckedChange = onUpdateAutoSwitchPresetByApp,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Favorites, Color(0xFF7C5CFF))
-                        }
-                    )
-                }
-            }
-
-            item {
-                SmallTitle(text = "백업 및 데이터")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
-                        title = "JSON 백업 내보내기",
-                        onClick = {
-                            val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-                            exportFileLauncher.launch("autoclicker-backup-$today.json")
-                        },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Backup, Color(0xFF3482FF))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    ArrowPreference(
-                        title = "JSON 백업 가져오기",
-                        onClick = {
-                            importFileLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                        },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Import, Color(0xFF10B981))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    ArrowPreference(
-                        title = "클립보드 백업 · 복원",
-                        onClick = { showPasteRestoreDialog = true },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Copy, Color(0xFF06B6D4))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    ArrowPreference(
-                        title = "모든 데이터 초기화",
-                        summary = "테마·기본 설정은 유지됩니다",
-                        onClick = { showResetConfirm = true },
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Reset, MiuixTheme.colorScheme.error)
-                        }
-                    )
-                }
-            }
-
-            item {
-                SmallTitle(text = "앱 정보 및 업데이트")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
-                        title = "앱 업데이트 확인",
-                        summary = when {
-                            updateUiState.isChecking -> "확인 중"
-                            !updateUiState.lastStatusNote.isNullOrBlank() -> "v${BuildConfig.VERSION_NAME} · ${updateUiState.lastStatusNote}"
-                            else -> "v${BuildConfig.VERSION_NAME}"
-                        },
-                        onClick = onCheckForUpdate,
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Store, Color(0xFF3B82F6))
-                        }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    BasicComponent(
-                        title = "AutoClicker",
-                        summary = "v${BuildConfig.VERSION_NAME}",
-                        startAction = {
-                            PreferenceStartIcon(MiuixIcons.Info, Color(0xFF64748B))
-                        }
-                    )
                 }
             }
         }
     }
 
-    MiuixColorPickerDialog(
-        show = showAppColorDialog,
-        title = "커스텀 테마 포인트 색상 선택",
-        initialColorHex = state.settings.customKeyColorHex ?: 0xFF3482FF,
-        onDismiss = { showAppColorDialog = false },
-        onConfirm = { chosenHex ->
-            onUpdateCustomKeyColor(chosenHex)
-            onNotify("커스텀 포인트 색상이 ${formatRgbHex(chosenHex)}로 적용되었습니다.")
-        }
-    )
-
-    OverlayDialog(
-        show = showOverlayStyleDialog,
-        title = "타겟 과녁 크기 및 투명도",
-        onDismissRequest = { showOverlayStyleDialog = false }
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "과녁 크기: ${state.settings.targetSizeDp}dp",
-                style = MiuixTheme.textStyles.body2.copy(fontFeatureSettings = "tnum")
-            )
-            Slider(
-                value = state.settings.targetSizeDp.toFloat(),
-                onValueChange = { onUpdateTargetSizeDp(it.roundToInt()) },
-                valueRange = 34f..72f,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = "과녁 불투명도: ${state.settings.targetOpacityPercent}%",
-                style = MiuixTheme.textStyles.body2.copy(fontFeatureSettings = "tnum")
-            )
-            Slider(
-                value = state.settings.targetOpacityPercent.toFloat(),
-                onValueChange = { onUpdateTargetOpacity(it.roundToInt()) },
-                valueRange = 30f..100f,
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                text = "완료",
-                onClick = { showOverlayStyleDialog = false },
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-
-    var pasteJson by remember(showPasteRestoreDialog) { mutableStateOf("") }
-    OverlayDialog(
-        show = showPasteRestoreDialog,
-        title = "클립보드 JSON 백업 / 복원",
-        onDismissRequest = { showPasteRestoreDialog = false }
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextButton(
-                text = "현재 데이터 JSON 클립보드로 복사",
-                onClick = {
-                    clipboardManager.setText(AnnotatedString(onExportJson()))
-                    onNotify("백업 JSON을 클립보드에 복사했습니다.")
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            HorizontalDivider()
-            TextField(
-                value = pasteJson,
-                onValueChange = { pasteJson = it },
-                label = "복원할 JSON 텍스트 붙여넣기",
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(text = "취소", onClick = { showPasteRestoreDialog = false }, modifier = Modifier.weight(1f))
-                TextButton(
-                    text = "복원 실행",
-                    onClick = {
-                        onImportJson(pasteJson).onSuccess {
-                            showPasteRestoreDialog = false
-                            onNotify("클립보드 데이터로 복원을 완료했습니다.")
-                        }.onFailure {
-                            onNotify("유효한 JSON 형식이 아닙니다.")
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.weight(1f)
+    if (showLicenseDialog) {
+        ToraDialog(
+            onDismissRequest = { showLicenseDialog = false },
+            title = "오픈소스 라이선스",
+            subtitle = "AutoClicker v${BuildConfig.VERSION_NAME}에 포함된 오픈소스 및 에셋",
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LicenseRow("Solar Icons (Bold Duotone)", "CC BY 4.0", "2-layer duotone icon system")
+                    ToraDivider()
+                    LicenseRow("Wanted Sans", "SIL Open Font License 1.1", "Copyright (c) Wanted Lab, Inc.")
+                    ToraDivider()
+                    LicenseRow("ZXing Core", "Apache License 2.0", "QR code matrix encoding")
+                    ToraDivider()
+                    LicenseRow("Jetpack Compose & Kotlinx", "Apache License 2.0", "Google / JetBrains")
+                }
+            },
+            footer = {
+                ToraButton(
+                    text = "닫기",
+                    style = ToraButtonStyle.PRIMARY,
+                    onClick = { showLicenseDialog = false },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
-        }
+        )
     }
 
-    ConfirmActionDialog(
-        show = showResetConfirm,
-        title = "전체 데이터 초기화",
-        summary = "저장된 모든 타겟 설정과 프리셋이 초기화됩니다. 계속할까요?",
-        confirmText = "초기화",
-        isDestructive = true,
-        onDismiss = { showResetConfirm = false },
-        onConfirm = {
-            onResetAllData()
-            onNotify("모든 데이터가 초기화되었습니다.")
-        }
+    pendingRestoreSnapshot?.let { snap ->
+        ConfirmActionDialog(
+            title = "스냅샷 복원",
+            message = "'${snap.reason}' (${ReportCalculator.formatShortDateTime(snap.createdAtMs)}) 시점으로 데이터를 복원합니다.",
+            confirmText = "복원",
+            onConfirm = { onRestoreSnapshot(snap.id) },
+            onDismiss = { pendingRestoreSnapshot = null }
+        )
+    }
+
+    if (showResetConfirm) {
+        ConfirmActionDialog(
+            title = "전체 데이터 초기화",
+            message = "저장된 모든 프리셋과 워크스페이스 설정이 초기화됩니다. 초기화 직전 자동 스냅샷이 저장됩니다.",
+            confirmText = "초기화",
+            isDestructive = true,
+            onConfirm = onResetAllData,
+            onDismiss = { showResetConfirm = false }
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    BasicText(
+        text = title,
+        style = ToraTheme.typography.labelLarge.copy(
+            color = ToraTheme.colors.textTertiary,
+            fontWeight = FontWeight.SemiBold
+        ),
+        modifier = Modifier.padding(horizontal = 4.dp)
     )
 }
 
 @Composable
-private fun PreferenceStartIcon(
-    icon: ImageVector,
-    accentColor: Color
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    MiuixGlassIcon(
-        icon = icon,
-        contentDescription = null,
-        accentColor = accentColor,
-        modifier = Modifier.padding(end = 6.dp),
-        size = 38.dp,
-        iconSize = 18.dp,
-        cornerRadius = 11.dp
-    )
+    val colors = ToraTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(
+                text = title,
+                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+            )
+            BasicText(
+                text = subtitle,
+                style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+            )
+        }
+        ToraSwitch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun LicenseRow(name: String, license: String, note: String) {
+    val colors = ToraTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicText(
+                text = name,
+                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+            )
+            BasicText(
+                text = license,
+                style = ToraTheme.typography.labelSmall.copy(color = colors.brand)
+            )
+        }
+        BasicText(
+            text = note,
+            style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+        )
+    }
 }

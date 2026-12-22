@@ -33,6 +33,8 @@ class AutoClickAccessibilityService : AccessibilityService() {
     private var clickJob: Job? = null
     private var tickerJob: Job? = null
     private var completedCycles = 0L
+    private var runStartedEpochMs = 0L
+    private var runStartedRealtimeMs = 0L
     private var lastVolDownPressMs = 0L
     private var lastVolUpPressMs = 0L
     private var lastAutoSwitchedPkg: String? = null
@@ -201,6 +203,8 @@ class AutoClickAccessibilityService : AccessibilityService() {
         overlayController.dismissModal()
         completedCycles = 0L
         val startRealtime = SystemClock.elapsedRealtime()
+        runStartedRealtimeMs = startRealtime
+        runStartedEpochMs = System.currentTimeMillis()
 
         stateHolder.updateRuntime {
             it.copy(
@@ -228,18 +232,18 @@ class AutoClickAccessibilityService : AccessibilityService() {
                     ClickMode.SCENARIO -> data.scenarioConfig
                 }
                 if (ClickEngineCalculator.shouldStopByRepeatRule(cfg, completedCycles, elapsed)) {
-                    stopClicking()
+                    stopClicking("반복 규칙 완료")
                     break
                 }
                 if (data.settings.maxRunMinutes > 0 && elapsed >= data.settings.maxRunMinutes * 60_000L) {
-                    stopClicking()
+                    stopClicking("최대 실행 시간 도달")
                     break
                 }
                 if (data.settings.batteryStopPercent > 0) {
                     val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
                     val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
                     if (pct in 1..data.settings.batteryStopPercent) {
-                        stopClicking()
+                        stopClicking("배터리 보호 중지")
                         break
                     }
                 }
@@ -656,11 +660,33 @@ class AutoClickAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun stopClicking() {
+    fun stopClicking(reason: String = "사용자 중지") {
+        val wasClicking = ::stateHolder.isInitialized && stateHolder.runtime.value.isClicking
+        val snapshotRuntime = if (::stateHolder.isInitialized) stateHolder.runtime.value else null
         clickJob?.cancel()
         clickJob = null
         tickerJob?.cancel()
         tickerJob = null
+        if (wasClicking && snapshotRuntime != null) {
+            val endEpoch = System.currentTimeMillis()
+            val durationMs = if (runStartedRealtimeMs > 0L) {
+                (SystemClock.elapsedRealtime() - runStartedRealtimeMs).coerceAtLeast(0L)
+            } else snapshotRuntime.elapsedMs
+            if (durationMs >= 300L || snapshotRuntime.clickCount > 0L) {
+                stateHolder.recordExecutionRun(
+                    mode = snapshotRuntime.activeMode,
+                    presetId = snapshotRuntime.activePresetId,
+                    startedAtMs = if (runStartedEpochMs > 0L) runStartedEpochMs else (endEpoch - durationMs),
+                    endedAtMs = endEpoch,
+                    durationMs = durationMs,
+                    totalClicks = snapshotRuntime.clickCount,
+                    completedCycles = completedCycles,
+                    stopReason = reason
+                )
+            }
+            runStartedEpochMs = 0L
+            runStartedRealtimeMs = 0L
+        }
         if (::stateHolder.isInitialized) {
             stateHolder.updateRuntime { it.copy(isClicking = false) }
         }

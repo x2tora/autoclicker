@@ -339,7 +339,7 @@ class FloatingControlPanelView(
             setOnClickListener { onToggleRunClick() }
         }
 
-        val textColor = Color.parseColor("#24527A")
+        val textColor = Color.parseColor("#2563EB")
         elapsedLabel = TextView(context).apply {
             text = "00:00"
             setTextColor(textColor)
@@ -459,7 +459,7 @@ class FloatingControlPanelView(
         } else {
             bg?.setColor(Color.argb(246, 250, 251, 253))
             bg?.setStroke(context.dpToPxInt(1f), Color.argb(32, 36, 82, 122))
-            val labelCol = Color.parseColor("#24527A")
+            val labelCol = Color.parseColor("#2563EB")
             elapsedLabel.setTextColor(labelCol)
             repeatLabel.setTextColor(labelCol)
             countLabel.setTextColor(labelCol)
@@ -554,12 +554,12 @@ class FloatingControlPanelView(
                 IconKind.CLOSE -> {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = context.dpToPx(3.0f)
-                    paint.color = customTint ?: Color.parseColor("#24527A")
+                    paint.color = customTint ?: Color.parseColor("#2563EB")
                     canvas.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
                     canvas.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
                 }
                 IconKind.SETTINGS -> {
-                    paint.color = customTint ?: Color.parseColor("#24527A")
+                    paint.color = customTint ?: Color.parseColor("#2563EB")
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = context.dpToPx(2.3f)
                     val gearR = r * 0.78f
@@ -580,7 +580,7 @@ class FloatingControlPanelView(
                 IconKind.ADD -> {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = context.dpToPx(3.3f)
-                    paint.color = Color.parseColor("#3D9BE9")
+                    paint.color = Color.parseColor("#3B82F6")
                     canvas.drawLine(cx - r, cy, cx + r, cy, paint)
                     canvas.drawLine(cx, cy - r, cx, cy + r, paint)
                 }
@@ -592,7 +592,7 @@ class FloatingControlPanelView(
                 }
                 IconKind.LOCK -> {
                     val activeAmber = Color.parseColor("#F59E0B")
-                    val col = if (isActive) activeAmber else (customTint ?: Color.parseColor("#24527A"))
+                    val col = if (isActive) activeAmber else (customTint ?: Color.parseColor("#2563EB"))
                     paint.color = col
                     val bodyW = r * 1.55f
                     val bodyH = r * 1.15f
@@ -633,7 +633,7 @@ class FloatingControlPanelView(
                 IconKind.COLLAPSE -> {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = context.dpToPx(2.3f)
-                    paint.color = customTint ?: Color.parseColor("#24527A")
+                    paint.color = customTint ?: Color.parseColor("#2563EB")
                     val dx = r * 0.72f
                     val dy = r * 0.40f
                     if (isActive) {
@@ -725,8 +725,8 @@ object OverlayModalFactory {
         onCancel: () -> Unit,
         onSave: (ClickTimingConfig) -> Unit
     ): View {
-        val bgColor = if (isDark) Color.parseColor("#1C1C1E") else Color.parseColor("#FFFFFF")
-        val cardSurface = if (isDark) Color.parseColor("#262629") else Color.parseColor("#F4F6FA")
+        val bgColor = if (isDark) Color.parseColor("#161922") else Color.parseColor("#FFFFFF")
+        val cardSurface = if (isDark) Color.parseColor("#202430") else Color.parseColor("#F2F4F6")
         val textPrimary = if (isDark) Color.parseColor("#F2F2F5") else Color.parseColor("#181C24")
         val textSecondary = if (isDark) Color.parseColor("#9A9AA0") else Color.parseColor("#636D7E")
         val primaryBlue = Color.parseColor("#3482FF")
@@ -1146,8 +1146,8 @@ object OverlayModalFactory {
         onCancel: () -> Unit,
         onSave: (ScenarioStep) -> Unit
     ): View {
-        val bgColor = if (isDark) Color.parseColor("#1C1C1E") else Color.parseColor("#FFFFFF")
-        val cardSurface = if (isDark) Color.parseColor("#262629") else Color.parseColor("#F4F6FA")
+        val bgColor = if (isDark) Color.parseColor("#161922") else Color.parseColor("#FFFFFF")
+        val cardSurface = if (isDark) Color.parseColor("#202430") else Color.parseColor("#F2F4F6")
         val textPrimary = if (isDark) Color.parseColor("#F2F2F5") else Color.parseColor("#181C24")
         val textSecondary = if (isDark) Color.parseColor("#9A9AA0") else Color.parseColor("#636D7E")
         val primaryBlue = Color.parseColor("#3482FF")
@@ -1419,8 +1419,8 @@ object OverlayModalFactory {
         onSaveCropRect: (Rect, Boolean) -> Unit,
         onCancel: () -> Unit
     ): View {
-        val bgColor = if (isDark) Color.parseColor("#1C1C1E") else Color.parseColor("#FFFFFF")
-        val cardSurface = if (isDark) Color.parseColor("#262629") else Color.parseColor("#F4F6FA")
+        val bgColor = if (isDark) Color.parseColor("#161922") else Color.parseColor("#FFFFFF")
+        val cardSurface = if (isDark) Color.parseColor("#202430") else Color.parseColor("#F2F4F6")
         val textPrimary = if (isDark) Color.parseColor("#F2F2F5") else Color.parseColor("#181C24")
         val textSecondary = if (isDark) Color.parseColor("#9A9AA0") else Color.parseColor("#636D7E")
         val primaryBlue = Color.parseColor("#3482FF")
@@ -1635,7 +1635,7 @@ object OverlayModalFactory {
         isDark: Boolean,
         onDismiss: () -> Unit
     ): View {
-        val bgColor = if (isDark) Color.parseColor("#1C1C1E") else Color.parseColor("#FFFFFF")
+        val bgColor = if (isDark) Color.parseColor("#161922") else Color.parseColor("#FFFFFF")
         val textPrimary = if (isDark) Color.parseColor("#F2F2F5") else Color.parseColor("#181C24")
         val textSecondary = if (isDark) Color.parseColor("#9A9AA0") else Color.parseColor("#636D7E")
         val matched = result?.matched == true
@@ -1728,8 +1728,8 @@ object OverlayModalFactory {
         onFinish: (List<RecordedTouchEvent>) -> Unit,
         onCancel: () -> Unit
     ): View {
-        val bgColor = if (isDark) Color.parseColor("#1C1C1E") else Color.parseColor("#FFFFFF")
-        val cardSurface = if (isDark) Color.parseColor("#262629") else Color.parseColor("#F4F6FA")
+        val bgColor = if (isDark) Color.parseColor("#161922") else Color.parseColor("#FFFFFF")
+        val cardSurface = if (isDark) Color.parseColor("#202430") else Color.parseColor("#F2F4F6")
         val textPrimary = if (isDark) Color.parseColor("#F2F2F5") else Color.parseColor("#181C24")
         val textSecondary = if (isDark) Color.parseColor("#9A9AA0") else Color.parseColor("#636D7E")
         val primaryBlue = Color.parseColor("#3482FF")

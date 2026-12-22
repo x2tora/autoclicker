@@ -13,8 +13,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalView
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,24 +30,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        val splashDeadlineMs = SystemClock.elapsedRealtime() + if (savedInstanceState == null) 650L else 0L
+        val splashDeadlineMs = SystemClock.elapsedRealtime() + if (savedInstanceState == null) 520L else 0L
         splashScreen.setKeepOnScreenCondition {
             SystemClock.elapsedRealtime() < splashDeadlineMs
         }
         splashScreen.setOnExitAnimationListener { splashViewProvider ->
             val interpolator = DecelerateInterpolator(1.6f)
             val containerFade = ObjectAnimator.ofFloat(splashViewProvider.view, View.ALPHA, 1f, 0f).apply {
-                duration = 320L
+                duration = 280L
                 this.interpolator = interpolator
             }
             val animators = mutableListOf<android.animation.Animator>(containerFade)
             runCatching { splashViewProvider.iconView }.getOrNull()?.let { icon ->
-                animators += ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 1.08f).apply {
-                    duration = 320L
+                animators += ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 1.06f).apply {
+                    duration = 280L
                     this.interpolator = interpolator
                 }
-                animators += ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 1.08f).apply {
-                    duration = 320L
+                animators += ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 1.06f).apply {
+                    duration = 280L
                     this.interpolator = interpolator
                 }
             }
@@ -71,23 +73,28 @@ class MainActivity : ComponentActivity() {
                 viewModel.refreshPermissions()
             }
 
+            val view = LocalView.current
             LaunchedEffect(effectiveDark) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT
-                    ) { effectiveDark },
-                    navigationBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT
-                    ) { effectiveDark }
+                    statusBarStyle = if (effectiveDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (effectiveDark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    }
                 )
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !effectiveDark
+                controller.isAppearanceLightNavigationBars = !effectiveDark
             }
 
             AutoClickerTheme(
                 themeOption = state.settings.themeOption,
-                colorStyle = state.settings.resolvedColorStyle(),
-                customKeyColorHex = state.settings.customKeyColorHex
+                amoledBlackEnabled = state.settings.amoledBlackEnabled
             ) {
                 MainScaffoldScreen(viewModel = viewModel)
             }

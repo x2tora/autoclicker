@@ -12,8 +12,8 @@ android {
         applicationId = "com.xitora.autoclicker"
         minSdk = 24
         targetSdk = 36
-        versionCode = 25
-        versionName = "3.0.1"
+        versionCode = 26
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -83,14 +83,17 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
-    // 100% Miuix UI System (Zero Material3/Material dependencies)
-    implementation(libs.miuix.ui)
-    implementation(libs.miuix.preference)
-    implementation(libs.miuix.blur)
-    implementation(libs.miuix.squircle)
-    implementation(libs.miuix.icons)
-    implementation(libs.miuix.nav)
-    implementation(libs.miuix.shader)
+    // Pure Compose Foundation (ToraDS 2.0) — material3 strictly wrapped internally for ModalBottomSheet & SnackbarHost
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.animation)
+    implementation(libs.androidx.compose.material3)
+
+    // QR Code matrix encoder (no UI/camera bloat)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
 }

@@ -1,1021 +1,851 @@
 package com.xitora.autoclicker.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.domain.ClickEngineCalculator
-import com.xitora.autoclicker.model.*
-import com.xitora.autoclicker.ui.components.ClickTimingEditorSection
-import com.xitora.autoclicker.ui.components.EmptyDataBanner
-import com.xitora.autoclicker.ui.components.MiuixGlassIcon
-import com.xitora.autoclicker.ui.components.ScenarioStepEditDialog
-import com.xitora.autoclicker.ui.components.SquirclePillBadge
-import com.xitora.autoclicker.ui.components.TargetPointEditDialog
-import com.xitora.autoclicker.ui.components.TargetPreviewBadge
-import com.xitora.autoclicker.ui.theme.LocalWideDualLayoutEnabled
-import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.Layers
-import top.yukonga.miuix.kmp.icon.extended.Location
-import top.yukonga.miuix.kmp.icon.extended.Pause
-import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
+import com.xitora.autoclicker.domain.ReportCalculator
+import com.xitora.autoclicker.model.AutoClickerDataState
+import com.xitora.autoclicker.model.ClickMode
+import com.xitora.autoclicker.model.ClickPreset
+import com.xitora.autoclicker.model.ExecutionRunRecord
+import com.xitora.autoclicker.model.OverlayRuntimeState
+import com.xitora.autoclicker.ui.components.QrShareDialog
+import com.xitora.autoclicker.ui.components.tora.CollapsingTopBar
+import com.xitora.autoclicker.ui.components.tora.ConfirmActionDialog
+import com.xitora.autoclicker.ui.components.tora.OdometerText
+import com.xitora.autoclicker.ui.components.tora.ToraAnchoredMenuBox
+import com.xitora.autoclicker.ui.components.tora.ToraBadge
+import com.xitora.autoclicker.ui.components.tora.ToraButton
+import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
+import com.xitora.autoclicker.ui.components.tora.ToraCard
+import com.xitora.autoclicker.ui.components.tora.ToraChip
+import com.xitora.autoclicker.ui.components.tora.ToraEmptyState
+import com.xitora.autoclicker.ui.components.tora.ToraIconButton
+import com.xitora.autoclicker.ui.components.tora.ToraMenuItem
+import com.xitora.autoclicker.ui.components.tora.ToraPullToRefresh
+import com.xitora.autoclicker.ui.components.tora.ToraTextField
+import com.xitora.autoclicker.ui.icons.DuotoneIconSpec
+import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
+import com.xitora.autoclicker.ui.icons.ToraIcons
+import com.xitora.autoclicker.ui.theme.ToraMotion
+import com.xitora.autoclicker.ui.theme.ToraTheme
+import com.xitora.autoclicker.ui.theme.elasticOverscroll
+import com.xitora.autoclicker.ui.theme.toraPressScale
+import com.xitora.autoclicker.util.ShareCardGenerator
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+enum class PresetSortMode(val label: String) {
+    LATEST("최신 등록순"),
+    MOST_RUN("실행 많은 순"),
+    NAME("이름순")
+}
+
+private enum class HomeQuickFilter {
+    ALL,
+    ATTENTION,
+    PINNED
+}
 
 @Composable
 fun HomeScreen(
-    listState: LazyListState,
     state: AutoClickerDataState,
     runtime: OverlayRuntimeState,
-    scrollBehavior: ScrollBehavior,
-    topInset: Dp = 0.dp,
-    onLaunchMode: (ClickMode) -> Unit,
+    executionRuns: List<ExecutionRunRecord>,
+    scrollToTopTrigger: Int,
+    selectedIds: Set<String>,
+    isMultiSelectActive: Boolean,
+    onToggleSelect: (String) -> Unit,
+    onEnterMultiSelect: (String) -> Unit,
+    onOpenDetailPreset: (String) -> Unit,
+    onOpenDetailWorkspace: (ClickMode) -> Unit,
+    onLaunchOverlay: (ClickMode, String?) -> Unit,
     onToggleClicking: () -> Unit,
+    onHideOverlay: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
-    onOpenAppInfoSettings: () -> Unit,
-    onUpdateSingleConfig: (ClickTimingConfig) -> Unit,
-    onUpdateMultiConfig: (ClickTimingConfig) -> Unit,
-    onAddTarget: () -> Unit,
-    onUpdateTarget: (TargetPoint) -> Unit,
-    onDeleteTarget: (String) -> Unit,
-    onUpdateScenarioConfig: (ClickTimingConfig) -> Unit,
-    onAddScenarioStep: (ScenarioStepType) -> Unit,
-    onUpdateScenarioStep: (ScenarioStep) -> Unit,
-    onDeleteScenarioStep: (String) -> Unit,
-    onMoveScenarioStep: (String, Boolean) -> Unit,
-    onDuplicateScenarioStep: (String) -> Unit,
-    onToggleScenarioStepEnabled: (String) -> Unit,
-    onResetScenarioSteps: () -> Unit,
-    onSavePresetClick: (ClickMode) -> Unit,
-    onLaunchPreset: (ClickPreset) -> Unit,
-    onNavigateTab: (Int) -> Unit,
-    onNotify: (String) -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenTouchTest: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenQuickRegister: () -> Unit,
+    onTogglePin: (String) -> Unit,
+    onToggleArchive: (String) -> Unit,
+    onDeletePreset: (String) -> Unit,
+    onExportPresetJson: (String, Boolean) -> String?,
+    onRefresh: () -> Unit,
+    onFeedback: (String) -> Unit
 ) {
-    val navBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPad = 116.dp + navBottomInset
-    val wideDualEnabled = LocalWideDualLayoutEnabled.current
-    var settingsSheetMode by remember { mutableStateOf<ClickMode?>(null) }
-    var editingTarget by remember { mutableStateOf<TargetPoint?>(null) }
-    var editingScenarioStep by remember { mutableStateOf<ScenarioStep?>(null) }
+    val context = LocalContext.current
+    val colors = ToraTheme.colors
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
-    val isSingleActive = runtime.isOverlayVisible && runtime.activeMode == ClickMode.SINGLE
-    val isMultiActive = runtime.isOverlayVisible && runtime.activeMode == ClickMode.MULTI
-    val isScenarioActive = runtime.isOverlayVisible && runtime.activeMode == ClickMode.SCENARIO
+    var isRefreshing by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var toolsMenuOpen by remember { mutableStateOf(false) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(PresetSortMode.LATEST) }
+    var quickFilter by remember { mutableStateOf(HomeQuickFilter.ALL) }
+    var selectedTag by remember { mutableStateOf<String?>(null) }
+    var groupByStatus by remember { mutableStateOf(false) }
 
-    val singleIntervalMs = ClickEngineCalculator.toMillis(
-        state.singleConfig.intervalValue,
-        state.singleConfig.intervalUnit
-    )
-    val singleDurationMs = ClickEngineCalculator.toMillis(
-        state.singleConfig.durationValue,
-        state.singleConfig.durationUnit
-    )
-    val multiIntervalMs = ClickEngineCalculator.toMillis(
-        state.multiConfig.intervalValue,
-        state.multiConfig.intervalUnit
-    )
+    var pendingDeletePreset by remember { mutableStateOf<ClickPreset?>(null) }
+    var qrPreset by remember { mutableStateOf<ClickPreset?>(null) }
 
-    val heroCardSection: @Composable () -> Unit = {
-        FixedHomeStatusCard(
-            state = state,
-            runtime = runtime,
-            onToggleClicking = onToggleClicking,
-            onCloseOverlay = { onLaunchMode(runtime.activeMode) },
-            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-            onOpenAppInfoSettings = onOpenAppInfoSettings,
-            onSavePresetClick = { onSavePresetClick(runtime.activeMode) },
-            onOpenTouchTest = { onNavigateTab(2) }
-        )
-    }
+    val collapsedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
-    val modeLaunchSection: @Composable () -> Unit = {
-        Column {
-            SmallTitle(text = "클릭 모드 바로 실행")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ModeTileCard(
-                    title = "단일 타겟",
-                    summaryLine1 = "간격 ${singleIntervalMs}ms · 지속 ${singleDurationMs}ms",
-                    summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.singleConfig),
-                    icon = MiuixIcons.Location,
-                    accentColor = MiuixTheme.colorScheme.primary,
-                    isActive = isSingleActive,
-                    isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                    onLaunchClick = { onLaunchMode(ClickMode.SINGLE) },
-                    onSettingsClick = { settingsSheetMode = ClickMode.SINGLE },
-                    modifier = Modifier.weight(1f)
-                )
-                ModeTileCard(
-                    title = "다중 타겟",
-                    summaryLine1 = "${state.multiTargets.size}개 지점 · 간격 ${multiIntervalMs}ms",
-                    summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.multiConfig),
-                    icon = MiuixIcons.Layers,
-                    accentColor = Color(0xFF2B8A3E),
-                    isActive = isMultiActive,
-                    isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                    onLaunchClick = { onLaunchMode(ClickMode.MULTI) },
-                    onSettingsClick = { settingsSheetMode = ClickMode.MULTI },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+    // Scroll to top & expand CollapsingTopBar when active tab is re-tapped
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > 0) {
+            listState.animateScrollToItem(0)
         }
     }
 
-    val scenarioSection: @Composable () -> Unit = {
-        ScenarioModeLaunchCard(
-            steps = state.scenarioSteps,
-            config = state.scenarioConfig,
-            isActive = isScenarioActive,
-            isClicking = runtime.isClicking && isScenarioActive,
-            currentStepOrder = runtime.currentScenarioStepOrder,
-            isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-            onLaunchClick = { onLaunchMode(ClickMode.SCENARIO) },
-            onSettingsClick = { settingsSheetMode = ClickMode.SCENARIO }
-        )
+    val collapsedFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) 1f
+            else (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 1f)
+        }
     }
 
-    val recentPresetsSection: @Composable () -> Unit = {
-        RecentPresetsHomeSection(
-            presets = state.presets,
-            activeMode = runtime.activeMode,
-            onLaunchPreset = onLaunchPreset,
-            onSaveCurrent = { onSavePresetClick(runtime.activeMode) },
-            onOpenAllPresets = { onNavigateTab(1) }
-        )
+    val activePresets = remember(state.presets) { state.presets.filterNot { it.isArchived } }
+    val todayKey = remember { ReportCalculator.formatDateKey(System.currentTimeMillis()) }
+    val todayRunsCount = remember(executionRuns, todayKey) {
+        executionRuns.count { it.dateKey == todayKey }
+    }
+    val attentionPresets = remember(activePresets, runtime.isAccessibilityEnabled) {
+        activePresets.filter { ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null }
+    }
+    val allTags = remember(activePresets) {
+        activePresets.flatMap { it.tags }.distinct().sorted()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideDual = wideDualEnabled && maxWidth >= 600.dp
-        val singleSidePad = ((maxWidth - 600.dp) / 2f).coerceAtLeast(20.dp)
-
-        if (isWideDual) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(top = topInset + 12.dp, bottom = bottomPad),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    item(key = "hero_status") { heroCardSection() }
-                    item(key = "mode_launch_cards") { modeLaunchSection() }
+    val filteredPresets = remember(activePresets, searchQuery, sortMode, quickFilter, selectedTag, runtime.isAccessibilityEnabled) {
+        val q = searchQuery.trim().lowercase()
+        activePresets
+            .filter { preset ->
+                val matchesSearch = q.isEmpty() ||
+                    preset.name.lowercase().contains(q) ||
+                    preset.shortCode.lowercase().contains(q) ||
+                    preset.tags.any { it.lowercase().contains(q) }
+                val matchesQuick = when (quickFilter) {
+                    HomeQuickFilter.ALL -> true
+                    HomeQuickFilter.ATTENTION -> ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled) != null
+                    HomeQuickFilter.PINNED -> preset.isPinned
                 }
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(top = topInset + 12.dp, bottom = bottomPad),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                val matchesTag = selectedTag == null || selectedTag in preset.tags
+                matchesSearch && matchesQuick && matchesTag
+            }
+            .sortedWith(
+                compareByDescending<ClickPreset> { it.isPinned }.then(
+                    when (sortMode) {
+                        PresetSortMode.LATEST -> compareByDescending { it.createdAtMs }
+                        PresetSortMode.MOST_RUN -> compareByDescending<ClickPreset> { it.runCount }.thenByDescending { it.lastRunAtMs ?: 0L }
+                        PresetSortMode.NAME -> compareBy { it.name.lowercase() }
+                    }
+                )
+            )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.canvas)
+    ) {
+        CollapsingTopBar(
+            title = "매크로",
+            subtitle = if (runtime.isAccessibilityEnabled) "접근성 준비됨" else "접근성 권한 필요",
+            collapsedFraction = collapsedFraction,
+            actions = {
+                ToraIconButton(
+                    icon = ToraIcons.Search,
+                    onClick = {
+                        searchExpanded = !searchExpanded
+                        if (!searchExpanded) {
+                            searchQuery = ""
+                            focusManager.clearFocus()
+                        }
+                    },
+                    tint = if (searchExpanded) colors.brand else colors.textPrimary,
+                    contentDescription = "검색"
+                )
+                ToraAnchoredMenuBox(
+                    expanded = toolsMenuOpen,
+                    onDismissRequest = { toolsMenuOpen = false },
+                    items = listOf(
+                        ToraMenuItem(
+                            label = "터치 테스트",
+                            subtitle = "반응 속도·좌표 확인",
+                            icon = ToraIcons.Touch,
+                            onClick = onOpenTouchTest
+                        ),
+                        ToraMenuItem(
+                            label = "권한 가이드",
+                            subtitle = "접근성·배터리 최적화 설정",
+                            icon = ToraIcons.Shield,
+                            onClick = onOpenGuide
+                        )
+                    )
                 ) {
-                    item(key = "scenario_mode_card") { scenarioSection() }
-                    item(key = "recent_presets") { recentPresetsSection() }
+                    ToraIconButton(
+                        icon = ToraIcons.Tools,
+                        onClick = { toolsMenuOpen = true },
+                        contentDescription = "빠른 도구"
+                    )
+                }
+                ToraIconButton(
+                    icon = ToraIcons.Settings,
+                    onClick = onOpenSettings,
+                    contentDescription = "설정"
+                )
+            }
+        )
+
+        // Expandable search bar
+        AnimatedVisibility(
+            visible = searchExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.canvas)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                ToraTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = "이름, 코드(AC-1234), #태그 검색",
+                    leadingIcon = ToraIcons.Search,
+                    trailingContent = if (searchQuery.isNotEmpty()) {
+                        {
+                            ToraIconButton(
+                                icon = ToraIcons.Close,
+                                size = 28.dp,
+                                iconSize = 16.dp,
+                                onClick = { searchQuery = "" }
+                            )
+                        }
+                    } else null
+                )
+            }
+        }
+
+        ToraPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                onRefresh()
+                scope.launch {
+                    delay(350L)
+                    isRefreshing = false
                 }
             }
-        } else {
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(
-                    start = singleSidePad,
-                    end = singleSidePad,
-                    top = topInset + 12.dp,
-                    bottom = bottomPad
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .elasticOverscroll(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item(key = "hero_status") { heroCardSection() }
-                item(key = "mode_launch_cards") { modeLaunchSection() }
-                item(key = "scenario_mode_card") { scenarioSection() }
-                item(key = "recent_presets") { recentPresetsSection() }
-            }
-        }
-    }
-
-    settingsSheetMode?.let { mode ->
-        val sheetTitle = when (mode) {
-            ClickMode.SINGLE -> "단일 타겟 설정"
-            ClickMode.MULTI -> "다중 타겟 설정"
-            ClickMode.SCENARIO -> "시나리오 · 조건부 매크로 편집"
-        }
-        OverlayBottomSheet(
-            show = true,
-            title = sheetTitle,
-            onDismissRequest = { settingsSheetMode = null }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 440.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp)
-                ) {
-                when (mode) {
-                    ClickMode.SINGLE -> {
-                        item(key = "single_target_info") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = 18.dp,
-                                insideMargin = PaddingValues(14.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = "타겟 #1 (${state.singleTarget.xPx.roundToInt()}, ${state.singleTarget.yPx.roundToInt()})",
-                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        Text(
-                                            text = "오버레이에서 과녁을 드래그해 위치를 조절합니다.",
-                                            style = MiuixTheme.textStyles.footnote2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                        )
-                                    }
-                                    SquirclePillBadge(
-                                        text = "프리셋 저장",
-                                        backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                                        contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                                        onClick = { onSavePresetClick(ClickMode.SINGLE) }
-                                    )
+                // 1) 3-column KPI strip
+                item(key = "kpi_strip") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        KpiMetricTile(
+                            label = "활성 매크로",
+                            value = activePresets.size.toString(),
+                            accentColor = colors.brand,
+                            modifier = Modifier.weight(1f),
+                            onClick = { quickFilter = HomeQuickFilter.ALL }
+                        )
+                        KpiMetricTile(
+                            label = "주의 필요",
+                            value = attentionPresets.size.toString(),
+                            accentColor = if (attentionPresets.isNotEmpty()) colors.warning else colors.textTertiary,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
+                                    HomeQuickFilter.ALL
+                                } else {
+                                    HomeQuickFilter.ATTENTION
                                 }
                             }
-                        }
-                        item(key = "single_timing_editor") {
-                            ClickTimingEditorSection(
-                                config = state.singleConfig,
-                                showRepeatSection = true,
-                                reticleSizeDp = state.settings.targetSizeDp,
-                                onConfigChange = onUpdateSingleConfig
+                        )
+                        KpiMetricTile(
+                            label = "오늘 실행",
+                            value = todayRunsCount.toString(),
+                            accentColor = colors.success,
+                            modifier = Modifier.weight(1f),
+                            onClick = null
+                        )
+                    }
+                }
+
+                // 2) Today / Urgent Briefing Card
+                item(key = "briefing_card") {
+                    UrgentBriefingCard(
+                        runtime = runtime,
+                        attentionCount = attentionPresets.size,
+                        onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                        onLaunchActiveOverlay = { onLaunchOverlay(runtime.activeMode, runtime.activePresetId) },
+                        onToggleClicking = onToggleClicking,
+                        onHideOverlay = onHideOverlay,
+                        onFilterAttention = { quickFilter = HomeQuickFilter.ATTENTION }
+                    )
+                }
+
+                // 3) Quick Default Workspace Strip (always available even when preset list is empty)
+                item(key = "workspace_strip") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BasicText(
+                            text = "기본 워크스페이스",
+                            style = ToraTheme.typography.labelMedium.copy(color = colors.textTertiary)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            WorkspaceQuickTile(
+                                mode = ClickMode.SINGLE,
+                                subtitle = "${ClickEngineCalculator.resolveIntervalMs(state.singleConfig.intervalValue, state.singleConfig.intervalUnit)}ms",
+                                onClick = { onOpenDetailWorkspace(ClickMode.SINGLE) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            WorkspaceQuickTile(
+                                mode = ClickMode.MULTI,
+                                subtitle = "${state.multiTargets.size}타겟",
+                                onClick = { onOpenDetailWorkspace(ClickMode.MULTI) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            WorkspaceQuickTile(
+                                mode = ClickMode.SCENARIO,
+                                subtitle = "${state.scenarioSteps.size}단계",
+                                onClick = { onOpenDetailWorkspace(ClickMode.SCENARIO) },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
-                    ClickMode.MULTI -> {
-                        item(key = "multi_targets_header") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                SmallTitle(text = "타겟 지점 (${state.multiTargets.size}개)")
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SquirclePillBadge(
-                                        text = "프리셋 저장",
-                                        backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                                        contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                                        onClick = { onSavePresetClick(ClickMode.MULTI) }
-                                    )
-                                    SquirclePillBadge(
-                                        text = "+ 지점 추가",
-                                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                        contentColor = MiuixTheme.colorScheme.primary,
-                                        onClick = {
-                                            onAddTarget()
-                                            onNotify("새 다중 타겟 지점이 추가되었습니다.")
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                }
 
-                        items(state.multiTargets, key = { it.id }) { target ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateItem()
-                                    .squircleClip(16.dp)
-                                    .clickable { editingTarget = target },
-                                cornerRadius = 16.dp,
-                                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    TargetPreviewBadge(
-                                        order = target.order,
-                                        antiBotEnabled = target.antiBotRandomEnabled,
-                                        radiusDp = target.randomRadiusDp,
-                                        modifier = Modifier.size(42.dp)
-                                    )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = "타겟 #${target.order} (${target.xPx.roundToInt()}, ${target.yPx.roundToInt()})",
-                                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        val ivMs = ClickEngineCalculator.toMillis(target.intervalValue, target.intervalUnit)
-                                        val duMs = ClickEngineCalculator.toMillis(target.durationValue, target.durationUnit)
-                                        val randTxt = if (target.antiBotRandomEnabled) " · 랜덤 ${target.randomRadiusDp}dp" else ""
-                                        Text(
-                                            text = "간격 ${ivMs}ms · 지속 ${duMs}ms$randTxt",
-                                            style = MiuixTheme.textStyles.footnote2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                        )
-                                    }
-                                    IconButton(onClick = { editingTarget = target }) {
-                                        Icon(
-                                            imageVector = MiuixIcons.Edit,
-                                            contentDescription = "지점 수정",
-                                            tint = MiuixTheme.colorScheme.primary
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            if (state.multiTargets.size <= 1) {
-                                                onNotify("최소 1개의 타겟 지점이 필요합니다.")
-                                            } else {
-                                                onDeleteTarget(target.id)
-                                                onNotify("타겟 #${target.order}이 제거되었습니다.")
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = MiuixIcons.Delete,
-                                            contentDescription = "지점 삭제",
-                                            tint = Color(0xFFD93025)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        item(key = "multi_timing_editor") {
-                            ClickTimingEditorSection(
-                                config = state.multiConfig,
-                                showRepeatSection = true,
-                                reticleSizeDp = state.settings.targetSizeDp,
-                                antiBotSubtitle = "모든 다중 타겟에 랜덤 영역 클릭을 일괄 적용합니다 (개별 수정 가능)",
-                                onConfigChange = onUpdateMultiConfig
-                            )
-                        }
-                    }
-                    ClickMode.SCENARIO -> {
-                        item(key = "scenario_header_actions") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = 18.dp,
-                                insideMargin = PaddingValues(14.dp)
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "총 ${state.scenarioSteps.size}단계 시나리오",
-                                                style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold)
-                                            )
-                                            Text(
-                                                text = "마지막 단계 완료 후 다시 1단계부터 반복됩니다.",
-                                                style = MiuixTheme.textStyles.footnote2,
-                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                            )
-                                        }
-                                        SquirclePillBadge(
-                                            text = "프리셋 저장",
-                                            backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                                            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                                            onClick = { onSavePresetClick(ClickMode.SCENARIO) }
-                                        )
-                                    }
-
-                                    val primaryCol = MiuixTheme.colorScheme.primary
-                                    val addOptions = listOf(
-                                        Triple(ScenarioStepType.REPEAT_UNTIL_DETECT, "+ 반복·감지", Color(0xFF7C5CFF)),
-                                        Triple(ScenarioStepType.WAIT_FOR_IMAGE, "+ 이미지 대기", Color(0xFF10B981)),
-                                        Triple(ScenarioStepType.TAP_DETECTED_IMAGE, "+ 감지 위치 클릭", Color(0xFFF59E0B)),
-                                        Triple(ScenarioStepType.SINGLE_TAP, "+ 1회 클릭", primaryCol),
-                                        Triple(ScenarioStepType.LONG_PRESS, "+ 롱프레스", Color(0xFFEC4899)),
-                                        Triple(ScenarioStepType.SCROLL, "+ 스크롤", Color(0xFF06B6D4)),
-                                        Triple(ScenarioStepType.DELAY_RANDOM, "+ 랜덤 대기", Color(0xFF6366F1)),
-                                        Triple(ScenarioStepType.COLOR_MATCH, "+ 색상 감지", Color(0xFF14B8A6))
-                                    )
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        items(addOptions.size) { idx ->
-                                            val (type, label, col) = addOptions[idx]
-                                            SquirclePillBadge(
-                                                text = label,
-                                                backgroundColor = col.copy(alpha = 0.14f),
-                                                contentColor = col,
-                                                onClick = {
-                                                    onAddScenarioStep(type)
-                                                    onNotify("${type.label} 단계를 추가했습니다.")
-                                                }
-                                            )
-                                        }
-                                        item {
-                                            SquirclePillBadge(
-                                                text = "전체 비우기",
-                                                backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                                                contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                                                onClick = {
-                                                    onResetScenarioSteps()
-                                                    onNotify("시나리오 단계를 모두 비웠습니다.")
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (state.scenarioSteps.isEmpty()) {
-                            item(key = "scenario_empty_banner") {
-                                EmptyDataBanner(
-                                    icon = MiuixIcons.Favorites,
-                                    accentColor = MiuixTheme.colorScheme.primary,
-                                    title = "등록된 시나리오 단계가 없습니다",
-                                    subtitle = "위의 버튼으로 감지 반복, 클릭, 스크롤 단계를 추가해 구성하세요."
+                // 4) Filter Chip Row
+                item(key = "filter_chips") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ToraAnchoredMenuBox(
+                            expanded = sortMenuOpen,
+                            onDismissRequest = { sortMenuOpen = false },
+                            items = PresetSortMode.entries.map { mode ->
+                                ToraMenuItem(
+                                    label = mode.label,
+                                    isSelected = sortMode == mode,
+                                    icon = if (sortMode == mode) ToraIcons.Check else null,
+                                    onClick = { sortMode = mode }
                                 )
                             }
-                        } else {
-                            items(state.scenarioSteps, key = { it.id }) { step ->
-                                ScenarioStepRowCard(
-                                    step = step,
-                                    canMoveUp = step.order > 1,
-                                    canMoveDown = step.order < state.scenarioSteps.size,
-                                    canDelete = true,
-                                    onEdit = { editingScenarioStep = step },
-                                onQuickChangeScrollDirection = { newDir ->
-                                    onUpdateScenarioStep(step.copy(scrollDirection = newDir))
-                                    onNotify("단계 #${step.order} 스크롤 방향이 저장되었습니다.")
-                                },
-                                    onMoveUp = { onMoveScenarioStep(step.id, true) },
-                                    onMoveDown = { onMoveScenarioStep(step.id, false) },
-                                    onDuplicate = {
-                                        onDuplicateScenarioStep(step.id)
-                                        onNotify("단계 #${step.order}을 복제했습니다.")
-                                    },
-                                    onToggleEnabled = { onToggleScenarioStepEnabled(step.id) },
-                                    onDelete = {
-                                    onDeleteScenarioStep(step.id)
-                                    onNotify("단계 #${step.order}을 삭제했습니다.")
-                                },
-                                modifier = Modifier.animateItem()
+                        ) {
+                            ToraChip(
+                                label = sortMode.label,
+                                selected = false,
+                                leadingIcon = ToraIcons.Sort,
+                                onClick = { sortMenuOpen = true }
                             )
                         }
-                        }
-
-                        item(key = "scenario_repeat_rule") {
-                            ScenarioRepeatRuleCard(
-                                config = state.scenarioConfig,
-                                onConfigChange = onUpdateScenarioConfig
+                        ToraChip(
+                            label = "주의",
+                            selected = quickFilter == HomeQuickFilter.ATTENTION,
+                            count = attentionPresets.size,
+                            onClick = {
+                                quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) HomeQuickFilter.ALL else HomeQuickFilter.ATTENTION
+                            }
+                        )
+                        ToraChip(
+                            label = "고정",
+                            selected = quickFilter == HomeQuickFilter.PINNED,
+                            count = activePresets.count { it.isPinned },
+                            onClick = {
+                                quickFilter = if (quickFilter == HomeQuickFilter.PINNED) HomeQuickFilter.ALL else HomeQuickFilter.PINNED
+                            }
+                        )
+                        ToraChip(
+                            label = "상태별 묶기",
+                            selected = groupByStatus,
+                            leadingIcon = ToraIcons.Layers,
+                            onClick = { groupByStatus = !groupByStatus }
+                        )
+                        allTags.forEach { tag ->
+                            ToraChip(
+                                label = "#$tag",
+                                selected = selectedTag == tag,
+                                onClick = { selectedTag = if (selectedTag == tag) null else tag }
                             )
                         }
                     }
                 }
-                }
 
-                TextButton(
-                    text = "저장 완료",
-                    onClick = {
-                        settingsSheetMode = null
-                        onNotify("$sheetTitle 내용을 저장했습니다.")
-                    },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-
-    TargetPointEditDialog(
-        target = editingTarget,
-        canDelete = state.multiTargets.size > 1,
-        onDismiss = { editingTarget = null },
-        onSave = { updated ->
-            onUpdateTarget(updated)
-            editingTarget = null
-            onNotify("타겟 #${updated.order} 설정을 저장했습니다.")
-        },
-        onDelete = { id ->
-            onDeleteTarget(id)
-            editingTarget = null
-            onNotify("타겟 지점을 삭제했습니다.")
-        }
-    )
-
-    ScenarioStepEditDialog(
-        step = editingScenarioStep,
-        canDelete = state.scenarioSteps.size > 1,
-        onDismiss = { editingScenarioStep = null },
-        onSave = { updated ->
-            onUpdateScenarioStep(updated)
-            editingScenarioStep = null
-            onNotify("단계 #${updated.order} 설정을 저장했습니다.")
-        },
-        onDelete = { id ->
-            onDeleteScenarioStep(id)
-            editingScenarioStep = null
-            onNotify("시나리오 단계를 삭제했습니다.")
-        },
-        onFeedback = onNotify
-    )
-}
-
-@Composable
-private fun FixedHomeStatusCard(
-    state: AutoClickerDataState,
-    runtime: OverlayRuntimeState,
-    onToggleClicking: () -> Unit,
-    onCloseOverlay: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenAppInfoSettings: () -> Unit,
-    onSavePresetClick: () -> Unit,
-    onOpenTouchTest: () -> Unit
-) {
-    val active = runtime.isOverlayVisible
-    val needsPermission = !runtime.isAccessibilityEnabled
-    val statusDotColor by animateColorAsState(
-        targetValue = when {
-            active && runtime.isClicking -> Color(0xFF10B981)
-            active -> MiuixTheme.colorScheme.primary
-            needsPermission -> Color(0xFFF59E0B)
-            else -> Color(0xFF10B981)
-        },
-        animationSpec = tween(220),
-        label = "heroStatusDotColor"
-    )
-    val badgeBg by animateColorAsState(
-        targetValue = statusDotColor.copy(alpha = 0.14f),
-        animationSpec = tween(220),
-        label = "heroBadgeBg"
-    )
-
-    val singleMs = ClickEngineCalculator.toMillis(state.singleConfig.intervalValue, state.singleConfig.intervalUnit)
-    val telemetryText = when {
-        active -> "${ClickEngineCalculator.formatElapsedMmSs(runtime.elapsedMs)} · ${runtime.clickCount}회"
-        needsPermission -> "접근성 권한 필요"
-        else -> "단일 ${singleMs}ms · 다중 ${state.multiTargets.size}개"
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 22.dp,
-        insideMargin = PaddingValues(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .squircleBackground(badgeBg, 10.dp)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .squircleBackground(statusDotColor, 4.dp)
-                    )
-                    Text(
-                        text = when {
-                            active && runtime.isClicking -> "${runtime.activeMode.label} 클릭 중"
-                            active -> "${runtime.activeMode.label} 대기 중"
-                            needsPermission -> "접근성 권한 꺼짐"
-                            else -> "실행 준비 완료"
+                // 5) Preset Inbox List
+                if (filteredPresets.isEmpty()) {
+                    item(key = "empty_presets") {
+                        ToraCard(modifier = Modifier.fillMaxWidth()) {
+                            ToraEmptyState(
+                                icon = ToraIcons.FolderOpen,
+                                title = if (activePresets.isEmpty()) "저장된 프리셋이 없습니다" else "조건에 맞는 프리셋이 없습니다",
+                                description = if (activePresets.isEmpty()) {
+                                    "하단 + 버튼으로 새 매크로를 빠르게 등록하거나 위 기본 워크스페이스를 바로 실행하세요."
+                                } else {
+                                    "필터나 검색어를 초기화하면 전체 목록이 표시됩니다."
+                                },
+                                actionLabel = if (activePresets.isEmpty()) "빠른 등록 열기" else "필터 초기화",
+                                onAction = {
+                                    if (activePresets.isEmpty()) {
+                                        onOpenQuickRegister()
+                                    } else {
+                                        searchQuery = ""
+                                        quickFilter = HomeQuickFilter.ALL
+                                        selectedTag = null
+                                    }
+                                }
+                            )
+                        }
+                    }
+                } else if (groupByStatus) {
+                    val groups = listOf(
+                        "실행 중" to filteredPresets.filter { runtime.isClicking && runtime.activePresetId == it.id },
+                        "주의 필요" to filteredPresets.filter {
+                            !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                                ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null
                         },
-                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                        color = statusDotColor,
-                        maxLines = 1
-                    )
-                }
+                        "고정됨" to filteredPresets.filter {
+                            !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                                ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) == null &&
+                                it.isPinned
+                        },
+                        "대기 중" to filteredPresets.filter {
+                            !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                                ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) == null &&
+                                !it.isPinned
+                        }
+                    ).filter { it.second.isNotEmpty() }
 
-                Text(
-                    text = telemetryText,
-                    style = MiuixTheme.textStyles.body2.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                when {
-                    needsPermission -> {
-                        FixedStatusActionPill(
-                            text = "앱 정보 (제한 해제)",
-                            backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                            onClick = onOpenAppInfoSettings,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FixedStatusActionPill(
-                            text = "접근성 설정 열기",
-                            backgroundColor = MiuixTheme.colorScheme.primary,
-                            contentColor = MiuixTheme.colorScheme.onPrimary,
-                            onClick = onOpenAccessibilitySettings,
-                            modifier = Modifier.weight(1f)
-                        )
+                    groups.forEach { (groupTitle, itemsInGroup) ->
+                        val isCollapsed = collapsedGroups[groupTitle] == true
+                        item(key = "group_hdr_$groupTitle") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { collapsedGroups[groupTitle] = !isCollapsed }
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    BasicText(
+                                        text = groupTitle,
+                                        style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                    )
+                                    ToraBadge(
+                                        text = itemsInGroup.size.toString(),
+                                        backgroundColor = colors.neutralSoft,
+                                        contentColor = colors.onNeutralSoft
+                                    )
+                                }
+                                ToraDuotoneIcon(
+                                    icon = ToraIcons.ChevronRight,
+                                    tint = colors.textTertiary,
+                                    size = 18.dp,
+                                    modifier = Modifier.graphicsLayer { rotationZ = if (isCollapsed) 0f else 90f }
+                                )
+                            }
+                        }
+                        if (!isCollapsed) {
+                            items(itemsInGroup, key = { it.id }) { preset ->
+                                MacroPresetSwipeCard(
+                                    preset = preset,
+                                    isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
+                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled),
+                                    isSelected = preset.id in selectedIds,
+                                    isMultiSelectActive = isMultiSelectActive,
+                                    onCardClick = {
+                                        if (isMultiSelectActive) onToggleSelect(preset.id)
+                                        else onOpenDetailPreset(preset.id)
+                                    },
+                                    onLongClick = { onEnterMultiSelect(preset.id) },
+                                    onCopyCode = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("macro_code", preset.shortCode))
+                                        onFeedback("코드 ${preset.shortCode} 복사됨")
+                                    },
+                                    onCopyJson = {
+                                        val exported = onExportPresetJson(preset.id, true)
+                                        if (exported != null) {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("preset_json", exported))
+                                            onFeedback("프리셋 JSON을 복사했습니다.")
+                                        }
+                                    },
+                                    onTogglePin = {
+                                        onTogglePin(preset.id)
+                                        onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
+                                    },
+                                    onToggleArchive = {
+                                        onToggleArchive(preset.id)
+                                        onFeedback("보관함으로 이동했습니다.")
+                                    },
+                                    onSharePngCard = {
+                                        val file = ShareCardGenerator.renderPresetSummaryPng(context, preset, colors.isDark)
+                                        ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
+                                    },
+                                    onShareQr = { qrPreset = preset },
+                                    onDelete = { pendingDeletePreset = preset }
+                                )
+                            }
+                        }
                     }
-                    active -> {
-                        FixedStatusActionPill(
-                            text = if (runtime.isClicking) "일시정지" else "클릭 시작",
-                            backgroundColor = if (runtime.isClicking) {
-                                MiuixTheme.colorScheme.secondaryContainer
-                            } else {
-                                MiuixTheme.colorScheme.primary
+                } else {
+                    items(filteredPresets, key = { it.id }) { preset ->
+                        MacroPresetSwipeCard(
+                            preset = preset,
+                            isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
+                            issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled),
+                            isSelected = preset.id in selectedIds,
+                            isMultiSelectActive = isMultiSelectActive,
+                            onCardClick = {
+                                if (isMultiSelectActive) onToggleSelect(preset.id)
+                                else onOpenDetailPreset(preset.id)
                             },
-                            contentColor = if (runtime.isClicking) {
-                                MiuixTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MiuixTheme.colorScheme.onPrimary
+                            onLongClick = { onEnterMultiSelect(preset.id) },
+                            onCopyCode = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("macro_code", preset.shortCode))
+                                onFeedback("코드 ${preset.shortCode} 복사됨")
                             },
-                            onClick = onToggleClicking,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FixedStatusActionPill(
-                            text = "오버레이 닫기",
-                            backgroundColor = Color(0xFFD93025).copy(alpha = 0.14f),
-                            contentColor = Color(0xFFD93025),
-                            onClick = onCloseOverlay,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    else -> {
-                        FixedStatusActionPill(
-                            text = "현재 설정 저장",
-                            backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                            onClick = onSavePresetClick,
-                            modifier = Modifier.weight(1f)
-                        )
-                        FixedStatusActionPill(
-                            text = "터치 테스트",
-                            backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            contentColor = MiuixTheme.colorScheme.primary,
-                            onClick = onOpenTouchTest,
-                            modifier = Modifier.weight(1f)
+                            onCopyJson = {
+                                val exported = onExportPresetJson(preset.id, true)
+                                if (exported != null) {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("preset_json", exported))
+                                    onFeedback("프리셋 JSON을 복사했습니다.")
+                                }
+                            },
+                            onTogglePin = {
+                                onTogglePin(preset.id)
+                                onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
+                            },
+                            onToggleArchive = {
+                                onToggleArchive(preset.id)
+                                onFeedback("보관함으로 이동했습니다.")
+                            },
+                            onSharePngCard = {
+                                val file = ShareCardGenerator.renderPresetSummaryPng(context, preset, colors.isDark)
+                                ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
+                            },
+                            onShareQr = { qrPreset = preset },
+                            onDelete = { pendingDeletePreset = preset }
                         )
                     }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun FixedStatusActionPill(
-    text: String,
-    backgroundColor: Color,
-    contentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .squircleBackground(color = backgroundColor, cornerRadius = 13.dp)
-            .squircleClip(13.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+    pendingDeletePreset?.let { preset ->
+        ConfirmActionDialog(
+            title = "프리셋 삭제",
+            message = "'${preset.name}'을(를) 삭제합니다. 삭제 전 자동 스냅샷에서 복원할 수 있습니다.",
+            confirmText = "삭제",
+            isDestructive = true,
+            onConfirm = {
+                onDeletePreset(preset.id)
+                onFeedback("프리셋을 삭제했습니다.")
+            },
+            onDismiss = { pendingDeletePreset = null }
+        )
+    }
+
+    qrPreset?.let { preset ->
+        val fullJson = onExportPresetJson(preset.id, true).orEmpty()
+        val compactJson = onExportPresetJson(preset.id, false).orEmpty()
+        QrShareDialog(
+            preset = preset,
+            fullJson = fullJson,
+            compactJson = compactJson,
+            onDismiss = { qrPreset = null },
+            onFeedback = onFeedback
         )
     }
 }
 
 @Composable
-private fun ModeTileCard(
-    title: String,
-    summaryLine1: String,
-    summaryLine2: String,
-    icon: ImageVector,
+private fun KpiMetricTile(
+    label: String,
+    value: String,
     accentColor: Color,
-    isActive: Boolean,
-    isAccessibilityEnabled: Boolean,
-    onLaunchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)?
 ) {
-    val actionBg by animateColorAsState(
-        targetValue = if (isActive) Color(0xFFD93025).copy(alpha = 0.14f) else accentColor,
-        animationSpec = tween(220),
-        label = "modeTileBg"
-    )
-    val actionFg by animateColorAsState(
-        targetValue = if (isActive) Color(0xFFD93025) else Color.White,
-        animationSpec = tween(220),
-        label = "modeTileFg"
-    )
-    val borderCol by animateColorAsState(
-        targetValue = if (isActive) accentColor.copy(alpha = 0.55f) else Color.Transparent,
-        animationSpec = tween(220),
-        label = "modeTileBorder"
-    )
-
-    Card(
-        modifier = modifier
-            .height(176.dp)
-            .squircleBorder(width = 1.5.dp, color = borderCol, cornerRadius = 22.dp)
-            .squircleClip(22.dp)
-            .clickable(onClick = onLaunchClick),
-        cornerRadius = 22.dp,
-        insideMargin = PaddingValues(14.dp)
+    val colors = ToraTheme.colors
+    ToraCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        onClick = onClick
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                MiuixGlassIcon(
-                    icon = icon,
-                    contentDescription = title,
-                    accentColor = accentColor,
-                    size = 40.dp,
-                    iconSize = 20.dp
-                )
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .squircleBackground(
-                            color = MiuixTheme.colorScheme.secondaryContainer,
-                            cornerRadius = 11.dp
-                        )
-                        .squircleClip(11.dp)
-                        .clickable(onClick = onSettingsClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Regular.Settings,
-                        contentDescription = "$title 설정",
-                        tint = MiuixTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "$summaryLine1\n$summaryLine2",
-                    style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    minLines = 2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .squircleBackground(color = actionBg, cornerRadius = 11.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (isActive) MiuixIcons.Pause else MiuixIcons.Play,
-                        contentDescription = null,
-                        tint = actionFg,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = when {
-                            isActive -> "실행 중 · 닫기"
-                            !isAccessibilityEnabled -> "권한 필요"
-                            else -> "실행하기"
-                        },
-                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                        color = actionFg,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+        BasicText(
+            text = label,
+            style = ToraTheme.typography.labelSmall.copy(color = colors.textTertiary),
+            maxLines = 1
+        )
+        Spacer(Modifier.height(6.dp))
+        OdometerText(
+            text = value,
+            style = ToraTheme.typography.metricLarge,
+            color = accentColor
+        )
     }
 }
 
 @Composable
-private fun RecentPresetsHomeSection(
-    presets: List<ClickPreset>,
-    activeMode: ClickMode,
-    onLaunchPreset: (ClickPreset) -> Unit,
-    onSaveCurrent: () -> Unit,
-    onOpenAllPresets: () -> Unit
+private fun UrgentBriefingCard(
+    runtime: OverlayRuntimeState,
+    attentionCount: Int,
+    onOpenAccessibilitySettings: () -> Unit,
+    onLaunchActiveOverlay: () -> Unit,
+    onToggleClicking: () -> Unit,
+    onHideOverlay: () -> Unit,
+    onFilterAttention: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SmallTitle(text = "최근 프리셋 바로 실행")
-            SquirclePillBadge(
-                text = "전체 ${presets.size}개",
-                backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                onClick = onOpenAllPresets
-            )
-        }
-
-        if (presets.isEmpty()) {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp)
-                    .squircleClip(18.dp)
-                    .clickable(onClick = onSaveCurrent),
-                cornerRadius = 18.dp,
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    val colors = ToraTheme.colors
+    when {
+        runtime.isOverlayVisible -> {
+            ToraCard(
+                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                backgroundColor = if (runtime.isClicking) colors.activeSoft else colors.surface,
+                borderColor = if (runtime.isClicking) colors.brand.copy(alpha = 0.35f) else colors.border
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = "저장된 프리셋이 없습니다",
-                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-                            color = MiuixTheme.colorScheme.onSurface,
-                            maxLines = 1
+                    Column(modifier = Modifier.weight(1f)) {
+                        ToraBadge(
+                            text = if (runtime.isClicking) "실행 중" else "오버레이 대기",
+                            backgroundColor = if (runtime.isClicking) colors.brand else colors.neutralSoft,
+                            contentColor = if (runtime.isClicking) colors.onBrand else colors.onNeutralSoft
                         )
-                        Text(
-                            text = "탭하여 현재 ${activeMode.label} 설정을 저장하고 원탭으로 실행하세요",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        Spacer(Modifier.height(6.dp))
+                        BasicText(
+                            text = "${runtime.activeMode.label}  ·  ${ReportCalculator.formatDuration(runtime.elapsedMs)}  ·  ${runtime.clickCount}회",
+                            style = ToraTheme.typography.titleSmall.copy(
+                                color = colors.textPrimary,
+                                fontFeatureSettings = "tnum"
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    SquirclePillBadge(
-                        text = "저장",
-                        backgroundColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        contentColor = MiuixTheme.colorScheme.primary
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ToraButton(
+                            text = if (runtime.isClicking) "일시정지" else "시작",
+                            style = ToraButtonStyle.PRIMARY,
+                            height = 36.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            onClick = onToggleClicking
+                        )
+                        ToraButton(
+                            text = "닫기",
+                            style = ToraButtonStyle.SECONDARY,
+                            height = 36.dp,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            onClick = onHideOverlay
+                        )
+                    }
+                }
+            }
+        }
+        !runtime.isAccessibilityEnabled -> {
+            ToraCard(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.warningSoft,
+                borderColor = colors.warning.copy(alpha = 0.30f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.warning.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ToraDuotoneIcon(
+                            icon = ToraIcons.Warning,
+                            tint = colors.onWarningSoft,
+                            size = 20.dp
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = "접근성 권한이 꺼져 있습니다",
+                            style = ToraTheme.typography.titleSmall.copy(color = colors.onWarningSoft)
+                        )
+                        BasicText(
+                            text = "자동 클릭 오버레이를 사용하려면 설정에서 권한을 켜주세요.",
+                            style = ToraTheme.typography.bodySmall.copy(color = colors.onWarningSoft.copy(alpha = 0.85f))
+                        )
+                    }
+                    ToraButton(
+                        text = "열기",
+                        style = ToraButtonStyle.PRIMARY,
+                        height = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        onClick = onOpenAccessibilitySettings
                     )
                 }
             }
-        } else {
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        }
+        attentionCount > 0 -> {
+            ToraCard(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.surface,
+                borderColor = colors.warning.copy(alpha = 0.35f)
             ) {
-                items(presets.take(6), key = { it.id }) { preset ->
-                    val modeAccent = when (preset.mode) {
-                        ClickMode.SINGLE -> MiuixTheme.colorScheme.primary
-                        ClickMode.MULTI -> Color(0xFF2B8A3E)
-                        ClickMode.SCENARIO -> Color(0xFF7C5CFF)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = "점검이 필요한 매크로 ${attentionCount}개",
+                            style = ToraTheme.typography.titleSmall.copy(
+                                color = colors.textPrimary,
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                        BasicText(
+                            text = "감지 이미지 또는 시나리오 단계를 확인해 주세요.",
+                            style = ToraTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
                     }
-                    val intervalMs = ClickEngineCalculator.toMillis(
-                        preset.timing.intervalValue,
-                        preset.timing.intervalUnit
+                    ToraButton(
+                        text = "보기",
+                        style = ToraButtonStyle.TONAL,
+                        height = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        onClick = onFilterAttention
                     )
-                    Card(
-                        modifier = Modifier
-                            .width(172.dp)
-                            .fillMaxHeight()
-                            .squircleClip(18.dp)
-                            .clickable { onLaunchPreset(preset) },
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = when (preset.mode) {
-                                        ClickMode.SINGLE -> "단일"
-                                        ClickMode.MULTI -> "다중 ${preset.targets.size}점"
-                                        ClickMode.SCENARIO -> "시나리오 ${preset.scenarioSteps.size}단계"
-                                    },
-                                    style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Bold),
-                                    color = modeAccent,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    imageVector = MiuixIcons.Play,
-                                    contentDescription = "실행",
-                                    tint = modeAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = preset.name,
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Bold),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (preset.mode == ClickMode.SCENARIO) {
-                                        "${preset.scenarioSteps.size}단계 · ${ClickEngineCalculator.formatRepeatSummary(preset.timing)}"
-                                    } else {
-                                        "${intervalMs}ms · ${ClickEngineCalculator.formatRepeatSummary(preset.timing)}"
-                                    },
-                                    style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                }
+            }
+        }
+        else -> {
+            ToraCard(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = colors.surface
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = "오버레이 실행 준비 완료",
+                            style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                        )
+                        BasicText(
+                            text = "최근 모드: ${runtime.activeMode.label}",
+                            style = ToraTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        )
                     }
+                    ToraButton(
+                        text = "실행",
+                        icon = ToraIcons.Play,
+                        style = ToraButtonStyle.PRIMARY,
+                        height = 38.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        onClick = onLaunchActiveOverlay
+                    )
                 }
             }
         }
@@ -1023,431 +853,343 @@ private fun RecentPresetsHomeSection(
 }
 
 @Composable
-private fun ScenarioModeLaunchCard(
-    steps: List<ScenarioStep>,
-    config: ClickTimingConfig,
-    isActive: Boolean,
-    isClicking: Boolean,
-    currentStepOrder: Int,
-    isAccessibilityEnabled: Boolean,
-    onLaunchClick: () -> Unit,
-    onSettingsClick: () -> Unit
+private fun WorkspaceQuickTile(
+    mode: ClickMode,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val accent = Color(0xFF7C5CFF)
-    val actionBg by animateColorAsState(
-        targetValue = if (isActive) Color(0xFFD93025).copy(alpha = 0.14f) else accent,
-        animationSpec = tween(220),
-        label = "scenarioLaunchBg"
-    )
-    val actionFg by animateColorAsState(
-        targetValue = if (isActive) Color(0xFFD93025) else Color.White,
-        animationSpec = tween(220),
-        label = "scenarioLaunchFg"
-    )
-    val borderCol by animateColorAsState(
-        targetValue = if (isActive) accent.copy(alpha = 0.55f) else Color.Transparent,
-        animationSpec = tween(220),
-        label = "scenarioBorder"
-    )
-    val firstDetect = steps.firstOrNull { it.type == ScenarioStepType.REPEAT_UNTIL_DETECT }
-    val detectNote = when {
-        steps.isEmpty() -> "단계 없음 (설정에서 추가)"
-        firstDetect == null -> "${steps.size}단계 구성"
-        !firstDetect.targetImagePath.isNullOrBlank() -> "업로드 이미지"
-        else -> "이미지 미지정 (설정 필요)"
+    val colors = ToraTheme.colors
+    val (icon, tint, softBg) = modeVisual(mode)
+    ToraCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        onClick = onClick
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(softBg),
+            contentAlignment = Alignment.Center
+        ) {
+            ToraDuotoneIcon(icon = icon, tint = tint, size = 18.dp)
+        }
+        Spacer(Modifier.height(8.dp))
+        BasicText(
+            text = mode.shortLabel,
+            style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary),
+            maxLines = 1
+        )
+        BasicText(
+            text = subtitle,
+            style = ToraTheme.typography.labelSmall.copy(
+                color = colors.textTertiary,
+                fontFeatureSettings = "tnum"
+            ),
+            maxLines = 1
+        )
     }
+}
 
-    Card(
+@Composable
+fun modeVisual(mode: ClickMode): Triple<DuotoneIconSpec, Color, Color> {
+    val colors = ToraTheme.colors
+    return when (mode) {
+        ClickMode.SINGLE -> Triple(ToraIcons.SingleTarget, colors.onBrandSoft, colors.brandSoft)
+        ClickMode.MULTI -> Triple(ToraIcons.MultiTarget, colors.onWarningSoft, colors.warningSoft)
+        ClickMode.SCENARIO -> Triple(ToraIcons.Scenario, colors.onSuccessSoft, colors.successSoft)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MacroPresetSwipeCard(
+    preset: ClickPreset,
+    isRunning: Boolean,
+    issueText: String?,
+    isSelected: Boolean,
+    isMultiSelectActive: Boolean,
+    onCardClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onCopyCode: () -> Unit,
+    onCopyJson: () -> Unit,
+    onTogglePin: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onSharePngCard: () -> Unit,
+    onShareQr: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val colors = ToraTheme.colors
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val swipeOffset = remember { Animatable(0f) }
+    val thresholdPx = with(density) { 84.dp.toPx() }
+    val maxSwipePx = with(density) { 116.dp.toPx() }
+    var thresholdFired by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    val (modeIcon, modeTint, modeSoftBg) = modeVisual(preset.mode)
+    val intervalMs = ClickEngineCalculator.resolveIntervalMs(preset.timing.intervalValue, preset.timing.intervalUnit)
+
+    val swipeRatio = (abs(swipeOffset.value) / thresholdPx).coerceIn(0f, 1.2f)
+    val iconScale by animateFloatAsState(
+        targetValue = if (swipeRatio >= 1f) 1.18f else 0.84f + 0.16f * swipeRatio,
+        animationSpec = ToraMotion.PressSpring,
+        label = "swipeIconScale"
+    )
+
+    val cardShape = RoundedCornerShape(16.dp)
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(118.dp)
-            .squircleBorder(width = 1.5.dp, color = borderCol, cornerRadius = 22.dp)
-            .squircleClip(22.dp)
-            .clickable(onClick = onLaunchClick),
-        cornerRadius = 22.dp,
-        insideMargin = PaddingValues(14.dp)
+            .clip(cardShape)
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MiuixGlassIcon(
-                icon = MiuixIcons.Favorites,
-                contentDescription = "시나리오 매크로",
-                accentColor = accent,
-                size = 42.dp,
-                iconSize = 21.dp
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "시나리오 · 조건부 매크로",
-                        style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold),
-                        color = MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${steps.size}단계 · $detectNote · ${ClickEngineCalculator.formatRepeatSummary(config)}",
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
-                        .squircleBackground(color = actionBg, cornerRadius = 11.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (isActive) MiuixIcons.Pause else MiuixIcons.Play,
-                            contentDescription = null,
-                            tint = actionFg,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = when {
-                                isClicking -> "실행 중 (#$currentStepOrder/${steps.size}) · 닫기"
-                                isActive -> "오버레이 표시 중 · 닫기"
-                                !isAccessibilityEnabled -> "권한 필요"
-                                else -> "시나리오 오버레이 실행"
-                            },
-                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                            color = actionFg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
+        // Swipe background reveals
+        if (abs(swipeOffset.value) > 4f) {
+            val isRightSwipe = swipeOffset.value > 0f
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .align(Alignment.Top)
-                    .squircleBackground(
-                        color = MiuixTheme.colorScheme.secondaryContainer,
-                        cornerRadius = 11.dp
+                    .matchParentSize()
+                    .background(if (isRightSwipe) colors.brandSoft else colors.warningSoft)
+                    .padding(horizontal = 22.dp),
+                contentAlignment = if (isRightSwipe) Alignment.CenterStart else Alignment.CenterEnd
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
+                ) {
+                    ToraDuotoneIcon(
+                        icon = if (isRightSwipe) ToraIcons.Pin else ToraIcons.Archive,
+                        tint = if (isRightSwipe) colors.onBrandSoft else colors.onWarningSoft,
+                        size = 20.dp
                     )
-                    .squircleClip(11.dp)
-                    .clickable(onClick = onSettingsClick),
+                    BasicText(
+                        text = if (isRightSwipe) (if (preset.isPinned) "고정 해제" else "고정") else "보관",
+                        style = ToraTheme.typography.labelLarge.copy(
+                            color = if (isRightSwipe) colors.onBrandSoft else colors.onWarningSoft
+                        )
+                    )
+                }
+            }
+        }
+
+        val borderCol = when {
+            isSelected -> colors.brand
+            isRunning -> colors.brand.copy(alpha = 0.5f)
+            issueText != null -> colors.warning.copy(alpha = 0.35f)
+            else -> colors.border
+        }
+
+        val interactionSource = remember { MutableInteractionSource() }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(swipeOffset.value.roundToInt(), 0) }
+                .toraPressScale(interactionSource, targetScale = 0.98f)
+                .clip(cardShape)
+                .background(if (isSelected) colors.brandSoft else colors.surface, cardShape)
+                .border(if (isSelected) 1.5.dp else 1.dp, borderCol, cardShape)
+                .then(
+                    if (!isMultiSelectActive) {
+                        Modifier.pointerInput(preset.id, preset.isPinned) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { thresholdFired = false },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    val next = (swipeOffset.value + dragAmount).coerceIn(-maxSwipePx, maxSwipePx)
+                                    scope.launch { swipeOffset.snapTo(next) }
+                                    val crossed = abs(next) >= thresholdPx
+                                    if (crossed && !thresholdFired) {
+                                        thresholdFired = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    } else if (!crossed) {
+                                        thresholdFired = false
+                                    }
+                                },
+                                onDragEnd = {
+                                    val finalOffset = swipeOffset.value
+                                    scope.launch {
+                                        swipeOffset.animateTo(0f, animationSpec = ToraMotion.SnappySpring)
+                                    }
+                                    if (finalOffset >= thresholdPx) onTogglePin()
+                                    else if (finalOffset <= -thresholdPx) onToggleArchive()
+                                },
+                                onDragCancel = {
+                                    scope.launch {
+                                        swipeOffset.animateTo(0f, animationSpec = ToraMotion.SnappySpring)
+                                    }
+                                }
+                            )
+                        }
+                    } else Modifier
+                )
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onCardClick,
+                    onLongClick = onLongClick
+                )
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Mode Avatar / Multi-Select Checkmark
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isSelected) colors.brand else modeSoftBg),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = MiuixIcons.Regular.Settings,
-                    contentDescription = "시나리오 단계 편집",
-                    tint = MiuixTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScenarioStepRowCard(
-    step: ScenarioStep,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    canDelete: Boolean,
-    onEdit: () -> Unit,
-    onQuickChangeScrollDirection: (ScrollDirection) -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    onDuplicate: () -> Unit,
-    onToggleEnabled: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val badgeColor = when (step.type) {
-        ScenarioStepType.REPEAT_UNTIL_DETECT -> Color(0xFF7C5CFF)
-        ScenarioStepType.SINGLE_TAP -> MiuixTheme.colorScheme.primary
-        ScenarioStepType.SCROLL -> Color(0xFF06B6D4)
-        ScenarioStepType.WAIT_FOR_IMAGE -> Color(0xFF10B981)
-        ScenarioStepType.TAP_DETECTED_IMAGE -> Color(0xFFF59E0B)
-        ScenarioStepType.LONG_PRESS -> Color(0xFFEC4899)
-        ScenarioStepType.DELAY_RANDOM -> Color(0xFF6366F1)
-        ScenarioStepType.COLOR_MATCH -> Color(0xFF14B8A6)
-    }
-    val jumpNote = buildList {
-        step.onMatchJumpOrder?.let { add("감지→#$it") }
-        step.onTimeoutJumpOrder?.let { add("시간초과→#$it") }
-    }.joinToString(" · ")
-    val detailText = when (step.type) {
-        ScenarioStepType.REPEAT_UNTIL_DETECT -> {
-            val condLabel = if (!step.targetImagePath.isNullOrBlank()) {
-                val inv = if (step.invertCondition) "없을 때 " else ""
-                "${inv}이미지 ${step.imageSimilarityPercent}%"
-            } else {
-                "실행 시 화면에서 감지 영역 선택"
-            }
-            "${step.repeatIntervalMs}ms 반복 · $condLabel · 후대기 ${step.postDelayMs}ms"
-        }
-        ScenarioStepType.WAIT_FOR_IMAGE -> {
-            val inv = if (step.invertCondition) "사라질 때까지 " else ""
-            "${inv}이미지 대기 ${step.imageSimilarityPercent}% · 후대기 ${step.postDelayMs}ms"
-        }
-        ScenarioStepType.TAP_DETECTED_IMAGE ->
-            "감지된 이미지 중앙 클릭 (${step.imageSimilarityPercent}%) · 후대기 ${step.postDelayMs}ms"
-        ScenarioStepType.COLOR_MATCH ->
-            "픽셀 색상 대기 (${step.xPx.roundToInt()}, ${step.yPx.roundToInt()}) · 오차 ${step.colorTolerance}"
-        ScenarioStepType.DELAY_RANDOM ->
-            "랜덤 대기 ${step.delayMinMs}~${step.delayMaxMs}ms"
-        ScenarioStepType.LONG_PRESS ->
-            "길게 누르기 ${step.tapDurationMs}ms (${step.xPx.roundToInt()}, ${step.yPx.roundToInt()})"
-        ScenarioStepType.SINGLE_TAP ->
-            "1회 클릭 (${step.xPx.roundToInt()}, ${step.yPx.roundToInt()}) · 후대기 ${step.postDelayMs}ms"
-        ScenarioStepType.SCROLL ->
-            "${step.scrollDirection.arrowSymbol} ${step.scrollDistanceDp}dp 스크롤 (${step.xPx.roundToInt()}, ${step.yPx.roundToInt()}) · 후대기 ${step.postDelayMs}ms"
-    }.let { base -> if (jumpNote.isNotEmpty()) "$base · $jumpNote" else base }
-
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (step.enabled) Modifier else Modifier.alpha(0.55f))
-            .squircleClip(16.dp)
-            .clickable(onClick = onEdit),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .squircleBackground(badgeColor.copy(alpha = 0.14f), 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "#${step.order}",
-                        style = MiuixTheme.textStyles.body2.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = badgeColor,
-                        maxLines = 1
+                if (isSelected) {
+                    ToraDuotoneIcon(
+                        icon = ToraIcons.Check,
+                        tint = colors.onBrand,
+                        size = 20.dp
+                    )
+                } else {
+                    ToraDuotoneIcon(
+                        icon = modeIcon,
+                        tint = modeTint,
+                        size = 22.dp
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = step.title,
-                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-                        color = MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = detailText,
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFeatureSettings = "tnum"),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .squircleBackground(MiuixTheme.colorScheme.secondaryContainer, 8.dp)
-                            .squircleClip(8.dp)
-                            .clickable(enabled = canMoveUp, onClick = onMoveUp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "↑",
-                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                            color = MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = if (canMoveUp) 1f else 0.3f)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .squircleBackground(MiuixTheme.colorScheme.secondaryContainer, 8.dp)
-                            .squircleClip(8.dp)
-                            .clickable(enabled = canMoveDown, onClick = onMoveDown),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "↓",
-                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Bold),
-                            color = MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = if (canMoveDown) 1f else 0.3f)
-                        )
-                    }
-                }
-
-                if (canDelete) {
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            imageVector = MiuixIcons.Delete,
-                            contentDescription = "단계 삭제",
-                            tint = Color(0xFFD93025)
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SquirclePillBadge(
-                    text = if (step.enabled) "활성" else "비활성",
-                    backgroundColor = if (step.enabled) Color(0xFF10B981).copy(alpha = 0.14f) else MiuixTheme.colorScheme.secondaryContainer,
-                    contentColor = if (step.enabled) Color(0xFF10B981) else MiuixTheme.colorScheme.onSecondaryContainer,
-                    onClick = onToggleEnabled
-                )
-                SquirclePillBadge(
-                    text = "복제",
-                    backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                    contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-                    onClick = onDuplicate
-                )
             }
 
-            if (step.type == ScenarioStepType.SCROLL) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val dirs = listOf(
-                        ScrollDirection.DOWN to "↓ 아래로",
-                        ScrollDirection.UP to "↑ 위로",
-                        ScrollDirection.LEFT to "← 왼쪽",
-                        ScrollDirection.RIGHT to "→ 오른쪽"
-                    )
-                    dirs.forEach { (dir, label) ->
-                        val selected = step.scrollDirection == dir
-                        SquirclePillBadge(
-                            text = label,
-                            backgroundColor = if (selected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.secondaryContainer
-                            },
-                            contentColor = if (selected) {
-                                MiuixTheme.colorScheme.onPrimary
-                            } else {
-                                MiuixTheme.colorScheme.onSecondaryContainer
-                            },
-                            onClick = { onQuickChangeScrollDirection(dir) },
-                            modifier = Modifier.weight(1f)
+                    if (preset.isPinned) {
+                        ToraDuotoneIcon(
+                            icon = ToraIcons.Pin,
+                            tint = colors.brand,
+                            size = 13.dp
                         )
                     }
+                    BasicText(
+                        text = preset.name,
+                        style = ToraTheme.typography.titleMedium.copy(color = colors.textPrimary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+
+                // Formatted code + strictly icon-scoped one-tap Copy hitbox
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    BasicText(
+                        text = preset.shortCode.ifBlank { ReportCalculator.generateShortCode(preset.id, preset.mode) },
+                        style = ToraTheme.typography.code.copy(color = colors.textTertiary),
+                        maxLines = 1
+                    )
+                    if (!isMultiSelectActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onCopyCode
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ToraDuotoneIcon(
+                                icon = ToraIcons.Copy,
+                                tint = colors.textTertiary,
+                                size = 14.dp,
+                                contentDescription = "코드 복사"
+                            )
+                        }
+                    }
+                    BasicText(
+                        text = "· ${intervalMs}ms",
+                        style = ToraTheme.typography.code.copy(color = colors.textSecondary),
+                        maxLines = 1
+                    )
+                    if (preset.runCount > 0) {
+                        BasicText(
+                            text = "· ${preset.runCount}회",
+                            style = ToraTheme.typography.code.copy(color = colors.textTertiary),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Status badge & tags row
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 1.dp)
+                ) {
+                    when {
+                        isRunning -> ToraBadge(
+                            text = "실행 중",
+                            backgroundColor = colors.brandSoft,
+                            contentColor = colors.onBrandSoft,
+                            dotColor = colors.brand
+                        )
+                        issueText != null -> ToraBadge(
+                            text = issueText,
+                            backgroundColor = colors.warningSoft,
+                            contentColor = colors.onWarningSoft,
+                            dotColor = colors.warning
+                        )
+                        else -> ToraBadge(
+                            text = "준비됨",
+                            backgroundColor = colors.successSoft,
+                            contentColor = colors.onSuccessSoft
+                        )
+                    }
+                    preset.tags.take(2).forEach { tag ->
+                        ToraBadge(
+                            text = "#$tag",
+                            backgroundColor = colors.neutralSoft,
+                            contentColor = colors.onNeutralSoft
+                        )
+                    }
+                }
+            }
+
+            if (!isMultiSelectActive) {
+                ToraAnchoredMenuBox(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    items = listOf(
+                        ToraMenuItem("코드 복사", ToraIcons.Copy, onClick = onCopyCode),
+                        ToraMenuItem("JSON 복사", ToraIcons.Paste, onClick = onCopyJson),
+                        ToraMenuItem(
+                            if (preset.isPinned) "고정 해제" else "상단 고정",
+                            ToraIcons.Pin,
+                            onClick = onTogglePin
+                        ),
+                        ToraMenuItem("보관함으로 이동", ToraIcons.Archive, onClick = onToggleArchive),
+                        ToraMenuItem("PNG 요약 카드 공유", ToraIcons.ImageCard, onClick = onSharePngCard),
+                        ToraMenuItem("QR 코드 공유", ToraIcons.QrCode, onClick = onShareQr),
+                        ToraMenuItem("삭제", ToraIcons.Trash, isDestructive = true, onClick = onDelete)
+                    )
+                ) {
+                    ToraIconButton(
+                        icon = ToraIcons.More,
+                        onClick = { menuOpen = true },
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                        contentDescription = "더보기"
+                    )
                 }
             }
         }
     }
 }
-
-@Composable
-private fun ScenarioRepeatRuleCard(
-    config: ClickTimingConfig,
-    onConfigChange: (ClickTimingConfig) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(14.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "시나리오 전체 반복 조건",
-                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold)
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(RepeatMode.entries) { mode ->
-                    val selected = config.repeatMode == mode
-                    SquirclePillBadge(
-                        text = mode.label,
-                        backgroundColor = if (selected) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            MiuixTheme.colorScheme.secondaryContainer
-                        },
-                        contentColor = if (selected) {
-                            MiuixTheme.colorScheme.onPrimary
-                        } else {
-                            MiuixTheme.colorScheme.onSecondaryContainer
-                        },
-                        onClick = { onConfigChange(config.copy(repeatMode = mode)) }
-                    )
-                }
-            }
-            if (config.repeatMode == RepeatMode.COUNT) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(5, 10, 30, 100).forEach { cnt ->
-                        val selected = config.repeatCount == cnt
-                        SquirclePillBadge(
-                            text = "${cnt}사이클",
-                            backgroundColor = if (selected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.secondaryContainer
-                            },
-                            contentColor = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
-                            onClick = { onConfigChange(config.copy(repeatCount = cnt)) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            } else if (config.repeatMode == RepeatMode.DURATION) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(1L to "1분", 5L to "5분", 15L to "15분", 30L to "30분").forEach { (mins, label) ->
-                        val curMs = ClickEngineCalculator.toMillis(config.repeatDurationValue, config.repeatDurationUnit)
-                        val selected = curMs == mins * 60_000L
-                        SquirclePillBadge(
-                            text = label,
-                            backgroundColor = if (selected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.secondaryContainer
-                            },
-                            contentColor = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSecondaryContainer,
-                            onClick = {
-                                onConfigChange(
-                                    config.copy(
-                                        repeatDurationValue = mins,
-                                        repeatDurationUnit = TimeUnitOption.MIN
-                                    )
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-

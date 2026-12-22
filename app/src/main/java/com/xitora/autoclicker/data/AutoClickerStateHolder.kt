@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import android.text.TextUtils
 import com.xitora.autoclicker.domain.ClickEngineCalculator
+import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.*
 import com.xitora.autoclicker.service.AutoClickAccessibilityService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import java.util.UUID
 
 /**
  * Process-wide singleton holder shared cleanly between UI ViewModel and [AutoClickAccessibilityService].
+ * Backed by ACID SQLite DB with rolling 7-slot automatic local snapshots.
  */
 class AutoClickerStateHolder private constructor(context: Context) {
     private val appContext = context.applicationContext
@@ -22,10 +24,23 @@ class AutoClickerStateHolder private constructor(context: Context) {
     private val _state = MutableStateFlow(repository.loadState())
     val state: StateFlow<AutoClickerDataState> = _state.asStateFlow()
 
+    private val _executionRuns = MutableStateFlow(repository.loadExecutionRuns())
+    val executionRuns: StateFlow<List<ExecutionRunRecord>> = _executionRuns.asStateFlow()
+
+    private val _snapshots = MutableStateFlow(repository.listSnapshots())
+    val snapshots: StateFlow<List<BackupSnapshotMeta>> = _snapshots.asStateFlow()
+
     private val _runtime = MutableStateFlow(
         OverlayRuntimeState(isAccessibilityEnabled = checkAccessibilityServiceEnabled())
     )
     val runtime: StateFlow<OverlayRuntimeState> = _runtime.asStateFlow()
+
+    fun refreshAllFromDb() {
+        _state.value = repository.loadState()
+        _executionRuns.value = repository.loadExecutionRuns()
+        _snapshots.value = repository.listSnapshots()
+        refreshAccessibilityStatus()
+    }
 
     fun refreshAccessibilityStatus(): Boolean {
         val enabled = AutoClickAccessibilityService.instance != null || checkAccessibilityServiceEnabled()
@@ -61,10 +76,14 @@ class AutoClickerStateHolder private constructor(context: Context) {
         return false
     }
 
-    private fun commit(transform: (AutoClickerDataState) -> AutoClickerDataState) {
+    private fun commit(snapshotReason: String? = null, transform: (AutoClickerDataState) -> AutoClickerDataState) {
         _state.update { current ->
             val next = transform(current)
             repository.saveState(next)
+            if (snapshotReason != null) {
+                repository.createSnapshot(next, snapshotReason)
+                _snapshots.value = repository.listSnapshots()
+            }
             next
         }
     }
@@ -87,9 +106,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateSingleTargetPosition(xPx: Float, yPx: Float) {
-        commit { s ->
-            s.copy(singleTarget = s.singleTarget.copy(xPx = xPx, yPx = yPx))
-        }
+        commit { s -> s.copy(singleTarget = s.singleTarget.copy(xPx = xPx, yPx = yPx)) }
     }
 
     fun updateMultiConfig(config: ClickTimingConfig, syncToTargets: Boolean = true) {
@@ -180,33 +197,56 @@ class AutoClickerStateHolder private constructor(context: Context) {
         }
     }
 
-    fun savePreset(name: String, mode: ClickMode): ClickPreset {
+    fun savePreset(
+        name: String,
+        mode: ClickMode,
+        customTiming: ClickTimingConfig? = null,
+        tags: List<String> = emptyList()
+    ): ClickPreset {
         val current = _state.value
+        val newId = UUID.randomUUID().toString()
+        val cleanedTags = tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct()
         val preset = when (mode) {
             ClickMode.SINGLE -> ClickPreset(
+                id = newId,
                 name = name.trim().ifBlank { "단일 타겟 프리셋" },
                 mode = ClickMode.SINGLE,
-                timing = current.singleConfig,
-                targets = listOf(current.singleTarget)
+                timing = customTiming ?: current.singleConfig,
+                targets = listOf(current.singleTarget),
+                shortCode = ReportCalculator.generateShortCode(newId, ClickMode.SINGLE),
+                tags = cleanedTags
             )
             ClickMode.MULTI -> ClickPreset(
+                id = newId,
                 name = name.trim().ifBlank { "다중 타겟 프리셋 (${current.multiTargets.size}개)" },
                 mode = ClickMode.MULTI,
-                timing = current.multiConfig,
-                targets = current.multiTargets
+                timing = customTiming ?: current.multiConfig,
+                targets = current.multiTargets,
+                shortCode = ReportCalculator.generateShortCode(newId, ClickMode.MULTI),
+                tags = cleanedTags
             )
             ClickMode.SCENARIO -> ClickPreset(
+                id = newId,
                 name = name.trim().ifBlank { "시나리오 프리셋 (${current.scenarioSteps.size}단계)" },
                 mode = ClickMode.SCENARIO,
-                timing = current.scenarioConfig,
+                timing = customTiming ?: current.scenarioConfig,
                 targets = emptyList(),
-                scenarioSteps = current.scenarioSteps
+                scenarioSteps = current.scenarioSteps,
+                shortCode = ReportCalculator.generateShortCode(newId, ClickMode.SCENARIO),
+                tags = cleanedTags
             )
         }
-        commit { s ->
+        commit(snapshotReason = "프리셋 추가: ${preset.name}") { s ->
             s.copy(presets = listOf(preset) + s.presets)
         }
         return preset
+    }
+
+    fun updatePreset(preset: ClickPreset) {
+        val normalized = AutoClickerRepository.ensureShortCode(preset)
+        commit { s ->
+            s.copy(presets = s.presets.map { if (it.id == normalized.id) normalized else it })
+        }
     }
 
     fun renamePreset(presetId: String, newName: String) {
@@ -217,20 +257,68 @@ class AutoClickerStateHolder private constructor(context: Context) {
         }
     }
 
-    fun deletePreset(presetId: String) {
+    fun togglePresetPinned(presetId: String) {
         commit { s ->
+            s.copy(presets = s.presets.map { if (it.id == presetId) it.copy(isPinned = !it.isPinned) else it })
+        }
+    }
+
+    fun togglePresetArchived(presetId: String) {
+        commit(snapshotReason = "프리셋 보관 상태 변경") { s ->
+            s.copy(
+                presets = s.presets.map {
+                    if (it.id == presetId) it.copy(isArchived = !it.isArchived, isPinned = if (!it.isArchived) false else it.isPinned) else it
+                }
+            )
+        }
+    }
+
+    fun updatePresetTags(presetId: String, tags: List<String>) {
+        val cleaned = tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct()
+        commit { s ->
+            s.copy(presets = s.presets.map { if (it.id == presetId) it.copy(tags = cleaned) else it })
+        }
+    }
+
+    fun batchPinPresets(ids: Set<String>, pinned: Boolean) {
+        if (ids.isEmpty()) return
+        commit { s ->
+            s.copy(presets = s.presets.map { if (it.id in ids) it.copy(isPinned = pinned) else it })
+        }
+    }
+
+    fun batchArchivePresets(ids: Set<String>, archived: Boolean) {
+        if (ids.isEmpty()) return
+        commit(snapshotReason = "프리셋 ${ids.size}개 일괄 보관") { s ->
+            s.copy(
+                presets = s.presets.map {
+                    if (it.id in ids) it.copy(isArchived = archived, isPinned = if (archived) false else it.isPinned) else it
+                }
+            )
+        }
+    }
+
+    fun batchDeletePresets(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        commit(snapshotReason = "프리셋 ${ids.size}개 일괄 삭제") { s ->
+            s.copy(presets = s.presets.filterNot { it.id in ids })
+        }
+    }
+
+    fun deletePreset(presetId: String) {
+        commit(snapshotReason = "프리셋 삭제") { s ->
             s.copy(presets = s.presets.filterNot { it.id == presetId })
         }
     }
 
-    fun exportSinglePresetJson(presetId: String): String? {
+    fun exportSinglePresetJson(presetId: String, includeImages: Boolean = true): String? {
         val target = _state.value.presets.firstOrNull { it.id == presetId } ?: return null
-        return repository.exportSinglePresetJson(target)
+        return repository.exportSinglePresetJson(target, includeImages = includeImages)
     }
 
     fun importSinglePresetJson(rawJson: String): Result<ClickPreset> {
         return repository.importSinglePresetJson(rawJson).map { imported ->
-            commit { s ->
+            commit(snapshotReason = "프리셋 가져오기: ${imported.name}") { s ->
                 s.copy(presets = listOf(imported) + s.presets)
             }
             imported
@@ -259,8 +347,82 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 }
             }
         }
+        _runtime.update { it.copy(activePresetId = preset.id, activeMode = preset.mode) }
         AutoClickAccessibilityService.instance?.syncFromState()
     }
+
+    fun recordExecutionRun(
+        mode: ClickMode,
+        presetId: String?,
+        startedAtMs: Long,
+        endedAtMs: Long,
+        durationMs: Long,
+        totalClicks: Long,
+        completedCycles: Long,
+        stopReason: String
+    ) {
+        val matchedPreset = presetId?.let { id -> _state.value.presets.firstOrNull { it.id == id } }
+        val presetName = matchedPreset?.name ?: when (mode) {
+            ClickMode.SINGLE -> "단일 타겟 워크스페이스"
+            ClickMode.MULTI -> "다중 타겟 워크스페이스"
+            ClickMode.SCENARIO -> "시나리오 워크스페이스"
+        }
+        val record = ExecutionRunRecord(
+            presetId = matchedPreset?.id,
+            presetName = presetName,
+            mode = mode,
+            startedAtMs = startedAtMs,
+            endedAtMs = endedAtMs,
+            durationMs = durationMs.coerceAtLeast(0L),
+            totalClicks = totalClicks.coerceAtLeast(0L),
+            completedCycles = completedCycles.coerceAtLeast(0L),
+            stopReason = stopReason,
+            dateKey = ReportCalculator.formatDateKey(startedAtMs)
+        )
+        repository.recordExecutionRun(record)
+        _executionRuns.value = repository.loadExecutionRuns()
+
+        if (matchedPreset != null) {
+            commit { s ->
+                s.copy(
+                    presets = s.presets.map {
+                        if (it.id == matchedPreset.id) {
+                            it.copy(
+                                lastRunAtMs = endedAtMs,
+                                runCount = it.runCount + 1,
+                                totalClicks = it.totalClicks + totalClicks.coerceAtLeast(0L)
+                            )
+                        } else it
+                    }
+                )
+            }
+        }
+    }
+
+    fun deleteExecutionRun(runId: String) {
+        repository.deleteExecutionRun(runId)
+        _executionRuns.value = repository.loadExecutionRuns()
+    }
+
+    fun clearExecutionRuns() {
+        repository.clearExecutionRuns()
+        _executionRuns.value = emptyList()
+    }
+
+    fun createManualSnapshot(reason: String = "수동 스냅샷 백업") {
+        repository.createSnapshot(_state.value, reason)
+        _snapshots.value = repository.listSnapshots()
+    }
+
+    fun restoreSnapshot(snapshotId: Long): Result<Unit> {
+        return repository.restoreSnapshot(snapshotId).map { restored ->
+            _state.value = restored
+            _snapshots.value = repository.listSnapshots()
+            AutoClickAccessibilityService.instance?.syncFromState()
+        }
+    }
+
+    fun buildExecutionHistoryCsv(): String = repository.buildExecutionHistoryCsv(_executionRuns.value)
 
     fun updateScenarioConfig(config: ClickTimingConfig) {
         commit { s -> s.copy(scenarioConfig = config) }
@@ -423,13 +585,11 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun importBackupJson(rawJson: String): Result<Unit> {
         return repository.importJson(rawJson).map { restored ->
-            _state.update {
+            commit(snapshotReason = "전체 JSON 가져오기 전 자동 백업") {
                 val safeMulti = if (restored.multiTargets.isEmpty()) defaultMultiTargets()
                 else ClickEngineCalculator.reindexTargets(restored.multiTargets)
                 val safeScenario = ClickEngineCalculator.reindexScenarioSteps(restored.scenarioSteps)
-                val normalized = restored.copy(multiTargets = safeMulti, scenarioSteps = safeScenario)
-                repository.saveState(normalized)
-                normalized
+                restored.copy(multiTargets = safeMulti, scenarioSteps = safeScenario)
             }
             AutoClickAccessibilityService.instance?.syncFromState()
         }
@@ -437,9 +597,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun resetAllData() {
         val preservedSettings = _state.value.settings
-        val fresh = AutoClickerDataState(settings = preservedSettings)
-        _state.value = fresh
-        repository.saveState(fresh)
+        commit(snapshotReason = "초기화 전 자동 백업") {
+            AutoClickerDataState(settings = preservedSettings)
+        }
         AutoClickAccessibilityService.instance?.syncFromState()
     }
 

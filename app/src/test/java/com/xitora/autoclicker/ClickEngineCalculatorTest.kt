@@ -119,23 +119,22 @@ class ClickEngineCalculatorTest {
             ),
             settings = AppSettings(
                 themeOption = ThemeOption.DARK,
-                themeColorStyle = ThemeColorStyle.CUSTOM,
-                customKeyColorHex = 0xFF10B981,
-                navBarStyle = NavBarStyle.LIQUID_GLASS
+                amoledBlackEnabled = true
             )
         )
         val encoded = json.encodeToString(AutoClickerDataState.serializer(), original)
         val decoded = json.decodeFromString(AutoClickerDataState.serializer(), encoded)
         assertEquals(original, decoded)
-        assertEquals(NavBarStyle.LIQUID_GLASS, decoded.settings.resolvedNavBarStyle())
+        assertTrue(decoded.settings.amoledBlackEnabled)
     }
 
     @Test
-    fun `legacy json without navBarStyle decodes cleanly to MIUIX default`() {
+    fun `legacy json with removed v3 settings fields decodes cleanly`() {
         val json = Json { ignoreUnknownKeys = true }
-        val legacyJson = """{"themeOption":"SYSTEM","themeColorStyle":"DEFAULT"}"""
+        val legacyJson = """{"themeOption":"SYSTEM","themeColorStyle":"DEFAULT","navBarStyle":"LIQUID_GLASS"}"""
         val decoded = json.decodeFromString(AppSettings.serializer(), legacyJson)
-        assertEquals(NavBarStyle.MIUIX, decoded.resolvedNavBarStyle())
+        assertEquals(ThemeOption.SYSTEM, decoded.themeOption)
+        assertFalse(decoded.amoledBlackEnabled)
     }
 
     @Test
@@ -174,7 +173,7 @@ class ClickEngineCalculatorTest {
             ScenarioStep(id = "sc_2", order = 2, type = ScenarioStepType.SINGLE_TAP),
             ScenarioStep(id = "sc_3", order = 3, type = ScenarioStepType.SCROLL)
         )
-        assertEquals("1🔄", steps[0].badgeText())
+        assertEquals("1↻", steps[0].badgeText())
         assertEquals("3↓", steps[2].badgeText())
 
         val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }

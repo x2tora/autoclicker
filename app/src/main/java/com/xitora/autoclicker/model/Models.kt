@@ -11,35 +11,22 @@ enum class ThemeOption(val label: String) {
 }
 
 @Serializable
-enum class ThemeColorStyle(val label: String, val description: String) {
-    DEFAULT("기본 블루", "Miuix 2025 블루 스펙"),
-    MATERIAL_YOU("Material You", "배경화면 다이나믹 팔레트"),
-    CUSTOM("커스텀 색상", "직접 고른 포인트 색상")
-}
-
-@Serializable
-enum class NavBarStyle(val label: String, val description: String) {
-    MIUIX("Miuix 기본", "표준 Miuix 하단 내비게이션 바"),
-    LIQUID_GLASS("리퀴드 글래스", "AGSL 굴절 효과가 적용된 플로팅 바")
-}
-
-@Serializable
-enum class ClickMode(val label: String) {
-    SINGLE("단일 타겟 모드"),
-    MULTI("다중 타겟 모드"),
-    SCENARIO("시나리오 모드")
+enum class ClickMode(val label: String, val shortLabel: String) {
+    SINGLE("단일 타겟 모드", "단일"),
+    MULTI("다중 타겟 모드", "다중"),
+    SCENARIO("시나리오 모드", "시나리오")
 }
 
 @Serializable
 enum class ScenarioStepType(val label: String, val badgeSuffix: String) {
-    REPEAT_UNTIL_DETECT("반복 터치 + 이미지 감지", "🔄"),
+    REPEAT_UNTIL_DETECT("반복 터치 + 이미지 감지", "↻"),
     SINGLE_TAP("지정 위치 1회 클릭", ""),
     SCROLL("지정 위치 스크롤", "↕"),
-    WAIT_FOR_IMAGE("이미지 대기 (클릭 없음)", "⏳"),
-    TAP_DETECTED_IMAGE("감지된 이미지 위치 클릭", "🎯"),
-    LONG_PRESS("길게 누르기 (롱프레스)", "✊"),
-    DELAY_RANDOM("랜덤 시간 대기", "⏱"),
-    COLOR_MATCH("픽셀 색상 감지 대기", "🎨")
+    WAIT_FOR_IMAGE("이미지 대기 (클릭 없음)", "◷"),
+    TAP_DETECTED_IMAGE("감지된 이미지 위치 클릭", "◎"),
+    LONG_PRESS("길게 누르기 (롱프레스)", "◉"),
+    DELAY_RANDOM("랜덤 시간 대기", "⧖"),
+    COLOR_MATCH("픽셀 색상 감지 대기", "◆")
 }
 
 @Serializable
@@ -98,14 +85,14 @@ data class ScenarioStep(
     val enabled: Boolean = true
 ) {
     fun badgeText(): String = when (type) {
-        ScenarioStepType.REPEAT_UNTIL_DETECT -> "${order}🔄"
+        ScenarioStepType.REPEAT_UNTIL_DETECT -> "${order}↻"
         ScenarioStepType.SINGLE_TAP -> order.toString()
         ScenarioStepType.SCROLL -> "${order}${scrollDirection.arrowSymbol}"
-        ScenarioStepType.WAIT_FOR_IMAGE -> "${order}⏳"
-        ScenarioStepType.TAP_DETECTED_IMAGE -> "${order}🎯"
-        ScenarioStepType.LONG_PRESS -> "${order}✊"
-        ScenarioStepType.DELAY_RANDOM -> "${order}⏱"
-        ScenarioStepType.COLOR_MATCH -> "${order}🎨"
+        ScenarioStepType.WAIT_FOR_IMAGE -> "${order}◷"
+        ScenarioStepType.TAP_DETECTED_IMAGE -> "${order}◎"
+        ScenarioStepType.LONG_PRESS -> "${order}◉"
+        ScenarioStepType.DELAY_RANDOM -> "${order}⧖"
+        ScenarioStepType.COLOR_MATCH -> "${order}◆"
     }
 }
 
@@ -119,9 +106,9 @@ enum class TimeUnitOption(val symbol: String, val label: String, val toMsMultipl
 
 @Serializable
 enum class RepeatMode(val label: String, val shortLabel: String) {
-    INFINITE("멈출 때까지 계속 클릭", "Unlimited"),
-    DURATION("일정 시간 동안 지속", "Timer"),
-    COUNT("반복 횟수 직접 입력", "Count")
+    INFINITE("멈출 때까지 계속 클릭", "무한"),
+    DURATION("일정 시간 동안 지속", "타이머"),
+    COUNT("반복 횟수 직접 입력", "횟수")
 }
 
 @Serializable
@@ -169,7 +156,37 @@ data class ClickPreset(
     val targets: List<TargetPoint>,
     val scenarioSteps: List<ScenarioStep> = emptyList(),
     val boundPackageName: String? = null,
-    val createdAtMs: Long = System.currentTimeMillis()
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val shortCode: String = "",
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val lastRunAtMs: Long? = null,
+    val runCount: Int = 0,
+    val totalClicks: Long = 0L
+)
+
+@Serializable
+data class ExecutionRunRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val presetId: String? = null,
+    val presetName: String,
+    val mode: ClickMode,
+    val startedAtMs: Long,
+    val endedAtMs: Long,
+    val durationMs: Long,
+    val totalClicks: Long,
+    val completedCycles: Long,
+    val stopReason: String,
+    val dateKey: String
+)
+
+data class BackupSnapshotMeta(
+    val id: Long,
+    val createdAtMs: Long,
+    val reason: String,
+    val presetCount: Int,
+    val runCount: Int
 )
 
 @Serializable
@@ -190,9 +207,7 @@ data class RecordedTouchEvent(
 @Serializable
 data class AppSettings(
     val themeOption: ThemeOption = ThemeOption.SYSTEM,
-    val themeColorStyle: ThemeColorStyle = ThemeColorStyle.DEFAULT,
-    val customKeyColorHex: Long? = 0xFF3482FF,
-    val navBarStyle: NavBarStyle = NavBarStyle.MIUIX,
+    val amoledBlackEnabled: Boolean = false,
     val wideDualLayoutEnabled: Boolean = false,
     val targetSizeDp: Int = 46,
     val targetOpacityPercent: Int = 92,
@@ -203,10 +218,7 @@ data class AppSettings(
     val batteryStopPercent: Int = 0,
     val volumeKeyControlEnabled: Boolean = false,
     val autoSwitchPresetByApp: Boolean = false
-) {
-    fun resolvedColorStyle(): ThemeColorStyle = themeColorStyle
-    fun resolvedNavBarStyle(): NavBarStyle = navBarStyle
-}
+)
 
 @Serializable
 data class AutoClickerDataState(
@@ -234,6 +246,7 @@ data class OverlayRuntimeState(
     val isAccessibilityEnabled: Boolean = false,
     val isOverlayVisible: Boolean = false,
     val activeMode: ClickMode = ClickMode.SINGLE,
+    val activePresetId: String? = null,
     val isClicking: Boolean = false,
     val elapsedMs: Long = 0L,
     val clickCount: Long = 0L,

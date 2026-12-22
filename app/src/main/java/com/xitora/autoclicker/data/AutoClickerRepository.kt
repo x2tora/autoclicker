@@ -3,18 +3,28 @@ package com.xitora.autoclicker.data
 import android.content.Context
 import android.util.Base64
 import com.xitora.autoclicker.domain.ClickEngineCalculator
+import com.xitora.autoclicker.domain.ReportCalculator
+import com.xitora.autoclicker.model.AppSettings
 import com.xitora.autoclicker.model.AutoClickerDataState
+import com.xitora.autoclicker.model.BackupSnapshotMeta
 import com.xitora.autoclicker.model.ClickPreset
+import com.xitora.autoclicker.model.ClickTimingConfig
+import com.xitora.autoclicker.model.ExecutionRunRecord
 import com.xitora.autoclicker.model.PresetShareBundle
+import com.xitora.autoclicker.model.ScenarioStep
+import com.xitora.autoclicker.model.TargetPoint
+import com.xitora.autoclicker.model.defaultMultiTargets
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.UUID
 
 class AutoClickerRepository(context: Context) {
     private val appContext = context.applicationContext
-    private val stateFile = File(appContext.filesDir, "autoclicker_state.json")
+    private val legacyStateFile = File(appContext.filesDir, "autoclicker_state.json")
+    private val migratedBackupFile = File(appContext.filesDir, "autoclicker_state.json.migrated.bak")
+    private val db = AutoClickerDatabase(appContext)
 
     private val json = Json {
         prettyPrint = true
@@ -25,24 +35,162 @@ class AutoClickerRepository(context: Context) {
 
     fun loadState(): AutoClickerDataState {
         return runCatching {
-            if (!stateFile.exists()) {
-                AutoClickerDataState()
+            migrateLegacyJsonIfNeeded()
+            if (!db.hasAnyKvData()) {
+                val fresh = AutoClickerDataState()
+                saveState(fresh)
+                fresh
             } else {
-                val raw = stateFile.readText(Charsets.UTF_8)
-                if (raw.isBlank()) AutoClickerDataState()
-                else json.decodeFromString(AutoClickerDataState.serializer(), raw)
+                readStateFromDb()
             }
         }.getOrDefault(AutoClickerDataState())
     }
 
+    private fun migrateLegacyJsonIfNeeded() {
+        if (db.hasAnyKvData() || !legacyStateFile.exists()) return
+        val raw = runCatching { legacyStateFile.readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+        if (raw.isBlank()) return
+
+        val decoded = runCatching {
+            json.decodeFromString(AutoClickerDataState.serializer(), raw)
+        }.getOrNull() ?: return
+
+        val normalizedPresets = decoded.presets.map { ensureShortCode(it) }
+        val normalized = decoded.copy(
+            multiTargets = decoded.multiTargets.ifEmpty { defaultMultiTargets() },
+            presets = normalizedPresets
+        )
+        saveState(normalized)
+        createSnapshot(normalized, "v3 JSON 자동 마이그레이션")
+
+        // Keep legacy JSON safely renamed as backup instead of deleting
+        runCatching {
+            if (migratedBackupFile.exists()) migratedBackupFile.delete()
+            legacyStateFile.renameTo(migratedBackupFile)
+        }
+    }
+
+    private fun readStateFromDb(): AutoClickerDataState {
+        val kv = db.readAllKv()
+        val singleConfig = kv[KEY_SINGLE_CONFIG]?.let {
+            runCatching { json.decodeFromString(ClickTimingConfig.serializer(), it) }.getOrNull()
+        } ?: ClickTimingConfig()
+        val singleTarget = kv[KEY_SINGLE_TARGET]?.let {
+            runCatching { json.decodeFromString(TargetPoint.serializer(), it) }.getOrNull()
+        } ?: AutoClickerDataState().singleTarget
+        val multiConfig = kv[KEY_MULTI_CONFIG]?.let {
+            runCatching { json.decodeFromString(ClickTimingConfig.serializer(), it) }.getOrNull()
+        } ?: ClickTimingConfig()
+        val multiTargets = kv[KEY_MULTI_TARGETS]?.let {
+            runCatching { json.decodeFromString(ListSerializer(TargetPoint.serializer()), it) }.getOrNull()
+        }?.ifEmpty { defaultMultiTargets() } ?: defaultMultiTargets()
+        val scenarioConfig = kv[KEY_SCENARIO_CONFIG]?.let {
+            runCatching { json.decodeFromString(ClickTimingConfig.serializer(), it) }.getOrNull()
+        } ?: ClickTimingConfig()
+        val scenarioSteps = kv[KEY_SCENARIO_STEPS]?.let {
+            runCatching { json.decodeFromString(ListSerializer(ScenarioStep.serializer()), it) }.getOrNull()
+        } ?: emptyList()
+        val settings = kv[KEY_SETTINGS]?.let {
+            runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull()
+        } ?: AppSettings()
+
+        val presets = db.readAllPresetPayloads().mapNotNull { payload ->
+            runCatching {
+                ensureShortCode(json.decodeFromString(ClickPreset.serializer(), payload))
+            }.getOrNull()
+        }
+
+        return AutoClickerDataState(
+            singleConfig = singleConfig,
+            singleTarget = singleTarget,
+            multiConfig = multiConfig,
+            multiTargets = multiTargets,
+            scenarioConfig = scenarioConfig,
+            scenarioSteps = scenarioSteps,
+            presets = presets,
+            settings = settings
+        )
+    }
+
     fun saveState(state: AutoClickerDataState) {
         runCatching {
-            val tmp = File(appContext.filesDir, "autoclicker_state.json.tmp")
-            val encoded = json.encodeToString(AutoClickerDataState.serializer(), state)
-            tmp.writeText(encoded, Charsets.UTF_8)
-            if (stateFile.exists()) stateFile.delete()
-            tmp.renameTo(stateFile)
+            val now = System.currentTimeMillis()
+            val normalizedPresets = state.presets.map { ensureShortCode(it) }
+            db.inTransaction { sqlite ->
+                db.putKv(sqlite, KEY_SINGLE_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), state.singleConfig), now)
+                db.putKv(sqlite, KEY_SINGLE_TARGET, json.encodeToString(TargetPoint.serializer(), state.singleTarget), now)
+                db.putKv(sqlite, KEY_MULTI_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), state.multiConfig), now)
+                db.putKv(sqlite, KEY_MULTI_TARGETS, json.encodeToString(ListSerializer(TargetPoint.serializer()), state.multiTargets), now)
+                db.putKv(sqlite, KEY_SCENARIO_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), state.scenarioConfig), now)
+                db.putKv(sqlite, KEY_SCENARIO_STEPS, json.encodeToString(ListSerializer(ScenarioStep.serializer()), state.scenarioSteps), now)
+                db.putKv(sqlite, KEY_SETTINGS, json.encodeToString(AppSettings.serializer(), state.settings), now)
+
+                db.replacePresets(
+                    sqlite,
+                    normalizedPresets.map { preset ->
+                        AutoClickerDatabase.PresetRow(
+                            id = preset.id,
+                            isPinned = preset.isPinned,
+                            isArchived = preset.isArchived,
+                            mode = preset.mode,
+                            createdAtMs = preset.createdAtMs,
+                            lastRunAtMs = preset.lastRunAtMs,
+                            payloadJson = json.encodeToString(ClickPreset.serializer(), preset)
+                        )
+                    }
+                )
+            }
         }
+    }
+
+    fun recordExecutionRun(record: ExecutionRunRecord) {
+        runCatching { db.insertExecutionRun(record) }
+    }
+
+    fun loadExecutionRuns(limit: Int = 500): List<ExecutionRunRecord> {
+        return runCatching { db.readExecutionRuns(limit) }.getOrDefault(emptyList())
+    }
+
+    fun deleteExecutionRun(runId: String) {
+        runCatching { db.deleteExecutionRun(runId) }
+    }
+
+    fun clearExecutionRuns() {
+        runCatching { db.clearExecutionRuns() }
+    }
+
+    fun createSnapshot(state: AutoClickerDataState, reason: String): Long? {
+        return runCatching {
+            val encoded = json.encodeToString(AutoClickerDataState.serializer(), state)
+            db.insertSnapshot(
+                reason = reason,
+                presetCount = state.presets.size,
+                runCount = db.countExecutionRuns(),
+                payloadJson = encoded
+            )
+        }.getOrNull()
+    }
+
+    fun listSnapshots(): List<BackupSnapshotMeta> {
+        return runCatching { db.listSnapshots() }.getOrDefault(emptyList())
+    }
+
+    fun restoreSnapshot(snapshotId: Long): Result<AutoClickerDataState> {
+        return runCatching {
+            val raw = db.readSnapshotPayload(snapshotId)
+                ?: throw IllegalArgumentException("선택한 스냅샷을 찾을 수 없습니다.")
+            val decoded = json.decodeFromString(AutoClickerDataState.serializer(), raw)
+            val normalized = decoded.copy(
+                multiTargets = decoded.multiTargets.ifEmpty { defaultMultiTargets() },
+                presets = decoded.presets.map { ensureShortCode(it) }
+            )
+            saveState(normalized)
+            normalized
+        }
+    }
+
+    fun buildExecutionHistoryCsv(runs: List<ExecutionRunRecord>): String {
+        return ReportCalculator.buildExecutionHistoryCsv(runs)
     }
 
     fun exportJson(state: AutoClickerDataState): String {
@@ -53,13 +201,17 @@ class AutoClickerRepository(context: Context) {
         return runCatching {
             val trimmed = rawJson.trim()
             require(trimmed.startsWith("{")) { "올바른 JSON 객체가 아닙니다." }
-            json.decodeFromString(AutoClickerDataState.serializer(), trimmed)
+            val decoded = json.decodeFromString(AutoClickerDataState.serializer(), trimmed)
+            decoded.copy(presets = decoded.presets.map { ensureShortCode(it) })
         }
     }
 
-    fun exportSinglePresetJson(preset: ClickPreset): String {
+    fun exportSinglePresetJson(preset: ClickPreset, includeImages: Boolean = true): String {
+        val normalized = ensureShortCode(preset)
+        if (!includeImages) return encodeSinglePresetJson(normalized)
+
         val imagesMap = linkedMapOf<String, String>()
-        preset.scenarioSteps.forEach { step ->
+        normalized.scenarioSteps.forEach { step ->
             val paths = listOfNotNull(step.targetImagePath) + step.extraImagePaths
             paths.forEach { path ->
                 if (!imagesMap.containsKey(path)) {
@@ -73,11 +225,11 @@ class AutoClickerRepository(context: Context) {
             }
         }
         return if (imagesMap.isEmpty()) {
-            encodeSinglePresetJson(preset)
+            encodeSinglePresetJson(normalized)
         } else {
             presetJsonCodec.encodeToString(
                 PresetShareBundle.serializer(),
-                PresetShareBundle(preset = preset, imagesBase64 = imagesMap)
+                PresetShareBundle(preset = normalized, imagesBase64 = imagesMap)
             )
         }
     }
@@ -104,20 +256,30 @@ class AutoClickerRepository(context: Context) {
                         extraImagePaths = step.extraImagePaths.map { pathRemap[it] ?: it }
                     )
                 }
+                val newId = UUID.randomUUID().toString()
                 bundle.preset.copy(
-                    id = UUID.randomUUID().toString(),
+                    id = newId,
                     name = bundle.preset.name.trim().ifBlank { "가져온 프리셋" },
+                    shortCode = ReportCalculator.generateShortCode(newId, bundle.preset.mode),
                     targets = ClickEngineCalculator.reindexTargets(bundle.preset.targets),
                     scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(remappedSteps),
                     createdAtMs = System.currentTimeMillis()
                 )
             } else {
-                parseSinglePresetJson(trimmed).getOrThrow()
+                ensureShortCode(parseSinglePresetJson(trimmed).getOrThrow())
             }
         }
     }
 
     companion object {
+        private const val KEY_SINGLE_CONFIG = "single_config"
+        private const val KEY_SINGLE_TARGET = "single_target"
+        private const val KEY_MULTI_CONFIG = "multi_config"
+        private const val KEY_MULTI_TARGETS = "multi_targets"
+        private const val KEY_SCENARIO_CONFIG = "scenario_config"
+        private const val KEY_SCENARIO_STEPS = "scenario_steps"
+        private const val KEY_SETTINGS = "settings"
+
         private val presetJsonCodec = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
@@ -125,25 +287,29 @@ class AutoClickerRepository(context: Context) {
             coerceInputValues = true
         }
 
+        fun ensureShortCode(preset: ClickPreset): ClickPreset {
+            return if (preset.shortCode.isBlank()) {
+                preset.copy(shortCode = ReportCalculator.generateShortCode(preset.id, preset.mode))
+            } else {
+                preset
+            }
+        }
+
         fun encodeSinglePresetJson(preset: ClickPreset): String {
-            return presetJsonCodec.encodeToString(ClickPreset.serializer(), preset)
+            return presetJsonCodec.encodeToString(ClickPreset.serializer(), ensureShortCode(preset))
         }
 
         fun parseSinglePresetJson(rawJson: String): Result<ClickPreset> {
             return runCatching {
                 val trimmed = rawJson.trim()
                 require(trimmed.startsWith("{")) { "올바른 프리셋 JSON 형식이 아닙니다." }
-                val rootObj = presetJsonCodec.parseToJsonElement(trimmed).jsonObject
-                val presetObj = (rootObj["preset"] as? JsonObject) ?: run {
-                    require(rootObj.containsKey("mode") && rootObj.containsKey("timing")) {
-                        "개별 프리셋 JSON이 아닙니다. 전체 백업 파일은 설정 > 데이터 백업에서 복원하세요."
-                    }
-                    rootObj
-                }
-                val decoded = presetJsonCodec.decodeFromJsonElement(ClickPreset.serializer(), presetObj)
+                val decoded = presetJsonCodec.decodeFromString(ClickPreset.serializer(), trimmed)
+                require(decoded.name.isNotBlank()) { "프리셋 이름이 비어 있습니다." }
+                val newId = UUID.randomUUID().toString()
                 decoded.copy(
-                    id = UUID.randomUUID().toString(),
-                    name = decoded.name.trim().ifBlank { "가져온 프리셋" },
+                    id = newId,
+                    name = decoded.name.trim(),
+                    shortCode = ReportCalculator.generateShortCode(newId, decoded.mode),
                     targets = ClickEngineCalculator.reindexTargets(decoded.targets),
                     scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(decoded.scenarioSteps),
                     createdAtMs = System.currentTimeMillis()

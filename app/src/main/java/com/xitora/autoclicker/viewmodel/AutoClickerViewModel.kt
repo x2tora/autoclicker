@@ -28,6 +28,8 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
 
     val state: StateFlow<AutoClickerDataState> = stateHolder.state
     val runtime: StateFlow<OverlayRuntimeState> = stateHolder.runtime
+    val executionRuns: StateFlow<List<ExecutionRunRecord>> = stateHolder.executionRuns
+    val snapshots: StateFlow<List<BackupSnapshotMeta>> = stateHolder.snapshots
 
     private val _updateUiState = MutableStateFlow(
         AppUpdateUiState(currentVersionName = BuildConfig.VERSION_NAME)
@@ -47,6 +49,10 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
         stateHolder.refreshAccessibilityStatus()
     }
 
+    fun refreshAll() {
+        stateHolder.refreshAllFromDb()
+    }
+
     fun openAccessibilitySettings() {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -54,31 +60,29 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
         runCatching { appContext.startActivity(intent) }
     }
 
-    /**
-     * Shows or hides the floating overlay for [mode].
-     * Returns false when Accessibility Service is not yet enabled so UI can show guidance dialog.
-     */
-    fun toggleOverlay(mode: ClickMode): Boolean {
+    fun toggleOverlay(mode: ClickMode, presetId: String? = null): Boolean {
         val service = AutoClickAccessibilityService.instance
         if (service == null) {
             stateHolder.refreshAccessibilityStatus()
             return false
         }
         val rt = runtime.value
-        if (rt.isOverlayVisible && rt.activeMode == mode) {
+        if (rt.isOverlayVisible && rt.activeMode == mode && rt.activePresetId == presetId) {
             service.hideOverlay()
         } else {
+            stateHolder.updateRuntime { it.copy(activePresetId = presetId) }
             service.showOverlay(mode)
         }
         return true
     }
 
-    fun startOverlay(mode: ClickMode): Boolean {
+    fun startOverlay(mode: ClickMode, presetId: String? = null): Boolean {
         val service = AutoClickAccessibilityService.instance
         if (service == null) {
             stateHolder.refreshAccessibilityStatus()
             return false
         }
+        stateHolder.updateRuntime { it.copy(activePresetId = presetId) }
         service.showOverlay(mode)
         return true
     }
@@ -136,25 +140,52 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
     fun updateAutoSwitchPresetByApp(enabled: Boolean) =
         stateHolder.updateSettings { it.copy(autoSwitchPresetByApp = enabled) }
 
-    fun savePreset(name: String, mode: ClickMode): ClickPreset = stateHolder.savePreset(name, mode)
+    fun savePreset(
+        name: String,
+        mode: ClickMode,
+        customTiming: ClickTimingConfig? = null,
+        tags: List<String> = emptyList()
+    ): ClickPreset = stateHolder.savePreset(name, mode, customTiming, tags)
+
+    fun updatePreset(preset: ClickPreset) = stateHolder.updatePreset(preset)
 
     fun renamePreset(presetId: String, newName: String) = stateHolder.renamePreset(presetId, newName)
+
+    fun togglePresetPinned(presetId: String) = stateHolder.togglePresetPinned(presetId)
+
+    fun togglePresetArchived(presetId: String) = stateHolder.togglePresetArchived(presetId)
+
+    fun updatePresetTags(presetId: String, tags: List<String>) = stateHolder.updatePresetTags(presetId, tags)
+
+    fun batchPinPresets(ids: Set<String>, pinned: Boolean) = stateHolder.batchPinPresets(ids, pinned)
+
+    fun batchArchivePresets(ids: Set<String>, archived: Boolean) = stateHolder.batchArchivePresets(ids, archived)
+
+    fun batchDeletePresets(ids: Set<String>) = stateHolder.batchDeletePresets(ids)
 
     fun deletePreset(presetId: String) = stateHolder.deletePreset(presetId)
 
     fun applyPreset(preset: ClickPreset) = stateHolder.applyPreset(preset)
 
-    fun exportSinglePresetJson(presetId: String): String? = stateHolder.exportSinglePresetJson(presetId)
+    fun exportSinglePresetJson(presetId: String, includeImages: Boolean = true): String? =
+        stateHolder.exportSinglePresetJson(presetId, includeImages)
 
     fun importSinglePresetJson(rawJson: String): Result<ClickPreset> = stateHolder.importSinglePresetJson(rawJson)
 
+    fun deleteExecutionRun(runId: String) = stateHolder.deleteExecutionRun(runId)
+
+    fun clearExecutionRuns() = stateHolder.clearExecutionRuns()
+
+    fun buildExecutionHistoryCsv(): String = stateHolder.buildExecutionHistoryCsv()
+
+    fun createManualSnapshot(reason: String = "수동 스냅샷 백업") = stateHolder.createManualSnapshot(reason)
+
+    fun restoreSnapshot(snapshotId: Long): Result<Unit> = stateHolder.restoreSnapshot(snapshotId)
+
     fun updateTheme(option: ThemeOption) = stateHolder.updateSettings { it.copy(themeOption = option) }
 
-    fun updateThemeColorStyle(style: ThemeColorStyle) =
-        stateHolder.updateSettings { it.copy(themeColorStyle = style) }
-
-    fun updateNavBarStyle(style: NavBarStyle) =
-        stateHolder.updateSettings { it.copy(navBarStyle = style) }
+    fun updateAmoledBlack(enabled: Boolean) =
+        stateHolder.updateSettings { it.copy(amoledBlackEnabled = enabled) }
 
     fun updateWideDualLayout(enabled: Boolean) =
         stateHolder.updateSettings { it.copy(wideDualLayoutEnabled = enabled) }
@@ -170,14 +201,6 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun updateBatteryStopPercent(percent: Int) =
         stateHolder.updateSettings { it.copy(batteryStopPercent = percent.coerceIn(0, 50)) }
-
-    fun updateCustomKeyColor(colorHex: Long?) =
-        stateHolder.updateSettings {
-            it.copy(
-                themeColorStyle = ThemeColorStyle.CUSTOM,
-                customKeyColorHex = colorHex ?: 0xFF3482FF
-            )
-        }
 
     fun updateTargetSizeDp(sizeDp: Int) =
         stateHolder.updateSettings { it.copy(targetSizeDp = sizeDp.coerceIn(34, 72)) }

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer soft reticle ring -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M54,28C39.64,28 28,39.64 28,54C28,68.36 39.64,80 54,80C68.36,80 80,68.36 80,54C80,39.64 68.36,28 54,28ZM54,71.5C44.34,71.5 36.5,63.66 36.5,54C36.5,44.34 44.34,36.5 54,36.5C63.66,36.5 71.5,44.34 71.5,54C71.5,63.66 63.66,71.5 54,71.5Z" />
+    <!-- Primary crosshair ticks + center tap dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,43.5C48.2,43.5 43.5,48.2 43.5,54C43.5,59.8 48.2,64.5 54,64.5C59.8,64.5 64.5,59.8 64.5,54C64.5,48.2 59.8,43.5 54,43.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,22C55.93,22 57.5,23.57 57.5,25.5V33C57.5,34.93 55.93,36.5 54,36.5C52.07,36.5 50.5,34.93 50.5,33V25.5C50.5,23.57 52.07,22 54,22Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,71.5C55.93,71.5 57.5,73.07 57.5,75V82.5C57.5,84.43 55.93,86 54,86C52.07,86 50.5,84.43 50.5,82.5V75C50.5,73.07 52.07,71.5 54,71.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,54C22,52.07 23.57,50.5 25.5,50.5H33C34.93,50.5 36.5,52.07 36.5,54C36.5,55.93 34.93,57.5 33,57.5H25.5C23.57,57.5 22,55.93 22,54Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71.5,54C71.5,52.07 73.07,50.5 75,50.5H82.5C84.43,50.5 86,52.07 86,54C86,55.93 84.43,57.5 82.5,57.5H75C73.07,57.5 71.5,55.93 71.5,54Z" />
+</vector>
