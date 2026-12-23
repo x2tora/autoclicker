@@ -34,13 +34,15 @@ import com.xitora.autoclicker.ui.components.tora.OdometerText
 import com.xitora.autoclicker.ui.components.tora.ToraButton
 import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
 import com.xitora.autoclicker.ui.components.tora.ToraCard
+import com.xitora.autoclicker.ui.components.tora.ToraIconButton
 import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
 import com.xitora.autoclicker.ui.icons.ToraIcons
 import com.xitora.autoclicker.ui.theme.ToraTheme
 
 @Composable
 fun TouchTestScreen(
-    onBack: () -> Unit
+    onBack: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null
 ) {
     val colors = ToraTheme.colors
     var tapCount by remember { mutableIntStateOf(0) }
@@ -57,13 +59,22 @@ fun TouchTestScreen(
             title = "터치 테스트",
             subtitle = "오버레이 반응 속도와 좌표를 점검하세요",
             collapsedFraction = 0f,
-            onBackClick = onBack
+            onBackClick = onBack,
+            actions = {
+                if (onOpenSettings != null) {
+                    ToraIconButton(
+                        icon = ToraIcons.Settings,
+                        onClick = onOpenSettings,
+                        contentDescription = "설정"
+                    )
+                }
+            }
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (onBack == null) 96.dp else 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(

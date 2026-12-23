@@ -11,7 +11,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.animation.doOnEnd
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val view = LocalView.current
-            LaunchedEffect(effectiveDark) {
+            SideEffect {
                 enableEdgeToEdge(
                     statusBarStyle = if (effectiveDark) {
                         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

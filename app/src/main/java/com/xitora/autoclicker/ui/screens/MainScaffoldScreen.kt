@@ -1,5 +1,7 @@
 package com.xitora.autoclicker.ui.screens
 
+import android.app.Activity
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -12,28 +14,24 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,41 +40,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.ui.components.AppUpdateDialog
-import com.xitora.autoclicker.ui.components.QuickRegisterBottomSheet
-import com.xitora.autoclicker.ui.components.tora.ConfirmActionDialog
 import com.xitora.autoclicker.ui.components.tora.ToraButton
 import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
 import com.xitora.autoclicker.ui.components.tora.ToraDialog
-import com.xitora.autoclicker.ui.components.tora.ToraIconButton
 import com.xitora.autoclicker.ui.components.tora.ToraSnackbarHost
+import com.xitora.autoclicker.ui.components.tora.ToraTextField
+import com.xitora.autoclicker.ui.icons.DuotoneIconSpec
 import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
 import com.xitora.autoclicker.ui.icons.ToraIcons
-import com.xitora.autoclicker.ui.theme.ToraMotion
 import com.xitora.autoclicker.ui.theme.ToraTheme
 import com.xitora.autoclicker.ui.theme.toraPressScale
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import kotlinx.coroutines.launch
 
-sealed interface DetailTarget {
-    data class Preset(val presetId: String) : DetailTarget
-    data class Workspace(val mode: ClickMode) : DetailTarget
-}
-
 sealed interface AppScreenRoute {
     data object Main : AppScreenRoute
-    data class Detail(val target: DetailTarget) : AppScreenRoute
     data object Settings : AppScreenRoute
-    data object TouchTest : AppScreenRoute
-    data object Guide : AppScreenRoute
 }
 
 @Composable
@@ -85,10 +72,10 @@ fun MainScaffoldScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val runtime by viewModel.runtime.collectAsStateWithLifecycle()
-    val executionRuns by viewModel.executionRuns.collectAsStateWithLifecycle()
     val snapshots by viewModel.snapshots.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
     val colors = ToraTheme.colors
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -96,18 +83,14 @@ fun MainScaffoldScreen(
     val backStack = remember { mutableStateListOf<AppScreenRoute>(AppScreenRoute.Main) }
     val currentRoute = backStack.lastOrNull() ?: AppScreenRoute.Main
 
-    // 0 = Home Inbox, 1 = History & Reports
-    var activeTab by remember { mutableIntStateOf(0) }
+    // Original v3.0.1 4-tab layout: 0=홈, 1=프리셋, 2=테스트, 3=가이드
+    var selectedTab by remember { mutableIntStateOf(0) }
     var homeScrollTopTrigger by remember { mutableIntStateOf(0) }
-    var historyScrollTopTrigger by remember { mutableIntStateOf(0) }
+    var presetsScrollTopTrigger by remember { mutableIntStateOf(0) }
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
 
-    var showQuickRegisterSheet by remember { mutableStateOf(false) }
     var showAccessibilityDialog by remember { mutableStateOf(false) }
-    var showBatchDeleteConfirm by remember { mutableStateOf(false) }
-
-    // Multi-select state on Home Inbox
-    var selectedIds by remember { mutableStateOf(setOf<String>()) }
-    val isMultiSelectActive = currentRoute is AppScreenRoute.Main && activeTab == 0 && selectedIds.isNotEmpty()
+    var presetSaveMode by remember { mutableStateOf<ClickMode?>(null) }
 
     fun showToast(message: String) {
         scope.launch {
@@ -116,9 +99,8 @@ fun MainScaffoldScreen(
         }
     }
 
-    fun navigateTo(route: AppScreenRoute) {
-        selectedIds = emptySet()
-        backStack.add(route)
+    fun openSettings() {
+        backStack.add(AppScreenRoute.Settings)
     }
 
     fun popBack() {
@@ -127,20 +109,43 @@ fun MainScaffoldScreen(
         }
     }
 
-    fun launchOverlaySafely(mode: ClickMode, presetId: String? = null) {
-        val ok = viewModel.startOverlay(mode, presetId)
+    fun toggleOrLaunchOverlay(mode: ClickMode) {
+        val ok = viewModel.toggleOverlay(mode)
         if (!ok) {
             showAccessibilityDialog = true
-        } else {
-            showToast("${mode.label} 오버레이를 실행했습니다.")
         }
     }
 
-    BackHandler(enabled = isMultiSelectActive || backStack.size > 1) {
-        if (isMultiSelectActive) {
-            selectedIds = emptySet()
+    fun launchPresetOverlay(preset: com.xitora.autoclicker.model.ClickPreset, startOverlay: Boolean) {
+        viewModel.applyPreset(preset)
+        if (startOverlay) {
+            val ok = viewModel.startOverlay(preset.mode, preset.id)
+            if (!ok) {
+                showAccessibilityDialog = true
+            } else {
+                showToast("'${preset.name}' 프리셋으로 오버레이를 실행했습니다.")
+            }
         } else {
-            popBack()
+            showToast("'${preset.name}' 설정을 불러왔습니다.")
+        }
+    }
+
+    BackHandler {
+        when {
+            currentRoute is AppScreenRoute.Settings -> popBack()
+            selectedTab != 0 -> {
+                selectedTab = 0
+                lastBackPressMs = 0L
+            }
+            else -> {
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastBackPressMs <= 2_000L) {
+                    (context as? Activity)?.finish()
+                } else {
+                    lastBackPressMs = now
+                    showToast("한 번 더 누르면 종료됩니다.")
+                }
+            }
         }
     }
 
@@ -160,103 +165,84 @@ fun MainScaffoldScreen(
                         .togetherWith(slideOutHorizontally { -it / 5 } + fadeOut(tween(150)))
                 }
             },
-            label = "appRouteTransition"
+            label = "mainRouteTransition"
         ) { route ->
             when (route) {
                 AppScreenRoute.Main -> {
-                    if (activeTab == 0) {
-                        HomeScreen(
-                            state = state,
-                            runtime = runtime,
-                            executionRuns = executionRuns,
-                            scrollToTopTrigger = homeScrollTopTrigger,
-                            selectedIds = selectedIds,
-                            isMultiSelectActive = isMultiSelectActive,
-                            onToggleSelect = { id ->
-                                selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-                            },
-                            onEnterMultiSelect = { id ->
-                                selectedIds = selectedIds + id
-                            },
-                            onOpenDetailPreset = { presetId ->
-                                navigateTo(AppScreenRoute.Detail(DetailTarget.Preset(presetId)))
-                            },
-                            onOpenDetailWorkspace = { mode ->
-                                navigateTo(AppScreenRoute.Detail(DetailTarget.Workspace(mode)))
-                            },
-                            onLaunchOverlay = { mode, presetId -> launchOverlaySafely(mode, presetId) },
-                            onToggleClicking = {
-                                if (!viewModel.toggleOverlayClicking()) showAccessibilityDialog = true
-                            },
-                            onHideOverlay = { viewModel.hideOverlay() },
-                            onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
-                            onOpenSettings = { navigateTo(AppScreenRoute.Settings) },
-                            onOpenTouchTest = { navigateTo(AppScreenRoute.TouchTest) },
-                            onOpenGuide = { navigateTo(AppScreenRoute.Guide) },
-                            onOpenQuickRegister = { showQuickRegisterSheet = true },
-                            onTogglePin = { viewModel.togglePresetPinned(it) },
-                            onToggleArchive = { viewModel.togglePresetArchived(it) },
-                            onDeletePreset = { viewModel.deletePreset(it) },
-                            onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
-                            onRefresh = { viewModel.refreshAll() },
-                            onFeedback = { showToast(it) }
-                        )
-                    } else {
-                        HistoryReportScreen(
-                            state = state,
-                            executionRuns = executionRuns,
-                            scrollToTopTrigger = historyScrollTopTrigger,
-                            onOpenSettings = { navigateTo(AppScreenRoute.Settings) },
-                            onRestoreArchived = { presetId ->
-                                viewModel.togglePresetArchived(presetId)
-                                showToast("프리셋을 인박스로 복원했습니다.")
-                            },
-                            onDeletePreset = { presetId ->
-                                viewModel.deletePreset(presetId)
-                                showToast("프리셋을 삭제했습니다.")
-                            },
-                            onDeleteRun = { runId ->
-                                viewModel.deleteExecutionRun(runId)
-                                showToast("실행 기록을 삭제했습니다.")
-                            },
-                            onBuildCsv = { viewModel.buildExecutionHistoryCsv() },
-                            onFeedback = { showToast(it) }
-                        )
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                        label = "tabTransition"
+                    ) { tab ->
+                        when (tab) {
+                            0 -> HomeScreen(
+                                state = state,
+                                runtime = runtime,
+                                scrollToTopTrigger = homeScrollTopTrigger,
+                                onLaunchMode = { toggleOrLaunchOverlay(it) },
+                                onToggleClicking = {
+                                    if (!viewModel.toggleOverlayClicking()) showAccessibilityDialog = true
+                                },
+                                onCloseOverlay = { viewModel.hideOverlay() },
+                                onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                                onOpenAppInfoSettings = { viewModel.openAppInfoSettings() },
+                                onOpenSettings = { openSettings() },
+                                onUpdateSingleConfig = { viewModel.updateSingleConfig(it) },
+                                onUpdateMultiConfig = { viewModel.updateMultiConfig(it, true) },
+                                onAddTarget = { viewModel.addMultiTarget() },
+                                onUpdateTarget = { viewModel.updateMultiTarget(it) },
+                                onDeleteTarget = { viewModel.removeMultiTargetById(it) },
+                                onUpdateScenarioConfig = { viewModel.updateScenarioConfig(it) },
+                                onAddScenarioStep = { viewModel.addScenarioStep(it) },
+                                onUpdateScenarioStep = { viewModel.updateScenarioStep(it) },
+                                onDeleteScenarioStep = { viewModel.removeScenarioStepById(it) },
+                                onMoveScenarioStep = { id, up -> viewModel.moveScenarioStep(id, up) },
+                                onDuplicateScenarioStep = { viewModel.duplicateScenarioStep(it) },
+                                onToggleScenarioStepEnabled = { viewModel.toggleScenarioStepEnabled(it) },
+                                onResetScenarioSteps = { viewModel.clearScenarioSteps() },
+                                onSavePresetClick = { mode -> presetSaveMode = mode },
+                                onLaunchPreset = { preset -> launchPresetOverlay(preset, startOverlay = true) },
+                                onNavigateTab = { idx -> selectedTab = idx.coerceIn(0, 3) },
+                                onRefresh = { viewModel.refreshAll() },
+                                onNotify = { showToast(it) }
+                            )
+                            1 -> PresetsScreen(
+                                state = state,
+                                scrollToTopTrigger = presetsScrollTopTrigger,
+                                onOpenSettings = { openSettings() },
+                                onApplyPreset = { preset, startOverlay -> launchPresetOverlay(preset, startOverlay) },
+                                onRenamePreset = { id, newName ->
+                                    viewModel.renamePreset(id, newName)
+                                    showToast("프리셋 이름을 변경했습니다.")
+                                },
+                                onDeletePreset = { id ->
+                                    viewModel.deletePreset(id)
+                                    showToast("프리셋을 삭제했습니다.")
+                                },
+                                onSaveCurrentSingle = { presetSaveMode = ClickMode.SINGLE },
+                                onSaveCurrentMulti = { presetSaveMode = ClickMode.MULTI },
+                                onSaveCurrentScenario = { presetSaveMode = ClickMode.SCENARIO },
+                                onExportPreset = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
+                                onImportPreset = { raw -> viewModel.importSinglePresetJson(raw) },
+                                onUpdatePresetBoundPackage = { id, pkg ->
+                                    viewModel.updatePresetBoundPackage(id, pkg)
+                                    showToast(if (pkg.isNullOrBlank()) "연결 앱을 해제했습니다." else "연결 앱을 저장했습니다.")
+                                },
+                                onNotify = { showToast(it) }
+                            )
+                            2 -> TouchTestScreen(
+                                onBack = null,
+                                onOpenSettings = { openSettings() }
+                            )
+                            else -> GuideScreen(
+                                isAccessibilityEnabled = runtime.isAccessibilityEnabled,
+                                onBack = null,
+                                onOpenSettings = { openSettings() },
+                                onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                                onOpenAppInfoSettings = { viewModel.openAppInfoSettings() }
+                            )
+                        }
                     }
-                }
-                is AppScreenRoute.Detail -> {
-                    MacroDetailScreen(
-                        target = route.target,
-                        state = state,
-                        runtime = runtime,
-                        executionRuns = executionRuns,
-                        onBack = { popBack() },
-                        onLaunchOverlay = { mode, presetId -> launchOverlaySafely(mode, presetId) },
-                        onApplyPreset = { viewModel.applyPreset(it) },
-                        onUpdateSingleConfig = { viewModel.updateSingleConfig(it) },
-                        onUpdateMultiConfig = { cfg -> viewModel.updateMultiConfig(cfg, true) },
-                        onAddMultiTarget = { viewModel.addMultiTarget() },
-                        onRemoveMultiTarget = { viewModel.removeMultiTargetById(it) },
-                        onUpdateScenarioConfig = { viewModel.updateScenarioConfig(it) },
-                        onAddScenarioStep = { viewModel.addScenarioStep(it) },
-                        onUpdateScenarioStep = { viewModel.updateScenarioStep(it) },
-                        onRemoveScenarioStep = { viewModel.removeScenarioStepById(it) },
-                        onToggleScenarioStepEnabled = { viewModel.toggleScenarioStepEnabled(it) },
-                        onUpdatePreset = { viewModel.updatePreset(it) },
-                        onTogglePin = { viewModel.togglePresetPinned(it) },
-                        onToggleArchive = {
-                            viewModel.togglePresetArchived(it)
-                            showToast("보관 상태가 변경되었습니다.")
-                        },
-                        onDeletePreset = {
-                            viewModel.deletePreset(it)
-                            popBack()
-                            showToast("프리셋을 삭제했습니다.")
-                        },
-                        onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
-                        onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
-                        onFeedback = { showToast(it) }
-                    )
                 }
                 AppScreenRoute.Settings -> {
                     MoreSettingsScreen(
@@ -296,103 +282,50 @@ fun MainScaffoldScreen(
                         onFeedback = { showToast(it) }
                     )
                 }
-                AppScreenRoute.TouchTest -> {
-                    TouchTestScreen(onBack = { popBack() })
-                }
-                AppScreenRoute.Guide -> {
-                    GuideScreen(
-                        isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                        onBack = { popBack() },
-                        onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
-                        onOpenAppInfoSettings = { viewModel.openAppInfoSettings() }
-                    )
-                }
             }
         }
 
-        // Fixed 3-Slot Bottom Navigation Bar (only on Main route and not in Multi-Select mode)
+        // Fixed 4-Tab ToraDS 2.0 Bottom Navigation Bar matching v3.0.1 IA
         AnimatedVisibility(
-            visible = currentRoute is AppScreenRoute.Main && !isMultiSelectActive,
+            visible = currentRoute is AppScreenRoute.Main,
             enter = slideInVertically { it } + fadeIn(tween(180)),
             exit = slideOutVertically { it } + fadeOut(tween(150)),
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            ToraFixedBottomBar(
-                activeTab = activeTab,
-                onSelectHome = {
-                    if (activeTab == 0) homeScrollTopTrigger++
-                    else activeTab = 0
-                },
-                onQuickRegister = { showQuickRegisterSheet = true },
-                onSelectHistory = {
-                    if (activeTab == 1) historyScrollTopTrigger++
-                    else activeTab = 1
+            ToraFourTabBottomBar(
+                selectedTab = selectedTab,
+                onSelectTab = { index ->
+                    if (selectedTab == index) {
+                        when (index) {
+                            0 -> homeScrollTopTrigger++
+                            1 -> presetsScrollTopTrigger++
+                        }
+                    } else {
+                        selectedTab = index
+                    }
                 }
             )
         }
 
-        // Spring Floating Action Bar replacing bottom bar during Multi-Select Mode
-        AnimatedVisibility(
-            visible = isMultiSelectActive,
-            enter = slideInVertically(
-                initialOffsetY = { it * 2 },
-                animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 360f)
-            ) + fadeIn(tween(160)),
-            exit = slideOutVertically(
-                targetOffsetY = { it * 2 },
-                animationSpec = tween(160)
-            ) + fadeOut(tween(140)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            val activeIds = state.presets.filterNot { it.isArchived }.map { it.id }.toSet()
-            MultiSelectFloatingBar(
-                selectedCount = selectedIds.size,
-                allSelected = selectedIds.size >= activeIds.size && activeIds.isNotEmpty(),
-                onClose = { selectedIds = emptySet() },
-                onToggleSelectAll = {
-                    selectedIds = if (selectedIds.size >= activeIds.size) emptySet() else activeIds
-                },
-                onPinSelected = {
-                    viewModel.batchPinPresets(selectedIds, true)
-                    showToast("${selectedIds.size}개 항목을 고정했습니다.")
-                    selectedIds = emptySet()
-                },
-                onArchiveSelected = {
-                    viewModel.batchArchivePresets(selectedIds, true)
-                    showToast("${selectedIds.size}개 항목을 보관함으로 이동했습니다.")
-                    selectedIds = emptySet()
-                },
-                onDeleteSelected = { showBatchDeleteConfirm = true }
-            )
-        }
-
-        // Snackbar positioned cleanly above bottom bar / floating bar
+        // Snackbar positioned above bottom navigation bar
         ToraSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (currentRoute is AppScreenRoute.Main) 82.dp else 16.dp)
+                .padding(bottom = if (currentRoute is AppScreenRoute.Main) 78.dp else 16.dp)
         )
     }
 
-    if (showQuickRegisterSheet) {
-        QuickRegisterBottomSheet(
-            onDismiss = { showQuickRegisterSheet = false },
-            onCreatePreset = { name, mode, timing, tags, launchNow ->
-                val created = viewModel.savePreset(name, mode, timing, tags)
-                if (launchNow) {
-                    viewModel.applyPreset(created)
-                    launchOverlaySafely(created.mode, created.id)
-                } else {
-                    showToast("'${created.name}' 프리셋을 등록했습니다.")
-                }
-            },
-            onImportJson = { raw -> viewModel.importSinglePresetJson(raw) },
-            onFeedback = { showToast(it) }
+    presetSaveMode?.let { mode ->
+        SavePresetDialog(
+            mode = mode,
+            onDismiss = { presetSaveMode = null },
+            onSave = { name ->
+                val saved = viewModel.savePreset(name, mode)
+                presetSaveMode = null
+                showToast("'${saved.name}' 프리셋을 저장했습니다.")
+            }
         )
     }
 
@@ -403,7 +336,7 @@ fun MainScaffoldScreen(
             subtitle = "자동 클릭 오버레이를 표시하고 터치 제스처를 실행하려면 접근성 서비스 활성화가 필요합니다.",
             content = {
                 BasicText(
-                    text = "설정 > 접근성 > 설치된 앱 > AutoClicker 항목을 켜주세요.",
+                    text = "설정 > 접근성 > 설치된 앱 > 오토 클리커 항목을 켜주세요.",
                     style = ToraTheme.typography.bodyMedium.copy(color = colors.textSecondary)
                 )
             },
@@ -419,7 +352,7 @@ fun MainScaffoldScreen(
                         modifier = Modifier.weight(1f)
                     )
                     ToraButton(
-                        text = "설정으로 이동",
+                        text = "설정 열기",
                         style = ToraButtonStyle.PRIMARY,
                         onClick = {
                             showAccessibilityDialog = false
@@ -429,22 +362,6 @@ fun MainScaffoldScreen(
                     )
                 }
             }
-        )
-    }
-
-    if (showBatchDeleteConfirm) {
-        ConfirmActionDialog(
-            title = "선택 항목 삭제",
-            message = "선택한 ${selectedIds.size}개 프리셋을 삭제합니다. 삭제 전 자동 스냅샷이 저장됩니다.",
-            confirmText = "삭제",
-            isDestructive = true,
-            onConfirm = {
-                val count = selectedIds.size
-                viewModel.batchDeletePresets(selectedIds)
-                selectedIds = emptySet()
-                showToast("${count}개 프리셋을 삭제했습니다.")
-            },
-            onDismiss = { showBatchDeleteConfirm = false }
         )
     }
 
@@ -458,11 +375,9 @@ fun MainScaffoldScreen(
 }
 
 @Composable
-private fun ToraFixedBottomBar(
-    activeTab: Int,
-    onSelectHome: () -> Unit,
-    onQuickRegister: () -> Unit,
-    onSelectHistory: () -> Unit
+private fun ToraFourTabBottomBar(
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit
 ) {
     val colors = ToraTheme.colors
     val haptic = LocalHapticFeedback.current
@@ -483,62 +398,27 @@ private fun ToraFixedBottomBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .height(64.dp)
-                .padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            BottomTabItem(
-                label = "매크로",
-                icon = ToraIcons.Home,
-                selected = activeTab == 0,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelectHome()
-                },
-                modifier = Modifier.weight(1f)
+            val items = listOf(
+                0 to ("홈" to ToraIcons.Home),
+                1 to ("프리셋" to ToraIcons.FolderOpen),
+                2 to ("테스트" to ToraIcons.Touch),
+                3 to ("가이드" to ToraIcons.Shield)
             )
-
-            // Center thumb-zone '+' quick registration slot
-            val plusInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .toraPressScale(plusInteraction, targetScale = 0.90f)
-                        .clip(CircleShape)
-                        .background(colors.brand, CircleShape)
-                        .clickable(
-                            interactionSource = plusInteraction,
-                            indication = null
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onQuickRegister()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    ToraDuotoneIcon(
-                        icon = ToraIcons.PlusBare,
-                        tint = colors.onBrand,
-                        size = 24.dp,
-                        contentDescription = "빠른 등록"
-                    )
-                }
+            items.forEach { (idx, pair) ->
+                BottomTabItem(
+                    label = pair.first,
+                    icon = pair.second,
+                    selected = selectedTab == idx,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(idx)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
             }
-
-            BottomTabItem(
-                label = "기록·리포트",
-                icon = ToraIcons.History,
-                selected = activeTab == 1,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelectHistory()
-                },
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }
@@ -546,7 +426,7 @@ private fun ToraFixedBottomBar(
 @Composable
 private fun BottomTabItem(
     label: String,
-    icon: com.xitora.autoclicker.ui.icons.DuotoneIconSpec,
+    icon: DuotoneIconSpec,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -586,81 +466,41 @@ private fun BottomTabItem(
 }
 
 @Composable
-private fun MultiSelectFloatingBar(
-    selectedCount: Int,
-    allSelected: Boolean,
-    onClose: () -> Unit,
-    onToggleSelectAll: () -> Unit,
-    onPinSelected: () -> Unit,
-    onArchiveSelected: () -> Unit,
-    onDeleteSelected: () -> Unit
+private fun SavePresetDialog(
+    mode: ClickMode,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
 ) {
-    val colors = ToraTheme.colors
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f))
-            .clip(shape)
-            .background(if (colors.isDark) colors.surfaceElevated else Color(0xFF111827), shape)
-            .border(1.dp, colors.border, shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        val fg = Color.White
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ToraIconButton(
-                icon = ToraIcons.Close,
-                tint = fg,
-                size = 36.dp,
-                iconSize = 18.dp,
-                onClick = onClose,
-                contentDescription = "선택 닫기"
+    var name by remember { mutableStateOf("") }
+    ToraDialog(
+        onDismissRequest = onDismiss,
+        title = "${mode.shortLabel} 프리셋 저장",
+        subtitle = "현재 ${mode.label} 설정을 프리셋으로 저장합니다.",
+        content = {
+            ToraTextField(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = "예: 출석 체크 자동 클릭"
             )
-            BasicText(
-                text = "${selectedCount}개 선택",
-                style = ToraTheme.typography.titleSmall.copy(
-                    color = fg,
-                    fontFeatureSettings = "tnum"
+        },
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ToraButton(
+                    text = "취소",
+                    style = ToraButtonStyle.SECONDARY,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
                 )
-            )
+                ToraButton(
+                    text = "저장",
+                    style = ToraButtonStyle.PRIMARY,
+                    onClick = { onSave(name) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(
-                text = if (allSelected) "해제" else "전체",
-                style = ToraTheme.typography.labelMedium.copy(color = colors.brand.copy(alpha = 0.95f)),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onToggleSelectAll)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
-            Spacer(Modifier.width(2.dp))
-            ToraIconButton(
-                icon = ToraIcons.Pin,
-                tint = fg,
-                size = 36.dp,
-                iconSize = 18.dp,
-                onClick = onPinSelected,
-                contentDescription = "고정"
-            )
-            ToraIconButton(
-                icon = ToraIcons.Archive,
-                tint = fg,
-                size = 36.dp,
-                iconSize = 18.dp,
-                onClick = onArchiveSelected,
-                contentDescription = "보관"
-            )
-            ToraIconButton(
-                icon = ToraIcons.Trash,
-                tint = Color(0xFFFCA5A5),
-                size = 36.dp,
-                iconSize = 18.dp,
-                onClick = onDeleteSelected,
-                contentDescription = "삭제"
-            )
-        }
-    }
+    )
 }

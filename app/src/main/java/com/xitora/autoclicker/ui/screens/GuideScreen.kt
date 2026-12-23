@@ -24,6 +24,7 @@ import com.xitora.autoclicker.ui.components.tora.ToraBadge
 import com.xitora.autoclicker.ui.components.tora.ToraButton
 import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
 import com.xitora.autoclicker.ui.components.tora.ToraCard
+import com.xitora.autoclicker.ui.components.tora.ToraIconButton
 import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
 import com.xitora.autoclicker.ui.icons.ToraIcons
 import com.xitora.autoclicker.ui.theme.ToraTheme
@@ -32,7 +33,8 @@ import com.xitora.autoclicker.ui.theme.elasticOverscroll
 @Composable
 fun GuideScreen(
     isAccessibilityEnabled: Boolean,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfoSettings: () -> Unit
 ) {
@@ -44,17 +46,26 @@ fun GuideScreen(
             .background(colors.canvas)
     ) {
         CollapsingTopBar(
-            title = "권한 가이드",
+            title = "가이드",
             subtitle = "안정적인 자동 클릭 동작을 위한 필수 설정",
             collapsedFraction = 0f,
-            onBackClick = onBack
+            onBackClick = onBack,
+            actions = {
+                if (onOpenSettings != null) {
+                    ToraIconButton(
+                        icon = ToraIcons.Settings,
+                        onClick = onOpenSettings,
+                        contentDescription = "설정"
+                    )
+                }
+            }
         )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .elasticOverscroll(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (onBack == null) 104.dp else 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
