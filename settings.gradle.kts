@@ -21,4 +21,14 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AutoClicker"
-include(":app")
+include(
+    ":app",
+    ":iris-core",
+    ":iris-effects",
+    ":iris-navigation",
+    ":iris-buttons",
+    ":iris-inputs",
+    ":iris-content",
+    ":iris-popups",
+    ":iris-ui"
+)
