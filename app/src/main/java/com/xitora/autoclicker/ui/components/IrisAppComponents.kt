@@ -1,0 +1,325 @@
+package com.xitora.autoclicker.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.content.IrisCard
+import dev.irisui.content.IrisIconTile
+import dev.irisui.core.IrisIcon
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.buttonRim
+import dev.irisui.effects.glass
+import dev.irisui.effects.irisClickable
+import dev.irisui.effects.softShadow
+import dev.irisui.effects.touchGlow
+import dev.irisui.effects.touchMotion
+import kotlinx.coroutines.delay
+
+/**
+ * Compact status pill using Iris pill shape and caption scale.
+ */
+@Composable
+fun IrisStatusPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    dotColor: Color? = null,
+) {
+    Row(
+        modifier = modifier
+            .clip(IrisTheme.shapes.pill)
+            .background(containerColor)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(IrisTheme.shapes.pill)
+                    .background(dotColor),
+            )
+        }
+        IrisText(
+            text = text,
+            style = IrisTheme.typography.caption.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Compact 38 dp pill button styled with Iris motion, rim highlight, and touch glow.
+ * Reserved for tight 2-column mode tiles, 3-up action rows, and trailing list row actions
+ * where standard 50 dp `IrisPrimaryButton` / `IrisSecondaryButton` padding would wrap text.
+ */
+@Composable
+fun IrisCompactButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    isPrimary: Boolean = false,
+    containerColor: Color = if (isPrimary) IrisTheme.colors.accent else IrisTheme.colors.surfaceVariant,
+    contentColor: Color = if (isPrimary) IrisTheme.colors.onAccent else IrisTheme.colors.content,
+    enabled: Boolean = true,
+) {
+    val shape = IrisTheme.shapes.pill
+    val rimStrength = when {
+        isPrimary -> 0.30f
+        IrisTheme.colors.isDark -> 0.14f
+        else -> 0.72f
+    }
+    val glowStrength = if (isPrimary) 0.26f else 0.14f
+
+    val bgModifier = if (isPrimary) {
+        Modifier.background(
+            Brush.verticalGradient(
+                listOf(lerp(containerColor, Color.White, 0.04f), lerp(containerColor, Color.White, 0.14f)),
+            ),
+        )
+    } else {
+        Modifier.background(containerColor)
+    }
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = 38.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .touchMotion(enabled = enabled, shape = shape, highlightAlpha = 0f)
+            .clip(shape)
+            .then(bgModifier)
+            .buttonRim(shape, rimStrength)
+            .touchGlow(strength = glowStrength, enabled = enabled)
+            .irisClickable(onClick, enabled = enabled)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (leadingIcon != null) {
+                IrisIcon(leadingIcon, null, tint = contentColor, size = 16.dp)
+            }
+            IrisText(
+                text = text,
+                style = IrisTheme.typography.chip.copy(fontWeight = FontWeight.Medium),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Rolling odometer numeric readout using tabular numerals (`tnum`) to prevent layout jitter.
+ */
+@Composable
+fun IrisOdometerText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = IrisTheme.typography.numeric,
+    color: Color = IrisTheme.colors.content,
+) {
+    val resolvedStyle = style.copy(fontFeatureSettings = "tnum")
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        text.forEachIndexed { index, ch ->
+            val reverseKey = text.length - index
+            if (ch.isDigit()) {
+                AnimatedContent(
+                    targetState = ch,
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically { if (up) it else -it } + fadeIn())
+                            .togetherWith(slideOutVertically { if (up) -it else it } + fadeOut())
+                    },
+                    label = "irisOdometer_$reverseKey",
+                ) { digit ->
+                    IrisText(text = digit.toString(), style = resolvedStyle, color = color, maxLines = 1)
+                }
+            } else {
+                IrisText(text = ch.toString(), style = resolvedStyle, color = color, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Stable
+class IrisToastState {
+    var message by mutableStateOf<String?>(null)
+        private set
+    var seq by mutableLongStateOf(0L)
+        private set
+
+    fun show(text: String) {
+        message = text
+        seq++
+    }
+
+    fun dismiss() {
+        message = null
+    }
+}
+
+@Composable
+fun rememberIrisToastState(): IrisToastState = remember { IrisToastState() }
+
+/**
+ * Floating glass toast pill replacing Material 3 `SnackbarHost`.
+ * Must be placed inside `IrisApp` / `IrisPopupHost` so `Modifier.glass` blurs the backdrop.
+ */
+@Composable
+fun IrisToastBanner(
+    state: IrisToastState,
+    modifier: Modifier = Modifier,
+    durationMs: Long = 2400L,
+) {
+    val activeMessage = state.message
+    LaunchedEffect(state.seq) {
+        if (state.message != null) {
+            delay(durationMs)
+            state.dismiss()
+        }
+    }
+
+    var lastRendered by remember { mutableStateOf("") }
+    if (activeMessage != null) lastRendered = activeMessage
+
+    val shape = IrisTheme.shapes.pill
+    val colors = IrisTheme.colors
+
+    AnimatedVisibility(
+        visible = activeMessage != null,
+        enter = slideInVertically(animationSpec = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 380f)) { it / 2 } + fadeIn(),
+        exit = slideOutVertically { it / 2 } + fadeOut(),
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 360.dp)
+                .softShadow(
+                    shape = shape,
+                    blur = 18.dp,
+                    color = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.16f),
+                    offsetY = 4.dp,
+                )
+                .glass(shape, GlassDefaults.popup())
+                .clip(shape)
+                .irisClickable(onClick = { state.dismiss() }, haptic = null)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            IrisText(
+                text = lastRendered,
+                style = IrisTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = colors.content,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Empty state card using Iris card geometry, icon tile, and optional secondary action.
+ */
+@Composable
+fun IrisEmptyStateCard(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val colors = IrisTheme.colors
+    IrisCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IrisIconTile(
+                icon = icon,
+                color = colors.contentTertiary,
+                size = 52.dp,
+                shape = IrisTheme.shapes.field,
+            )
+            Spacer(Modifier.height(14.dp))
+            IrisText(
+                text = title,
+                style = IrisTheme.typography.headline,
+                color = colors.content,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+            IrisText(
+                text = description,
+                style = IrisTheme.typography.bodySmall,
+                color = colors.contentSecondary,
+                textAlign = TextAlign.Center,
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(16.dp))
+                IrisSecondaryButton(text = actionLabel, onClick = onAction)
+            }
+        }
+    }
+}

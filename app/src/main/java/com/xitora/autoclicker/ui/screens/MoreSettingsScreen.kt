@@ -5,33 +5,23 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.BuildConfig
 import com.xitora.autoclicker.domain.ReportCalculator
@@ -39,20 +29,28 @@ import com.xitora.autoclicker.model.AutoClickerDataState
 import com.xitora.autoclicker.model.BackupSnapshotMeta
 import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.components.AppUpdateUiState
-import com.xitora.autoclicker.ui.components.tora.CollapsingTopBar
-import com.xitora.autoclicker.ui.components.tora.ConfirmActionDialog
-import com.xitora.autoclicker.ui.components.tora.ToraButton
-import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
-import com.xitora.autoclicker.ui.components.tora.ToraCard
-import com.xitora.autoclicker.ui.components.tora.ToraChip
-import com.xitora.autoclicker.ui.components.tora.ToraDialog
-import com.xitora.autoclicker.ui.components.tora.ToraDivider
-import com.xitora.autoclicker.ui.components.tora.ToraSegmentedTabs
-import com.xitora.autoclicker.ui.components.tora.ToraSwitch
-import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
-import com.xitora.autoclicker.ui.icons.ToraIcons
-import com.xitora.autoclicker.ui.theme.ToraTheme
-import com.xitora.autoclicker.ui.theme.elasticOverscroll
+import com.xitora.autoclicker.ui.components.IrisCompactButton
+import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
+import dev.irisui.content.IrisCard
+import dev.irisui.content.IrisDivider
+import dev.irisui.content.IrisGroupedList
+import dev.irisui.content.IrisListIcon
+import dev.irisui.content.IrisListItem
+import dev.irisui.content.IrisSectionHeader
+import dev.irisui.core.IrisIcons
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.inputs.IrisSlider
+import dev.irisui.inputs.IrisSwitch
+import dev.irisui.navigation.IrisBackButton
+import dev.irisui.navigation.IrisLargeTitleScaffold
+import dev.irisui.navigation.IrisSegmentedTabs
+import dev.irisui.navigation.titleScrollOffset
+import dev.irisui.popups.IrisDialog
+import dev.irisui.popups.IrisMenuItem
+import dev.irisui.popups.IrisPopupMenuBox
+import kotlin.math.roundToInt
 
 @Composable
 fun MoreSettingsScreen(
@@ -61,7 +59,6 @@ fun MoreSettingsScreen(
     updateUiState: AppUpdateUiState,
     onBack: () -> Unit,
     onUpdateTheme: (ThemeOption) -> Unit,
-    onUpdateAmoled: (Boolean) -> Unit,
     onUpdateTargetSize: (Int) -> Unit,
     onUpdateTargetOpacity: (Int) -> Unit,
     onUpdateAntiBotGuide: (Boolean) -> Unit,
@@ -77,23 +74,20 @@ fun MoreSettingsScreen(
     onImportAllJson: (String) -> Result<Unit>,
     onResetAllData: () -> Unit,
     onCheckUpdate: () -> Unit,
-    onFeedback: (String) -> Unit
+    onFeedback: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
     val settings = state.settings
 
-    val collapsedFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 120f).coerceIn(0f, 1f)
-        }
-    }
-
+    var maxRunMenuOpen by remember { mutableStateOf(false) }
+    var batteryMenuOpen by remember { mutableStateOf(false) }
     var showLicenseDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
-    var pendingRestoreSnapshot by remember { mutableStateOf<BackupSnapshotMeta?>(null) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    var restoreTarget by remember { mutableStateOf<BackupSnapshotMeta?>(null) }
 
     val importFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -122,381 +116,352 @@ fun MoreSettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.canvas)
-    ) {
-        CollapsingTopBar(
-            title = "설정",
-            subtitle = "AutoClicker v${BuildConfig.VERSION_NAME} · ToraDS 2.0",
-            collapsedFraction = collapsedFraction,
-            onBackClick = onBack
-        )
+    val maxRunOptions = listOf(0 to "제한 없음", 30 to "30분", 60 to "60분", 180 to "3시간")
+    val batteryOptions = listOf(0 to "사용 안 함", 15 to "15% 이하", 20 to "20% 이하", 30 to "30% 이하")
 
+    IrisLargeTitleScaffold(
+        title = "설정",
+        subtitle = "AutoClicker v${BuildConfig.VERSION_NAME}",
+        scrollOffset = listState.titleScrollOffset(),
+        navigationIcon = { IrisBackButton(onBack) },
+    ) { padding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .elasticOverscroll(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding,
         ) {
-            // 1) 화면 및 테마 (Light / Dark / AMOLED Pure Black)
+            item(key = "large_title") {
+                LargeTitle()
+            }
+
+            // 1) Theme
             item(key = "section_theme") {
-                SettingsSectionHeader("화면 및 테마")
-                Spacer(Modifier.height(8.dp))
-                ToraCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BasicText(
-                                text = "테마 모드",
-                                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                            )
-                            ToraSegmentedTabs(
-                                tabs = listOf("시스템", "라이트", "다크"),
+                IrisSectionHeader("화면 및 테마", topPadding = 10.dp)
+            }
+            item(key = "card_theme") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    IrisCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            IrisText(text = "테마 모드", style = IrisTheme.typography.headline)
+                            IrisSegmentedTabs(
+                                options = listOf("시스템", "라이트", "다크"),
                                 selectedIndex = settings.themeOption.ordinal,
-                                onSelect = { onUpdateTheme(ThemeOption.entries[it]) }
+                                onSelectedChange = { onUpdateTheme(ThemeOption.entries[it]) },
+                            )
+                            IrisText(
+                                text = "다크 모드는 ColorOS 17 순수 블랙 배경을 사용합니다.",
+                                style = IrisTheme.typography.caption,
+                                color = colors.contentSecondary,
                             )
                         }
-                        ToraDivider()
-                        SettingSwitchRow(
-                            title = "AMOLED 순수 블랙",
-                            subtitle = "다크 모드에서 배경을 #000000 순수 블랙으로 표시합니다.",
-                            checked = settings.amoledBlackEnabled,
-                            onCheckedChange = onUpdateAmoled
-                        )
                     }
                 }
             }
 
-            // 2) 오버레이 표시 및 타겟
+            // 2) Overlay appearance
             item(key = "section_overlay") {
-                SettingsSectionHeader("오버레이 표시")
-                Spacer(Modifier.height(8.dp))
-                ToraCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                BasicText(
-                                    text = "타겟 크기",
-                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                                )
-                                BasicText(
-                                    text = "${settings.targetSizeDp}dp",
-                                    style = ToraTheme.typography.code.copy(color = colors.brand)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(38, 46, 54, 64).forEach { sz ->
-                                    ToraChip(
-                                        label = "${sz}dp",
-                                        selected = settings.targetSizeDp == sz,
-                                        onClick = { onUpdateTargetSize(sz) }
-                                    )
-                                }
-                            }
-                        }
-                        ToraDivider()
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                BasicText(
-                                    text = "타겟 투명도",
-                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                                )
-                                BasicText(
-                                    text = "${settings.targetOpacityPercent}%",
-                                    style = ToraTheme.typography.code.copy(color = colors.brand)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(50, 75, 92, 100).forEach { pct ->
-                                    ToraChip(
-                                        label = "$pct%",
-                                        selected = settings.targetOpacityPercent == pct,
-                                        onClick = { onUpdateTargetOpacity(pct) }
-                                    )
-                                }
-                            }
-                        }
-                        ToraDivider()
-                        SettingSwitchRow(
-                            title = "안티봇 반경 가이드 표시",
-                            subtitle = "랜덤 클릭 범위를 점선 원으로 표시합니다.",
-                            checked = settings.showAntiBotZoneGuide,
-                            onCheckedChange = onUpdateAntiBotGuide
-                        )
-                        ToraDivider()
-                        SettingSwitchRow(
-                            title = "오버레이 타겟 잠금",
-                            subtitle = "실수로 타겟 위치가 드래그되지 않도록 잠급니다.",
-                            checked = settings.isOverlayLocked,
-                            onCheckedChange = onUpdateOverlayLocked
-                        )
-                    }
-                }
+                IrisSectionHeader("오버레이 표시")
             }
-
-            // 3) 안전 및 제어
-            item(key = "section_safety") {
-                SettingsSectionHeader("안전 및 제어")
-                Spacer(Modifier.height(8.dp))
-                ToraCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SettingSwitchRow(
-                            title = "실행 중 화면 켜짐 유지",
-                            subtitle = "자동 클릭 동안 화면 절전을 방지합니다.",
-                            checked = settings.keepScreenOnWhileRunning,
-                            onCheckedChange = onUpdateKeepScreenOn
-                        )
-                        ToraDivider()
-                        SettingSwitchRow(
-                            title = "볼륨키 두 번 눌러 제어",
-                            subtitle = "볼륨↓ 2회: 시작/정지 · 볼륨↑ 2회: 타겟 잠금",
-                            checked = settings.volumeKeyControlEnabled,
-                            onCheckedChange = onUpdateVolumeKey
-                        )
-                        ToraDivider()
-                        SettingSwitchRow(
-                            title = "앱별 자동 프리셋 전환",
-                            subtitle = "연결된 앱이 열리면 해당 프리셋을 자동으로 불러옵니다.",
-                            checked = settings.autoSwitchPresetByApp,
-                            onCheckedChange = onUpdateAutoSwitchApp
-                        )
-                        ToraDivider()
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+            item(key = "group_overlay") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    IrisGroupedList {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                BasicText(
-                                    text = "최대 연속 실행 시간",
-                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                                )
-                                BasicText(
-                                    text = if (settings.maxRunMinutes <= 0) "제한 없음" else "${settings.maxRunMinutes}분",
-                                    style = ToraTheme.typography.code.copy(color = colors.brand)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0 to "없음", 30 to "30분", 60 to "60분", 180 to "3시간").forEach { (m, label) ->
-                                    ToraChip(
-                                        label = label,
-                                        selected = settings.maxRunMinutes == m,
-                                        onClick = { onUpdateMaxRunMinutes(m) }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IrisText("타겟 크기", style = IrisTheme.typography.body)
+                                    IrisText(
+                                        "${settings.targetSizeDp}dp",
+                                        style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.accentText,
                                     )
                                 }
+                                IrisSlider(
+                                    value = settings.targetSizeDp.toFloat(),
+                                    onValueChange = { onUpdateTargetSize(it.roundToInt()) },
+                                    valueRange = 34f..72f,
+                                )
                             }
                         }
-                        ToraDivider()
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                BasicText(
-                                    text = "배터리 보호 자동 중지",
-                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                                )
-                                BasicText(
-                                    text = if (settings.batteryStopPercent <= 0) "사용 안 함" else "${settings.batteryStopPercent}% 이하",
-                                    style = ToraTheme.typography.code.copy(color = colors.brand)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(0 to "끔", 15 to "15%", 20 to "20%", 30 to "30%").forEach { (p, label) ->
-                                    ToraChip(
-                                        label = label,
-                                        selected = settings.batteryStopPercent == p,
-                                        onClick = { onUpdateBatteryStop(p) }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IrisText("타겟 투명도", style = IrisTheme.typography.body)
+                                    IrisText(
+                                        "${settings.targetOpacityPercent}%",
+                                        style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.accentText,
                                     )
                                 }
+                                IrisSlider(
+                                    value = settings.targetOpacityPercent.toFloat(),
+                                    onValueChange = { onUpdateTargetOpacity(it.roundToInt()) },
+                                    valueRange = 30f..100f,
+                                )
                             }
                         }
-                    }
-                }
-            }
-
-            // 4) 데이터 · SQLite 7-스냅샷 백업
-            item(key = "section_data") {
-                SettingsSectionHeader("데이터 · 자동 스냅샷 (최근 7개)")
-                Spacer(Modifier.height(8.dp))
-                ToraCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ToraButton(
-                                text = "스냅샷 저장",
-                                icon = ToraIcons.Database,
-                                style = ToraButtonStyle.TONAL,
-                                height = 40.dp,
-                                onClick = onCreateSnapshot,
-                                modifier = Modifier.weight(1f)
-                            )
-                            ToraButton(
-                                text = "JSON 내보내기",
-                                icon = ToraIcons.Export,
-                                style = ToraButtonStyle.SECONDARY,
-                                height = 40.dp,
-                                onClick = {
-                                    exportFileLauncher.launch("autoclicker_backup_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.json")
+                        item {
+                            IrisListItem(
+                                headline = "안티봇 반경 가이드 표시",
+                                supporting = "랜덤 클릭 범위를 점선 원으로 표시합니다.",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.showAntiBotZoneGuide,
+                                        onCheckedChange = onUpdateAntiBotGuide,
+                                    )
                                 },
-                                modifier = Modifier.weight(1f)
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ToraButton(
-                                text = "JSON 파일 가져오기",
-                                icon = ToraIcons.FolderOpen,
-                                style = ToraButtonStyle.SECONDARY,
-                                height = 40.dp,
-                                onClick = { importFileLauncher.launch(arrayOf("application/json", "text/*")) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ToraButton(
-                                text = "초기화",
-                                icon = ToraIcons.Trash,
-                                style = ToraButtonStyle.DESTRUCTIVE,
-                                height = 40.dp,
-                                onClick = { showResetConfirm = true },
-                                modifier = Modifier.weight(0.7f)
+                        item {
+                            IrisListItem(
+                                headline = "오버레이 타겟 잠금",
+                                supporting = "실수로 타겟 위치가 드래그되지 않도록 잠급니다.",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.isOverlayLocked,
+                                        onCheckedChange = onUpdateOverlayLocked,
+                                    )
+                                },
                             )
                         }
+                    }
+                }
+            }
 
-                        ToraDivider()
-                        if (snapshots.isEmpty()) {
-                            BasicText(
-                                text = "저장된 로컬 스냅샷이 없습니다.",
-                                style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+            // 3) Safety & Control
+            item(key = "section_safety") {
+                IrisSectionHeader("안전 및 제어")
+            }
+            item(key = "group_safety") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    IrisGroupedList {
+                        item {
+                            IrisListItem(
+                                headline = "실행 중 화면 켜짐 유지",
+                                supporting = "자동 클릭 동안 화면 절전을 방지합니다.",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.keepScreenOnWhileRunning,
+                                        onCheckedChange = onUpdateKeepScreenOn,
+                                    )
+                                },
                             )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                snapshots.forEach { snap ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(colors.surfaceSecondary)
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            BasicText(
-                                                text = snap.reason,
-                                                style = ToraTheme.typography.labelLarge.copy(color = colors.textPrimary),
-                                                maxLines = 1
-                                            )
-                                            BasicText(
-                                                text = "${ReportCalculator.formatShortDateTime(snap.createdAtMs)} · 프리셋 ${snap.presetCount}개 · 이력 ${snap.runCount}건",
-                                                style = ToraTheme.typography.code.copy(color = colors.textTertiary)
-                                            )
-                                        }
-                                        ToraButton(
-                                            text = "복원",
-                                            style = ToraButtonStyle.TONAL,
-                                            height = 30.dp,
-                                            contentPadding = PaddingValues(horizontal = 10.dp),
-                                            onClick = { pendingRestoreSnapshot = snap }
+                        }
+                        item {
+                            IrisListItem(
+                                headline = "볼륨키 두 번 눌러 제어",
+                                supporting = "볼륨↓ 2회: 시작/정지 · 볼륨↑ 2회: 타겟 잠금",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.volumeKeyControlEnabled,
+                                        onCheckedChange = onUpdateVolumeKey,
+                                    )
+                                },
+                            )
+                        }
+                        item {
+                            IrisListItem(
+                                headline = "앱별 자동 프리셋 전환",
+                                supporting = "연결된 앱이 열리면 해당 프리셋을 자동으로 불러옵니다.",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.autoSwitchPresetByApp,
+                                        onCheckedChange = onUpdateAutoSwitchApp,
+                                    )
+                                },
+                            )
+                        }
+                        item {
+                            IrisPopupMenuBox(
+                                expanded = maxRunMenuOpen,
+                                onDismissRequest = { maxRunMenuOpen = false },
+                                centerOnScreen = true,
+                                menu = {
+                                    maxRunOptions.forEach { (minutes, label) ->
+                                        IrisMenuItem(
+                                            text = label,
+                                            checked = settings.maxRunMinutes == minutes,
+                                            onClick = { onUpdateMaxRunMinutes(minutes) },
                                         )
                                     }
-                                }
+                                },
+                            ) {
+                                IrisListItem(
+                                    headline = "최대 연속 실행 시간",
+                                    value = maxRunOptions.firstOrNull { it.first == settings.maxRunMinutes }?.second
+                                        ?: "${settings.maxRunMinutes}분",
+                                    showDropdown = true,
+                                    highlighted = maxRunMenuOpen,
+                                    onClick = { maxRunMenuOpen = true },
+                                )
+                            }
+                        }
+                        item {
+                            IrisPopupMenuBox(
+                                expanded = batteryMenuOpen,
+                                onDismissRequest = { batteryMenuOpen = false },
+                                centerOnScreen = true,
+                                menu = {
+                                    batteryOptions.forEach { (percent, label) ->
+                                        IrisMenuItem(
+                                            text = label,
+                                            checked = settings.batteryStopPercent == percent,
+                                            onClick = { onUpdateBatteryStop(percent) },
+                                        )
+                                    }
+                                },
+                            ) {
+                                IrisListItem(
+                                    headline = "배터리 보호 자동 중지",
+                                    value = batteryOptions.firstOrNull { it.first == settings.batteryStopPercent }?.second
+                                        ?: "${settings.batteryStopPercent}% 이하",
+                                    showDropdown = true,
+                                    highlighted = batteryMenuOpen,
+                                    onClick = { batteryMenuOpen = true },
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // 5) 앱 정보 & 오픈소스 라이선스
-            item(key = "section_about") {
-                SettingsSectionHeader("앱 정보")
-                Spacer(Modifier.height(8.dp))
-                ToraCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onCheckUpdate)
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                BasicText(
-                                    text = "버전 v${BuildConfig.VERSION_NAME}",
-                                    style = ToraTheme.typography.titleSmall.copy(
-                                        color = colors.textPrimary,
-                                        fontFeatureSettings = "tnum"
+            // 4) Data & Backup
+            item(key = "section_data") {
+                IrisSectionHeader("데이터 · 백업")
+            }
+            item(key = "group_data") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    IrisGroupedList(dividerStart = 56.dp) {
+                        item {
+                            IrisListItem(
+                                headline = "스냅샷 저장",
+                                supporting = "현재 설정과 프리셋을 로컬 스냅샷으로 저장",
+                                leading = { IrisListIcon(AppIcons.Database, colors.accent) },
+                                showChevron = true,
+                                onClick = onCreateSnapshot,
+                            )
+                        }
+                        item {
+                            IrisListItem(
+                                headline = "JSON 파일 내보내기",
+                                leading = { IrisListIcon(AppIcons.Export, colors.accent) },
+                                showChevron = true,
+                                onClick = {
+                                    exportFileLauncher.launch(
+                                        "autoclicker_backup_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.json",
                                     )
-                                )
-                                BasicText(
-                                    text = updateUiState.lastStatusNote ?: "탭하여 최신 업데이트 확인",
-                                    style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
-                                )
-                            }
-                            ToraDuotoneIcon(
-                                icon = ToraIcons.Refresh,
-                                tint = colors.brand,
-                                size = 20.dp
+                                },
                             )
                         }
-                        ToraDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showLicenseDialog = true }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                BasicText(
-                                    text = "오픈소스 라이선스",
-                                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                                )
-                                BasicText(
-                                    text = "Solar Icons · Wanted Sans · ZXing · Jetpack Compose",
-                                    style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
-                                )
-                            }
-                            ToraDuotoneIcon(
-                                icon = ToraIcons.ChevronRight,
-                                tint = colors.textTertiary,
-                                size = 18.dp
+                        item {
+                            IrisListItem(
+                                headline = "JSON 파일 가져오기",
+                                leading = { IrisListIcon(AppIcons.Import, colors.accent) },
+                                showChevron = true,
+                                onClick = { importFileLauncher.launch(arrayOf("application/json", "text/*")) },
                             )
                         }
-                        ToraDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                        item {
+                            IrisListItem(
+                                headline = "백업 JSON 클립보드 복사",
+                                leading = { IrisListIcon(AppIcons.Copy, colors.contentSecondary) },
+                                showChevron = true,
+                                onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("app_backup", onExportAllJson()))
                                     onFeedback("전체 백업 JSON을 클립보드에 복사했습니다.")
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            BasicText(
-                                text = "백업 JSON 클립보드 복사",
-                                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                                },
                             )
-                            ToraDuotoneIcon(
-                                icon = ToraIcons.Copy,
-                                tint = colors.textTertiary,
-                                size = 18.dp
+                        }
+                        item {
+                            IrisListItem(
+                                headline = "모든 데이터 초기화",
+                                supporting = "초기화 직전 자동 스냅샷이 저장됩니다.",
+                                leading = { IrisListIcon(IrisIcons.Trash, colors.destructive) },
+                                onClick = { showResetConfirm = true },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5) Snapshots (recent 7)
+            item(key = "section_snapshots") {
+                IrisSectionHeader("자동 스냅샷 (최근 7개)")
+            }
+            item(key = "group_snapshots") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    IrisGroupedList {
+                        if (snapshots.isEmpty()) {
+                            item {
+                                IrisListItem(
+                                    headline = "저장된 로컬 스냅샷이 없습니다.",
+                                    enabled = false,
+                                )
+                            }
+                        } else {
+                            snapshots.forEach { snap ->
+                                item {
+                                    IrisListItem(
+                                        headline = snap.reason,
+                                        supporting = "${ReportCalculator.formatShortDateTime(snap.createdAtMs)} · 프리셋 ${snap.presetCount}개 · 이력 ${snap.runCount}건",
+                                        trailing = {
+                                            IrisCompactButton(
+                                                text = "복원",
+                                                containerColor = semantic.accentSoft,
+                                                contentColor = colors.accentText,
+                                                onClick = {
+                                                    restoreTarget = snap
+                                                    showRestoreConfirm = true
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 6) App Info
+            item(key = "section_about") {
+                IrisSectionHeader("앱 정보")
+            }
+            item(key = "group_about") {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    IrisGroupedList {
+                        item {
+                            IrisListItem(
+                                headline = "버전 v${BuildConfig.VERSION_NAME}",
+                                supporting = updateUiState.lastStatusNote ?: "탭하여 최신 업데이트 확인",
+                                showChevron = true,
+                                onClick = onCheckUpdate,
+                            )
+                        }
+                        item {
+                            IrisListItem(
+                                headline = "오픈소스 라이선스",
+                                supporting = "Iris UI Kit (ColorOS 17) · ZXing · Jetpack Compose",
+                                showChevron = true,
+                                onClick = { showLicenseDialog = true },
                             )
                         }
                     }
@@ -505,115 +470,70 @@ fun MoreSettingsScreen(
         }
     }
 
-    if (showLicenseDialog) {
-        ToraDialog(
-            onDismissRequest = { showLicenseDialog = false },
-            title = "오픈소스 라이선스",
-            subtitle = "AutoClicker v${BuildConfig.VERSION_NAME}에 포함된 오픈소스 및 에셋",
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LicenseRow("Solar Icons (Bold Duotone)", "CC BY 4.0", "2-layer duotone icon system")
-                    ToraDivider()
-                    LicenseRow("Wanted Sans", "SIL Open Font License 1.1", "Copyright (c) Wanted Lab, Inc.")
-                    ToraDivider()
-                    LicenseRow("ZXing Core", "Apache License 2.0", "QR code matrix encoding")
-                    ToraDivider()
-                    LicenseRow("Jetpack Compose & Kotlinx", "Apache License 2.0", "Google / JetBrains")
-                }
-            },
-            footer = {
-                ToraButton(
-                    text = "닫기",
-                    style = ToraButtonStyle.PRIMARY,
-                    onClick = { showLicenseDialog = false },
-                    modifier = Modifier.fillMaxWidth()
-                )
+    IrisDialog(
+        visible = showLicenseDialog,
+        onDismissRequest = { showLicenseDialog = false },
+        title = "오픈소스 라이선스",
+        message = "AutoClicker v${BuildConfig.VERSION_NAME}에 포함된 오픈소스",
+        confirmText = "닫기",
+        dismissText = null,
+        onConfirm = { showLicenseDialog = false },
+        content = {
+            Column(
+                modifier = Modifier.padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LicenseRow("Iris UI Kit (ColorOS 17)", "Apache License 2.0", "Markus-Q/ColorOS-17-Jetpack-Compose")
+                IrisDivider()
+                LicenseRow("ZXing Core", "Apache License 2.0", "QR code matrix encoding")
+                IrisDivider()
+                LicenseRow("Jetpack Compose & Kotlinx", "Apache License 2.0", "Google / JetBrains")
             }
-        )
-    }
+        },
+    )
 
-    pendingRestoreSnapshot?.let { snap ->
-        ConfirmActionDialog(
-            title = "스냅샷 복원",
-            message = "'${snap.reason}' (${ReportCalculator.formatShortDateTime(snap.createdAtMs)}) 시점으로 데이터를 복원합니다.",
-            confirmText = "복원",
-            onConfirm = { onRestoreSnapshot(snap.id) },
-            onDismiss = { pendingRestoreSnapshot = null }
-        )
-    }
+    IrisDialog(
+        visible = showRestoreConfirm,
+        onDismissRequest = { showRestoreConfirm = false },
+        title = "스냅샷 복원",
+        message = restoreTarget?.let {
+            "'${it.reason}' (${ReportCalculator.formatShortDateTime(it.createdAtMs)}) 시점으로 데이터를 복원합니다."
+        },
+        confirmText = "복원",
+        dismissText = "취소",
+        onConfirm = {
+            restoreTarget?.let { onRestoreSnapshot(it.id) }
+            showRestoreConfirm = false
+        },
+    )
 
-    if (showResetConfirm) {
-        ConfirmActionDialog(
-            title = "전체 데이터 초기화",
-            message = "저장된 모든 프리셋과 워크스페이스 설정이 초기화됩니다. 초기화 직전 자동 스냅샷이 저장됩니다.",
-            confirmText = "초기화",
-            isDestructive = true,
-            onConfirm = onResetAllData,
-            onDismiss = { showResetConfirm = false }
-        )
-    }
-}
-
-@Composable
-private fun SettingsSectionHeader(title: String) {
-    BasicText(
-        text = title,
-        style = ToraTheme.typography.labelLarge.copy(
-            color = ToraTheme.colors.textTertiary,
-            fontWeight = FontWeight.SemiBold
-        ),
-        modifier = Modifier.padding(horizontal = 4.dp)
+    IrisDialog(
+        visible = showResetConfirm,
+        onDismissRequest = { showResetConfirm = false },
+        title = "전체 데이터 초기화",
+        message = "저장된 모든 프리셋과 워크스페이스 설정이 초기화됩니다. 초기화 직전 자동 스냅샷이 저장됩니다.",
+        confirmText = "초기화",
+        dismissText = "취소",
+        destructive = true,
+        onConfirm = {
+            showResetConfirm = false
+            onResetAllData()
+        },
     )
 }
 
 @Composable
-private fun SettingSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val colors = ToraTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BasicText(
-                text = title,
-                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-            )
-            BasicText(
-                text = subtitle,
-                style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
-            )
-        }
-        ToraSwitch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
 private fun LicenseRow(name: String, license: String, note: String) {
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(
-                text = name,
-                style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-            )
-            BasicText(
-                text = license,
-                style = ToraTheme.typography.labelSmall.copy(color = colors.brand)
-            )
+            IrisText(text = name, style = IrisTheme.typography.body)
+            IrisText(text = license, style = IrisTheme.typography.caption, color = colors.accentText)
         }
-        BasicText(
-            text = note,
-            style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
-        )
+        IrisText(text = note, style = IrisTheme.typography.caption, color = colors.contentSecondary)
     }
 }

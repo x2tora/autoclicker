@@ -8,7 +8,7 @@
     </style>
 
     <style name="Theme.AutoClicker.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#F2F4F6</item>
+        <item name="windowSplashScreenBackground">#F0F1F2</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
         <item name="postSplashScreenTheme">@style/Theme.AutoClicker</item>
     </style>

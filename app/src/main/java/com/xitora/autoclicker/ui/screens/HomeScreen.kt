@@ -3,8 +3,6 @@ package com.xitora.autoclicker.ui.screens
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,29 +12,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,48 +49,48 @@ import com.xitora.autoclicker.model.RepeatMode
 import com.xitora.autoclicker.model.ScenarioStep
 import com.xitora.autoclicker.model.ScenarioStepType
 import com.xitora.autoclicker.model.TargetPoint
-import com.xitora.autoclicker.ui.components.tora.CollapsingTopBar
-import com.xitora.autoclicker.ui.components.tora.ConfirmActionDialog
-import com.xitora.autoclicker.ui.components.tora.OdometerText
-import com.xitora.autoclicker.ui.components.tora.ToraBadge
-import com.xitora.autoclicker.ui.components.tora.ToraBottomSheet
-import com.xitora.autoclicker.ui.components.tora.ToraButton
-import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
-import com.xitora.autoclicker.ui.components.tora.ToraCard
-import com.xitora.autoclicker.ui.components.tora.ToraDivider
-import com.xitora.autoclicker.ui.components.tora.ToraIconButton
-import com.xitora.autoclicker.ui.components.tora.ToraPullToRefresh
-import com.xitora.autoclicker.ui.components.tora.ToraSegmentedTabs
-import com.xitora.autoclicker.ui.components.tora.ToraSwitch
-import com.xitora.autoclicker.ui.components.tora.ToraTextField
-import com.xitora.autoclicker.ui.icons.DuotoneIconSpec
-import com.xitora.autoclicker.ui.icons.ToraDuotoneIcon
-import com.xitora.autoclicker.ui.icons.ToraIcons
-import com.xitora.autoclicker.ui.theme.ToraTheme
-import com.xitora.autoclicker.ui.theme.elasticOverscroll
-import com.xitora.autoclicker.ui.theme.toraPressScale
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.xitora.autoclicker.ui.components.IrisCompactButton
+import com.xitora.autoclicker.ui.components.IrisOdometerText
+import com.xitora.autoclicker.ui.components.IrisStatusPill
+import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
+import dev.irisui.buttons.IconButtonStyle
+import dev.irisui.buttons.IrisIconButton
+import dev.irisui.buttons.IrisPrimaryButton
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.buttons.IrisTextButton
+import dev.irisui.content.IrisCard
+import dev.irisui.content.IrisGroupedList
+import dev.irisui.content.IrisIconTile
+import dev.irisui.content.IrisListItem
+import dev.irisui.content.IrisSectionHeader
+import dev.irisui.core.IrisIcons
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.inputs.IrisSwitch
+import dev.irisui.inputs.IrisTextField
+import dev.irisui.navigation.IrisSegmentedTabs
+import dev.irisui.popups.IrisBottomSheet
+import dev.irisui.popups.IrisDialog
 
 @Composable
 fun HomeScreen(
     state: AutoClickerDataState,
     runtime: OverlayRuntimeState,
-    scrollToTopTrigger: Int,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    largeTitle: @Composable () -> Unit,
     onLaunchMode: (ClickMode) -> Unit,
     onToggleClicking: () -> Unit,
     onCloseOverlay: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfoSettings: () -> Unit,
-    onOpenSettings: () -> Unit,
     onUpdateSingleConfig: (ClickTimingConfig) -> Unit,
     onUpdateMultiConfig: (ClickTimingConfig) -> Unit,
     onAddTarget: () -> Unit,
-    onUpdateTarget: (TargetPoint) -> Unit,
     onDeleteTarget: (String) -> Unit,
     onUpdateScenarioConfig: (ClickTimingConfig) -> Unit,
     onAddScenarioStep: (ScenarioStepType) -> Unit,
-    onUpdateScenarioStep: (ScenarioStep) -> Unit,
     onDeleteScenarioStep: (String) -> Unit,
     onMoveScenarioStep: (String, Boolean) -> Unit,
     onDuplicateScenarioStep: (String) -> Unit,
@@ -102,30 +99,16 @@ fun HomeScreen(
     onSavePresetClick: (ClickMode) -> Unit,
     onLaunchPreset: (ClickPreset) -> Unit,
     onNavigateTab: (Int) -> Unit,
-    onRefresh: () -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
 ) {
-    val colors = ToraTheme.colors
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
 
-    var isRefreshing by remember { mutableStateOf(false) }
-    var settingsSheetMode by remember { mutableStateOf<ClickMode?>(null) }
+    var showSingleSheet by remember { mutableStateOf(false) }
+    var showMultiSheet by remember { mutableStateOf(false) }
+    var showScenarioSheet by remember { mutableStateOf(false) }
     var showAddStepSheet by remember { mutableStateOf(false) }
     var showResetStepsConfirm by remember { mutableStateOf(false) }
-
-    LaunchedEffect(scrollToTopTrigger) {
-        if (scrollToTopTrigger > 0) {
-            listState.animateScrollToItem(0)
-        }
-    }
-
-    val collapsedFraction by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / 150f).coerceIn(0f, 1f)
-        }
-    }
 
     val isSingleActive = runtime.isOverlayVisible && runtime.activeMode == ClickMode.SINGLE
     val isMultiActive = runtime.isOverlayVisible && runtime.activeMode == ClickMode.MULTI
@@ -135,214 +118,194 @@ fun HomeScreen(
     val singleDurationMs = ClickEngineCalculator.toMillis(state.singleConfig.durationValue, state.singleConfig.durationUnit)
     val multiIntervalMs = ClickEngineCalculator.toMillis(state.multiConfig.intervalValue, state.multiConfig.intervalUnit)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.canvas)
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
     ) {
-        CollapsingTopBar(
-            title = "AutoClicker",
-            subtitle = if (runtime.isAccessibilityEnabled) "접근성 준비됨" else "접근성 권한 필요",
-            collapsedFraction = collapsedFraction,
-            actions = {
-                ToraIconButton(
-                    icon = ToraIcons.Settings,
-                    onClick = onOpenSettings,
-                    contentDescription = "설정"
+        item(key = "large_title") {
+            largeTitle()
+        }
+
+        // 1) Status & Live Control Hero Card
+        item(key = "hero_status") {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                FixedHomeStatusCard(
+                    runtime = runtime,
+                    onToggleClicking = onToggleClicking,
+                    onCloseOverlay = onCloseOverlay,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenAppInfoSettings = onOpenAppInfoSettings,
+                    onSavePresetClick = { onSavePresetClick(runtime.activeMode) },
+                    onOpenTouchTest = { onNavigateTab(2) },
                 )
             }
-        )
+        }
 
-        ToraPullToRefresh(
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                onRefresh()
-                scope.launch {
-                    delay(350L)
-                    isRefreshing = false
-                }
-            }
-        ) {
-            LazyColumn(
-                state = listState,
+        // 2) 2-Column Click Mode Launch Cards
+        item(key = "section_modes") {
+            IrisSectionHeader("클릭 모드 바로 실행", topPadding = 22.dp)
+        }
+        item(key = "mode_launch_cards") {
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .elasticOverscroll(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 1) Fixed Status & Live Control Hero Card (v3.0.1 structure)
-                item(key = "hero_status") {
-                    FixedHomeStatusCard(
-                        runtime = runtime,
-                        onToggleClicking = onToggleClicking,
-                        onCloseOverlay = onCloseOverlay,
-                        onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                        onOpenAppInfoSettings = onOpenAppInfoSettings,
-                        onSavePresetClick = { onSavePresetClick(runtime.activeMode) },
-                        onOpenTouchTest = { onNavigateTab(2) }
-                    )
-                }
-
-                // 2) 좌우 2열 클릭 모드 바로 실행 (단일 타겟 · 다중 타겟)
-                item(key = "mode_launch_cards") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel("클릭 모드 바로 실행")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            ModeTileCard(
-                                title = "단일 타겟",
-                                summaryLine1 = "간격 ${singleIntervalMs}ms · 지속 ${singleDurationMs}ms",
-                                summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.singleConfig),
-                                icon = ToraIcons.SingleTarget,
-                                accentTint = colors.onBrandSoft,
-                                softBg = colors.brandSoft,
-                                isActive = isSingleActive,
-                                isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                                onLaunchClick = { onLaunchMode(ClickMode.SINGLE) },
-                                onSettingsClick = { settingsSheetMode = ClickMode.SINGLE },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ModeTileCard(
-                                title = "다중 타겟",
-                                summaryLine1 = "${state.multiTargets.size}개 지점 · 간격 ${multiIntervalMs}ms",
-                                summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.multiConfig),
-                                icon = ToraIcons.MultiTarget,
-                                accentTint = colors.onSuccessSoft,
-                                softBg = colors.successSoft,
-                                isActive = isMultiActive,
-                                isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                                onLaunchClick = { onLaunchMode(ClickMode.MULTI) },
-                                onSettingsClick = { settingsSheetMode = ClickMode.MULTI },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                // 3) 시나리오 매크로 카드
-                item(key = "scenario_card") {
-                    ScenarioModeLaunchCard(
-                        steps = state.scenarioSteps,
-                        config = state.scenarioConfig,
-                        isActive = isScenarioActive,
-                        isClicking = runtime.isClicking && isScenarioActive,
-                        currentStepOrder = runtime.currentScenarioStepOrder,
-                        isAccessibilityEnabled = runtime.isAccessibilityEnabled,
-                        onLaunchClick = { onLaunchMode(ClickMode.SCENARIO) },
-                        onSettingsClick = { settingsSheetMode = ClickMode.SCENARIO }
-                    )
-                }
-
-                // 4) 최근 프리셋 바로 실행
-                item(key = "recent_presets") {
-                    RecentPresetsHomeSection(
-                        presets = state.presets,
-                        onLaunchPreset = onLaunchPreset,
-                        onSaveCurrent = { onSavePresetClick(runtime.activeMode) },
-                        onOpenAllPresets = { onNavigateTab(1) }
-                    )
-                }
+                ModeTileCard(
+                    title = "단일 타겟",
+                    summaryLine1 = "${singleIntervalMs}ms · 지속 ${singleDurationMs}ms",
+                    summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.singleConfig),
+                    icon = AppIcons.SingleTarget,
+                    tileColor = colors.accent,
+                    isActive = isSingleActive,
+                    isAccessibilityEnabled = runtime.isAccessibilityEnabled,
+                    onLaunchClick = { onLaunchMode(ClickMode.SINGLE) },
+                    onSettingsClick = { showSingleSheet = true },
+                    modifier = Modifier.weight(1f),
+                )
+                ModeTileCard(
+                    title = "다중 타겟",
+                    summaryLine1 = "${state.multiTargets.size}개 지점 · ${multiIntervalMs}ms",
+                    summaryLine2 = ClickEngineCalculator.formatRepeatSummary(state.multiConfig),
+                    icon = AppIcons.MultiTarget,
+                    tileColor = semantic.success,
+                    isActive = isMultiActive,
+                    isAccessibilityEnabled = runtime.isAccessibilityEnabled,
+                    onLaunchClick = { onLaunchMode(ClickMode.MULTI) },
+                    onSettingsClick = { showMultiSheet = true },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
-    }
 
-    settingsSheetMode?.let { mode ->
-        when (mode) {
-            ClickMode.SINGLE -> {
-                TimingConfigBottomSheet(
-                    title = "단일 타겟 설정",
-                    initialConfig = state.singleConfig,
-                    onDismiss = { settingsSheetMode = null },
-                    onSave = {
-                        onUpdateSingleConfig(it)
-                        settingsSheetMode = null
-                        onNotify("단일 타겟 설정을 저장했습니다.")
-                    }
-                )
-            }
-            ClickMode.MULTI -> {
-                MultiModeBottomSheet(
-                    config = state.multiConfig,
-                    targets = state.multiTargets,
-                    onUpdateConfig = onUpdateMultiConfig,
-                    onAddTarget = onAddTarget,
-                    onDeleteTarget = onDeleteTarget,
-                    onDismiss = { settingsSheetMode = null },
-                    onNotify = onNotify
-                )
-            }
-            ClickMode.SCENARIO -> {
-                ScenarioModeBottomSheet(
-                    config = state.scenarioConfig,
+        // 3) Scenario Macro Card
+        item(key = "scenario_card") {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                ScenarioModeLaunchCard(
                     steps = state.scenarioSteps,
-                    onUpdateConfig = onUpdateScenarioConfig,
-                    onAddStepClick = { showAddStepSheet = true },
-                    onMoveStep = onMoveScenarioStep,
-                    onDuplicateStep = onDuplicateScenarioStep,
-                    onToggleEnabled = onToggleScenarioStepEnabled,
-                    onDeleteStep = onDeleteScenarioStep,
-                    onResetAllClick = { showResetStepsConfirm = true },
-                    onDismiss = { settingsSheetMode = null },
-                    onNotify = onNotify
+                    config = state.scenarioConfig,
+                    isActive = isScenarioActive,
+                    isClicking = runtime.isClicking && isScenarioActive,
+                    currentStepOrder = runtime.currentScenarioStepOrder,
+                    isAccessibilityEnabled = runtime.isAccessibilityEnabled,
+                    onLaunchClick = { onLaunchMode(ClickMode.SCENARIO) },
+                    onSettingsClick = { showScenarioSheet = true },
                 )
             }
         }
+
+        // 4) Recent Presets Quick Launch
+        item(key = "section_recent_presets") {
+            IrisSectionHeader(
+                text = "최근 프리셋 바로 실행",
+                topPadding = 22.dp,
+                trailing = {
+                    IrisTextButton(
+                        text = "전체 보기",
+                        onClick = { onNavigateTab(1) },
+                        color = colors.accentText,
+                    )
+                },
+            )
+        }
+        item(key = "recent_presets") {
+            RecentPresetsHomeSection(
+                presets = state.presets,
+                onLaunchPreset = onLaunchPreset,
+                onSaveCurrent = { onSavePresetClick(runtime.activeMode) },
+            )
+        }
     }
 
-    if (showAddStepSheet) {
-        ToraBottomSheet(
-            onDismissRequest = { showAddStepSheet = false },
-            title = "시나리오 단계 추가"
+    TimingConfigBottomSheet(
+        visible = showSingleSheet,
+        title = "단일 타겟 설정",
+        initialConfig = state.singleConfig,
+        onDismiss = { showSingleSheet = false },
+        onSave = {
+            onUpdateSingleConfig(it)
+            showSingleSheet = false
+            onNotify("단일 타겟 설정을 저장했습니다.")
+        },
+    )
+
+    MultiModeBottomSheet(
+        visible = showMultiSheet,
+        config = state.multiConfig,
+        targets = state.multiTargets,
+        onUpdateConfig = onUpdateMultiConfig,
+        onAddTarget = onAddTarget,
+        onDeleteTarget = onDeleteTarget,
+        onDismiss = { showMultiSheet = false },
+        onNotify = onNotify,
+    )
+
+    ScenarioModeBottomSheet(
+        visible = showScenarioSheet,
+        config = state.scenarioConfig,
+        steps = state.scenarioSteps,
+        onUpdateConfig = onUpdateScenarioConfig,
+        onAddStepClick = { showAddStepSheet = true },
+        onMoveStep = onMoveScenarioStep,
+        onDuplicateStep = onDuplicateScenarioStep,
+        onToggleEnabled = onToggleScenarioStepEnabled,
+        onDeleteStep = onDeleteScenarioStep,
+        onResetAllClick = { showResetStepsConfirm = true },
+        onDismiss = { showScenarioSheet = false },
+        onNotify = onNotify,
+    )
+
+    IrisBottomSheet(
+        visible = showAddStepSheet,
+        onDismissRequest = { showAddStepSheet = false },
+        showHandle = true,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            IrisText(
+                text = "시나리오 단계 추가",
+                style = IrisTheme.typography.title,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            IrisGroupedList(color = colors.surfaceElevated) {
                 ScenarioStepType.entries.forEach { stepType ->
-                    ToraCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        onClick = {
-                            onAddScenarioStep(stepType)
-                            showAddStepSheet = false
-                            onNotify("'${stepType.label}' 단계를 추가했습니다.")
-                        }
-                    ) {
-                        BasicText(
-                            text = stepType.label,
-                            style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                    item {
+                        IrisListItem(
+                            headline = stepType.label,
+                            showChevron = true,
+                            onClick = {
+                                onAddScenarioStep(stepType)
+                                showAddStepSheet = false
+                                onNotify("'${stepType.label}' 단계를 추가했습니다.")
+                            },
                         )
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
     }
 
-    if (showResetStepsConfirm) {
-        ConfirmActionDialog(
-            title = "시나리오 초기화",
-            message = "등록된 모든 시나리오 단계를 삭제합니다.",
-            confirmText = "초기화",
-            isDestructive = true,
-            onConfirm = {
-                onResetScenarioSteps()
-                onNotify("시나리오 단계를 초기화했습니다.")
-            },
-            onDismiss = { showResetStepsConfirm = false }
-        )
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    BasicText(
-        text = text,
-        style = ToraTheme.typography.labelLarge.copy(
-            color = ToraTheme.colors.textTertiary,
-            fontWeight = FontWeight.SemiBold
-        ),
-        modifier = Modifier.padding(horizontal = 2.dp)
+    IrisDialog(
+        visible = showResetStepsConfirm,
+        onDismissRequest = { showResetStepsConfirm = false },
+        title = "시나리오 초기화",
+        message = "등록된 모든 시나리오 단계를 삭제합니다.",
+        confirmText = "초기화",
+        dismissText = "취소",
+        destructive = true,
+        onConfirm = {
+            showResetStepsConfirm = false
+            onResetScenarioSteps()
+            onNotify("시나리오 단계를 초기화했습니다.")
+        },
     )
 }
 
@@ -354,192 +317,189 @@ private fun FixedHomeStatusCard(
     onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfoSettings: () -> Unit,
     onSavePresetClick: () -> Unit,
-    onOpenTouchTest: () -> Unit
+    onOpenTouchTest: () -> Unit,
 ) {
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
 
     when {
         runtime.isOverlayVisible -> {
-            ToraCard(
-                modifier = Modifier.fillMaxWidth().animateContentSize(),
-                backgroundColor = if (runtime.isClicking) colors.brandSoft else colors.surface,
-                borderColor = if (runtime.isClicking) colors.brand.copy(alpha = 0.35f) else colors.border
+            IrisCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize()
+                    .then(
+                        if (runtime.isClicking) {
+                            Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.45f), IrisTheme.shapes.card)
+                        } else Modifier,
+                    ),
+                color = if (runtime.isClicking) semantic.accentSoft else colors.surface,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        ToraBadge(
+                        IrisStatusPill(
                             text = if (runtime.isClicking) "실행 중" else "오버레이 대기",
-                            backgroundColor = if (runtime.isClicking) colors.brand else colors.neutralSoft,
-                            contentColor = if (runtime.isClicking) colors.onBrand else colors.onNeutralSoft,
-                            dotColor = if (runtime.isClicking) Color.White else colors.textTertiary
+                            containerColor = if (runtime.isClicking) colors.accent else colors.surfaceVariant,
+                            contentColor = if (runtime.isClicking) colors.onAccent else colors.contentSecondary,
+                            dotColor = if (runtime.isClicking) Color.White else colors.contentTertiary,
                         )
-                        BasicText(
+                        IrisText(
                             text = runtime.activeMode.label,
-                            style = ToraTheme.typography.labelMedium.copy(color = colors.textSecondary)
+                            style = IrisTheme.typography.caption,
+                            color = colors.contentSecondary,
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceSecondary)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .clip(IrisTheme.shapes.field)
+                                .background(colors.surfaceVariant)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
-                            BasicText(
+                            IrisText(
                                 text = "누적 클릭",
-                                style = ToraTheme.typography.labelSmall.copy(color = colors.textTertiary)
+                                style = IrisTheme.typography.caption,
+                                color = colors.contentSecondary,
                             )
-                            OdometerText(
+                            IrisOdometerText(
                                 text = "${runtime.clickCount}회",
-                                style = ToraTheme.typography.metricMedium,
-                                color = colors.brand
+                                style = IrisTheme.typography.title.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accentText,
                             )
                         }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceSecondary)
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .clip(IrisTheme.shapes.field)
+                                .background(colors.surfaceVariant)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
-                            BasicText(
+                            IrisText(
                                 text = "경과 시간",
-                                style = ToraTheme.typography.labelSmall.copy(color = colors.textTertiary)
+                                style = IrisTheme.typography.caption,
+                                color = colors.contentSecondary,
                             )
-                            BasicText(
+                            IrisText(
                                 text = ReportCalculator.formatDuration(runtime.elapsedMs),
-                                style = ToraTheme.typography.metricMedium.copy(color = colors.textPrimary)
+                                style = IrisTheme.typography.title.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = colors.content,
+                                maxLines = 1,
                             )
                         }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ToraButton(
+                        IrisCompactButton(
                             text = if (runtime.isClicking) "일시정지" else "시작",
-                            icon = if (runtime.isClicking) ToraIcons.Stop else ToraIcons.Play,
-                            style = ToraButtonStyle.PRIMARY,
-                            height = 40.dp,
+                            leadingIcon = if (runtime.isClicking) AppIcons.Pause else AppIcons.Play,
+                            isPrimary = true,
                             onClick = onToggleClicking,
-                            modifier = Modifier.weight(1.3f)
+                            modifier = Modifier.weight(1.3f),
                         )
-                        ToraButton(
+                        IrisCompactButton(
                             text = "닫기",
-                            style = ToraButtonStyle.SECONDARY,
-                            height = 40.dp,
                             onClick = onCloseOverlay,
-                            modifier = Modifier.weight(0.8f)
+                            modifier = Modifier.weight(0.8f),
                         )
-                        ToraButton(
+                        IrisCompactButton(
                             text = "저장",
-                            style = ToraButtonStyle.TONAL,
-                            height = 40.dp,
+                            containerColor = semantic.accentSoft,
+                            contentColor = colors.accentText,
                             onClick = onSavePresetClick,
-                            modifier = Modifier.weight(0.8f)
+                            modifier = Modifier.weight(0.8f),
                         )
                     }
                 }
             }
         }
         !runtime.isAccessibilityEnabled -> {
-            ToraCard(
+            IrisCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.warningSoft,
-                borderColor = colors.warning.copy(alpha = 0.35f)
+                color = semantic.warningSoft,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.warning.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ToraDuotoneIcon(
-                                icon = ToraIcons.Warning,
-                                tint = colors.onWarningSoft,
-                                size = 22.dp
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
+                        IrisIconTile(
+                            icon = AppIcons.Warning,
+                            color = semantic.warning,
+                            size = 40.dp,
+                            shape = IrisTheme.shapes.field,
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            IrisText(
                                 text = "접근성 권한이 꺼져 있습니다",
-                                style = ToraTheme.typography.titleSmall.copy(color = colors.onWarningSoft)
+                                style = IrisTheme.typography.headline,
+                                color = colors.content,
                             )
-                            BasicText(
+                            IrisText(
                                 text = "자동 클릭 오버레이를 사용하려면 접근성 서비스를 켜주세요.",
-                                style = ToraTheme.typography.bodySmall.copy(color = colors.onWarningSoft.copy(alpha = 0.85f))
+                                style = IrisTheme.typography.bodySmall,
+                                color = colors.contentSecondary,
                             )
                         }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ToraButton(
+                        IrisCompactButton(
                             text = "접근성 설정 열기",
-                            style = ToraButtonStyle.PRIMARY,
-                            height = 40.dp,
+                            isPrimary = true,
                             onClick = onOpenAccessibilitySettings,
-                            modifier = Modifier.weight(1.2f)
+                            modifier = Modifier.weight(1.25f),
                         )
-                        ToraButton(
+                        IrisCompactButton(
                             text = "제한 해제",
-                            style = ToraButtonStyle.SECONDARY,
-                            height = 40.dp,
                             onClick = onOpenAppInfoSettings,
-                            modifier = Modifier.weight(0.9f)
+                            modifier = Modifier.weight(0.85f),
                         )
                     }
                 }
             }
         }
         else -> {
-            ToraCard(modifier = Modifier.fillMaxWidth()) {
+            IrisCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ToraBadge(
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IrisStatusPill(
                             text = "실행 준비됨",
-                            backgroundColor = colors.successSoft,
-                            contentColor = colors.onSuccessSoft,
-                            dotColor = colors.success
+                            containerColor = semantic.successSoft,
+                            contentColor = semantic.success,
+                            dotColor = semantic.success,
                         )
-                        BasicText(
-                            text = "아래에서 원하는 클릭 모드를 선택해 시작하세요.",
-                            style = ToraTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                        IrisText(
+                            text = "아래에서 클릭 모드를 선택해 시작하세요.",
+                            style = IrisTheme.typography.bodySmall,
+                            color = colors.contentSecondary,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ToraButton(
-                            text = "테스트",
-                            style = ToraButtonStyle.SECONDARY,
-                            height = 36.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            onClick = onOpenTouchTest
-                        )
-                        ToraButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        IrisCompactButton(text = "테스트", onClick = onOpenTouchTest)
+                        IrisCompactButton(
                             text = "저장",
-                            style = ToraButtonStyle.TONAL,
-                            height = 36.dp,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            onClick = onSavePresetClick
+                            containerColor = semantic.accentSoft,
+                            contentColor = colors.accentText,
+                            onClick = onSavePresetClick,
                         )
                     }
                 }
@@ -553,72 +513,69 @@ private fun ModeTileCard(
     title: String,
     summaryLine1: String,
     summaryLine2: String,
-    icon: DuotoneIconSpec,
-    accentTint: Color,
-    softBg: Color,
+    icon: ImageVector,
+    tileColor: Color,
     isActive: Boolean,
     isAccessibilityEnabled: Boolean,
     onLaunchClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val colors = ToraTheme.colors
-    ToraCard(
-        modifier = modifier,
-        borderColor = if (isActive) colors.brand else colors.border,
-        borderWidth = if (isActive) 1.5.dp else 1.dp,
-        contentPadding = PaddingValues(14.dp)
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
+
+    IrisCard(
+        modifier = modifier.then(
+            if (isActive) Modifier.border(1.5.dp, colors.accent, IrisTheme.shapes.card) else Modifier,
+        ),
+        contentPadding = PaddingValues(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(softBg),
-                contentAlignment = Alignment.Center
-            ) {
-                ToraDuotoneIcon(icon = icon, tint = accentTint, size = 22.dp)
-            }
-            ToraIconButton(
-                icon = ToraIcons.Settings,
-                tint = colors.textSecondary,
-                size = 34.dp,
-                iconSize = 18.dp,
+            IrisIconTile(icon = icon, color = tileColor, size = 38.dp, shape = IrisTheme.shapes.small)
+            IrisIconButton(
+                icon = AppIcons.Settings,
                 onClick = onSettingsClick,
-                contentDescription = "$title 설정"
+                contentDescription = "$title 설정",
+                style = IconButtonStyle.Plain,
+                size = 36.dp,
+                tint = colors.contentSecondary,
             )
         }
         Spacer(Modifier.height(12.dp))
-        BasicText(
+        IrisText(
             text = title,
-            style = ToraTheme.typography.titleMedium.copy(color = colors.textPrimary),
-            maxLines = 1
+            style = IrisTheme.typography.headline,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
-        BasicText(
+        IrisText(
             text = summaryLine1,
-            style = ToraTheme.typography.code.copy(color = colors.textSecondary),
+            style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+            color = colors.contentSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
-        BasicText(
+        IrisText(
             text = summaryLine2,
-            style = ToraTheme.typography.labelSmall.copy(color = colors.textTertiary),
+            style = IrisTheme.typography.caption,
+            color = colors.contentTertiary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(12.dp))
-        ToraButton(
+        IrisCompactButton(
             text = if (isActive) "종료" else if (isAccessibilityEnabled) "실행" else "권한 필요",
-            icon = if (isActive) ToraIcons.Stop else ToraIcons.Play,
-            style = if (isActive) ToraButtonStyle.DESTRUCTIVE else ToraButtonStyle.PRIMARY,
-            height = 38.dp,
+            leadingIcon = if (isActive) AppIcons.Stop else AppIcons.Play,
+            isPrimary = !isActive,
+            containerColor = if (isActive) semantic.destructiveSoft else colors.accent,
+            contentColor = if (isActive) colors.destructive else colors.onAccent,
             onClick = onLaunchClick,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -632,78 +589,81 @@ private fun ScenarioModeLaunchCard(
     currentStepOrder: Int,
     isAccessibilityEnabled: Boolean,
     onLaunchClick: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
 ) {
-    val colors = ToraTheme.colors
-    ToraCard(
-        modifier = Modifier.fillMaxWidth(),
-        borderColor = if (isActive) colors.brand else colors.border,
-        borderWidth = if (isActive) 1.5.dp else 1.dp,
-        contentPadding = PaddingValues(14.dp)
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
+
+    IrisCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isActive) Modifier.border(1.5.dp, colors.accent, IrisTheme.shapes.card) else Modifier,
+            ),
+        contentPadding = PaddingValues(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.warningSoft),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ToraDuotoneIcon(
-                        icon = ToraIcons.Scenario,
-                        tint = colors.onWarningSoft,
-                        size = 22.dp
-                    )
-                }
+                IrisIconTile(
+                    icon = AppIcons.Scenario,
+                    color = semantic.warning,
+                    size = 40.dp,
+                    shape = IrisTheme.shapes.small,
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        BasicText(
+                        IrisText(
                             text = "시나리오 매크로",
-                            style = ToraTheme.typography.titleMedium.copy(color = colors.textPrimary)
+                            style = IrisTheme.typography.headline,
+                            maxLines = 1,
                         )
                         if (isClicking) {
-                            ToraBadge(
+                            IrisStatusPill(
                                 text = "${currentStepOrder}단계",
-                                backgroundColor = colors.brandSoft,
-                                contentColor = colors.onBrandSoft
+                                containerColor = semantic.accentSoft,
+                                contentColor = colors.accentText,
                             )
                         }
                     }
-                    BasicText(
+                    IrisText(
                         text = "${steps.size}단계 구성 · ${ClickEngineCalculator.formatRepeatSummary(config)}",
-                        style = ToraTheme.typography.code.copy(color = colors.textSecondary),
-                        maxLines = 1
+                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ToraIconButton(
-                    icon = ToraIcons.Settings,
-                    tint = colors.textSecondary,
-                    size = 36.dp,
-                    iconSize = 18.dp,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IrisIconButton(
+                    icon = AppIcons.Settings,
                     onClick = onSettingsClick,
-                    contentDescription = "시나리오 설정"
+                    contentDescription = "시나리오 설정",
+                    style = IconButtonStyle.Plain,
+                    size = 36.dp,
+                    tint = colors.contentSecondary,
                 )
-                ToraButton(
+                IrisCompactButton(
                     text = if (isActive) "종료" else if (isAccessibilityEnabled) "실행" else "권한",
-                    icon = if (isActive) ToraIcons.Stop else ToraIcons.Play,
-                    style = if (isActive) ToraButtonStyle.DESTRUCTIVE else ToraButtonStyle.PRIMARY,
-                    height = 36.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    onClick = onLaunchClick
+                    leadingIcon = if (isActive) AppIcons.Stop else AppIcons.Play,
+                    isPrimary = !isActive,
+                    containerColor = if (isActive) semantic.destructiveSoft else colors.accent,
+                    contentColor = if (isActive) colors.destructive else colors.onAccent,
+                    onClick = onLaunchClick,
                 )
             }
         }
@@ -715,93 +675,64 @@ private fun RecentPresetsHomeSection(
     presets: List<ClickPreset>,
     onLaunchPreset: (ClickPreset) -> Unit,
     onSaveCurrent: () -> Unit,
-    onOpenAllPresets: () -> Unit
 ) {
-    val colors = ToraTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            SectionLabel("최근 프리셋 바로 실행")
-            BasicText(
-                text = "전체 보기",
-                style = ToraTheme.typography.labelMedium.copy(color = colors.brand),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onOpenAllPresets)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        }
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
 
-        if (presets.isEmpty()) {
-            ToraCard(modifier = Modifier.fillMaxWidth()) {
+    if (presets.isEmpty()) {
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            IrisCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        BasicText(
-                            text = "저장된 프리셋이 없습니다",
-                            style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                        )
-                        BasicText(
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IrisText(text = "저장된 프리셋이 없습니다", style = IrisTheme.typography.headline)
+                        IrisText(
                             text = "현재 설정을 저장해 한 번의 탭으로 실행하세요.",
-                            style = ToraTheme.typography.bodySmall.copy(color = colors.textTertiary)
+                            style = IrisTheme.typography.bodySmall,
+                            color = colors.contentSecondary,
                         )
                     }
-                    ToraButton(
+                    IrisCompactButton(
                         text = "저장",
-                        style = ToraButtonStyle.TONAL,
-                        height = 36.dp,
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        onClick = onSaveCurrent
+                        containerColor = semantic.accentSoft,
+                        contentColor = colors.accentText,
+                        onClick = onSaveCurrent,
                     )
                 }
             }
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(presets.take(5), key = { it.id }) { preset ->
-                    val (icon, tint, softBg) = modeVisual(preset.mode)
-                    val intervalMs = ClickEngineCalculator.toMillis(preset.timing.intervalValue, preset.timing.intervalUnit)
-                    val interaction = remember { MutableInteractionSource() }
-                    Column(
-                        modifier = Modifier
-                            .width(156.dp)
-                            .toraPressScale(interaction)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.surface)
-                            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null
-                            ) { onLaunchPreset(preset) }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(softBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ToraDuotoneIcon(icon = icon, tint = tint, size = 18.dp)
-                        }
-                        BasicText(
-                            text = preset.name,
-                            style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        BasicText(
-                            text = "${preset.mode.shortLabel} · ${intervalMs}ms",
-                            style = ToraTheme.typography.code.copy(color = colors.textTertiary),
-                            maxLines = 1
-                        )
-                    }
+        }
+    } else {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(presets.take(5), key = { it.id }) { preset ->
+                val (icon, tileColor) = modeVisual(preset.mode)
+                val intervalMs = ClickEngineCalculator.toMillis(preset.timing.intervalValue, preset.timing.intervalUnit)
+                IrisCard(
+                    onClick = { onLaunchPreset(preset) },
+                    modifier = Modifier.width(160.dp),
+                    contentPadding = PaddingValues(14.dp),
+                ) {
+                    IrisIconTile(icon = icon, color = tileColor, size = 34.dp, shape = IrisTheme.shapes.small)
+                    Spacer(Modifier.height(10.dp))
+                    IrisText(
+                        text = preset.name,
+                        style = IrisTheme.typography.headline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    IrisText(
+                        text = "${preset.mode.shortLabel} · ${intervalMs}ms",
+                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.contentSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -809,116 +740,120 @@ private fun RecentPresetsHomeSection(
 }
 
 @Composable
-fun modeVisual(mode: ClickMode): Triple<DuotoneIconSpec, Color, Color> {
-    val colors = ToraTheme.colors
+fun modeVisual(mode: ClickMode): Pair<ImageVector, Color> {
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
     return when (mode) {
-        ClickMode.SINGLE -> Triple(ToraIcons.SingleTarget, colors.onBrandSoft, colors.brandSoft)
-        ClickMode.MULTI -> Triple(ToraIcons.MultiTarget, colors.onSuccessSoft, colors.successSoft)
-        ClickMode.SCENARIO -> Triple(ToraIcons.Scenario, colors.onWarningSoft, colors.warningSoft)
+        ClickMode.SINGLE -> AppIcons.SingleTarget to colors.accent
+        ClickMode.MULTI -> AppIcons.MultiTarget to semantic.success
+        ClickMode.SCENARIO -> AppIcons.Scenario to semantic.warning
     }
 }
 
 @Composable
 private fun TimingConfigBottomSheet(
+    visible: Boolean,
     title: String,
     initialConfig: ClickTimingConfig,
     onDismiss: () -> Unit,
-    onSave: (ClickTimingConfig) -> Unit
+    onSave: (ClickTimingConfig) -> Unit,
 ) {
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
     var intervalStr by remember { mutableStateOf(initialConfig.intervalValue.toString()) }
     var durationStr by remember { mutableStateOf(initialConfig.durationValue.toString()) }
     var repeatIdx by remember { mutableIntStateOf(initialConfig.repeatMode.ordinal) }
     var repeatCountStr by remember { mutableStateOf(initialConfig.repeatCount.toString()) }
     var antiBot by remember { mutableStateOf(initialConfig.antiBotRandomEnabled) }
 
-    ToraBottomSheet(
+    LaunchedEffect(visible, initialConfig) {
+        if (visible) {
+            intervalStr = initialConfig.intervalValue.toString()
+            durationStr = initialConfig.durationValue.toString()
+            repeatIdx = initialConfig.repeatMode.ordinal
+            repeatCountStr = initialConfig.repeatCount.toString()
+            antiBot = initialConfig.antiBotRandomEnabled
+        }
+    }
+
+    IrisBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = title
+        showHandle = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IrisText(text = title, style = IrisTheme.typography.title)
+
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BasicText(
-                        text = "클릭 간격 (${initialConfig.intervalUnit.symbol})",
-                        style = ToraTheme.typography.labelSmall.copy(color = colors.textSecondary)
-                    )
-                    ToraTextField(
-                        value = intervalStr,
-                        onValueChange = { intervalStr = it.filter(Char::isDigit) },
-                        placeholder = "100",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = ToraTheme.typography.metricMedium
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BasicText(
-                        text = "누름 시간 (${initialConfig.durationUnit.symbol})",
-                        style = ToraTheme.typography.labelSmall.copy(color = colors.textSecondary)
-                    )
-                    ToraTextField(
-                        value = durationStr,
-                        onValueChange = { durationStr = it.filter(Char::isDigit) },
-                        placeholder = "40",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = ToraTheme.typography.metricMedium
-                    )
-                }
+                IrisTextField(
+                    value = intervalStr,
+                    onValueChange = { intervalStr = it.filter(Char::isDigit) },
+                    label = "클릭 간격 (${initialConfig.intervalUnit.symbol})",
+                    placeholder = "100",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                IrisTextField(
+                    value = durationStr,
+                    onValueChange = { durationStr = it.filter(Char::isDigit) },
+                    label = "누름 시간 (${initialConfig.durationUnit.symbol})",
+                    placeholder = "40",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
             }
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(
+                IrisText(
                     text = "반복 규칙",
-                    style = ToraTheme.typography.labelSmall.copy(color = colors.textSecondary)
+                    style = IrisTheme.typography.sectionHeader,
+                    color = colors.contentSecondary,
+                    modifier = Modifier.padding(start = 4.dp),
                 )
-                ToraSegmentedTabs(
-                    tabs = RepeatMode.entries.map { it.shortLabel },
+                IrisSegmentedTabs(
+                    options = RepeatMode.entries.map { it.shortLabel },
                     selectedIndex = repeatIdx,
-                    onSelect = { repeatIdx = it }
+                    onSelectedChange = { repeatIdx = it },
                 )
             }
+
             if (RepeatMode.entries[repeatIdx] == RepeatMode.COUNT) {
-                ToraTextField(
+                IrisTextField(
                     value = repeatCountStr,
                     onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
-                    placeholder = "반복 횟수 (예: 100)",
+                    label = "반복 횟수",
+                    placeholder = "예: 100",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = ToraTheme.typography.metricMedium
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    BasicText(
-                        text = "안티봇 랜덤 좌표",
-                        style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                    )
-                    BasicText(
-                        text = "반경 ${initialConfig.randomRadiusDp}dp 내 무작위 오프셋",
-                        style = ToraTheme.typography.bodySmall.copy(
-                            color = colors.textTertiary,
-                            fontFeatureSettings = "tnum"
-                        )
+
+            IrisGroupedList(color = colors.surfaceElevated) {
+                item {
+                    IrisListItem(
+                        headline = "안티봇 랜덤 좌표",
+                        supporting = "반경 ${initialConfig.randomRadiusDp}dp 내 무작위 오프셋",
+                        trailing = { IrisSwitch(checked = antiBot, onCheckedChange = { antiBot = it }) },
                     )
                 }
-                ToraSwitch(checked = antiBot, onCheckedChange = { antiBot = it })
             }
-            ToraDivider()
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ToraButton(
+                IrisSecondaryButton(
                     text = "취소",
-                    style = ToraButtonStyle.SECONDARY,
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
-                ToraButton(
+                IrisPrimaryButton(
                     text = "저장",
-                    style = ToraButtonStyle.PRIMARY,
                     onClick = {
                         onSave(
                             initialConfig.copy(
@@ -926,126 +861,140 @@ private fun TimingConfigBottomSheet(
                                 durationValue = durationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialConfig.durationValue,
                                 repeatMode = RepeatMode.entries[repeatIdx],
                                 repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: initialConfig.repeatCount,
-                                antiBotRandomEnabled = antiBot
-                            )
+                                antiBotRandomEnabled = antiBot,
+                            ),
                         )
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
 
 @Composable
 private fun MultiModeBottomSheet(
+    visible: Boolean,
     config: ClickTimingConfig,
     targets: List<TargetPoint>,
     onUpdateConfig: (ClickTimingConfig) -> Unit,
     onAddTarget: () -> Unit,
     onDeleteTarget: (String) -> Unit,
     onDismiss: () -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
 ) {
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
     var intervalStr by remember { mutableStateOf(config.intervalValue.toString()) }
     var antiBot by remember { mutableStateOf(config.antiBotRandomEnabled) }
 
-    ToraBottomSheet(
+    LaunchedEffect(visible, config) {
+        if (visible) {
+            intervalStr = config.intervalValue.toString()
+            antiBot = config.antiBotRandomEnabled
+        }
+    }
+
+    IrisBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = "다중 타겟 설정 (${targets.size}개)"
+        showHandle = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IrisText(text = "다중 타겟 설정 (${targets.size}개)", style = IrisTheme.typography.title)
+
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                ToraTextField(
+                IrisTextField(
                     value = intervalStr,
                     onValueChange = { intervalStr = it.filter(Char::isDigit) },
-                    placeholder = "간격 (ms)",
+                    label = "공통 클릭 간격 (ms)",
+                    placeholder = "100",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = ToraTheme.typography.metricMedium,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
-                ToraButton(
+                IrisCompactButton(
                     text = "저장",
-                    style = ToraButtonStyle.PRIMARY,
-                    height = 46.dp,
+                    isPrimary = true,
                     onClick = {
                         onUpdateConfig(
                             config.copy(
                                 intervalValue = intervalStr.toLongOrNull()?.coerceAtLeast(1L) ?: config.intervalValue,
-                                antiBotRandomEnabled = antiBot
-                            )
+                                antiBotRandomEnabled = antiBot,
+                            ),
                         )
                         onNotify("다중 타겟 공통 설정을 저장했습니다.")
-                    }
+                    },
+                    modifier = Modifier.height(52.dp),
                 )
             }
+
+            IrisGroupedList(color = colors.surfaceElevated) {
+                item {
+                    IrisListItem(
+                        headline = "안티봇 랜덤 좌표",
+                        supporting = "반경 ${config.randomRadiusDp}dp 내 무작위 오프셋",
+                        trailing = { IrisSwitch(checked = antiBot, onCheckedChange = { antiBot = it }) },
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(
-                    text = "안티봇 랜덤 좌표",
-                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
-                )
-                ToraSwitch(checked = antiBot, onCheckedChange = { antiBot = it })
-            }
-            ToraDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BasicText(
+                IrisText(
                     text = "타겟 목록",
-                    style = ToraTheme.typography.titleSmall.copy(color = colors.textPrimary)
+                    style = IrisTheme.typography.headline,
+                    modifier = Modifier.padding(start = 4.dp),
                 )
-                ToraButton(
+                IrisCompactButton(
                     text = "타겟 추가",
-                    icon = ToraIcons.PlusBare,
-                    style = ToraButtonStyle.TONAL,
-                    height = 34.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    onClick = onAddTarget
+                    leadingIcon = IrisIcons.Plus,
+                    onClick = onAddTarget,
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+            IrisGroupedList(color = colors.surfaceElevated) {
                 targets.forEach { pt ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.surfaceSecondary)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        BasicText(
-                            text = "#${pt.order}  (${pt.xPx.toInt()}, ${pt.yPx.toInt()}) · ${ClickEngineCalculator.toMillis(pt.intervalValue, pt.intervalUnit)}ms",
-                            style = ToraTheme.typography.code.copy(color = colors.textPrimary)
+                    item {
+                        IrisListItem(
+                            headline = "#${pt.order}  (${pt.xPx.toInt()}, ${pt.yPx.toInt()})",
+                            supporting = "${ClickEngineCalculator.toMillis(pt.intervalValue, pt.intervalUnit)}ms 간격",
+                            trailing = if (targets.size > 1) {
+                                {
+                                    IrisIconButton(
+                                        icon = IrisIcons.Trash,
+                                        onClick = { onDeleteTarget(pt.id) },
+                                        contentDescription = "삭제",
+                                        style = IconButtonStyle.Plain,
+                                        size = 34.dp,
+                                        tint = colors.destructive,
+                                    )
+                                }
+                            } else null,
                         )
-                        if (targets.size > 1) {
-                            ToraIconButton(
-                                icon = ToraIcons.Trash,
-                                tint = colors.error,
-                                size = 30.dp,
-                                iconSize = 16.dp,
-                                onClick = { onDeleteTarget(pt.id) }
-                            )
-                        }
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
 
 @Composable
 private fun ScenarioModeBottomSheet(
+    visible: Boolean,
     config: ClickTimingConfig,
     steps: List<ScenarioStep>,
     onUpdateConfig: (ClickTimingConfig) -> Unit,
@@ -1056,127 +1005,167 @@ private fun ScenarioModeBottomSheet(
     onDeleteStep: (String) -> Unit,
     onResetAllClick: () -> Unit,
     onDismiss: () -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
 ) {
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
     var repeatIdx by remember { mutableIntStateOf(config.repeatMode.ordinal) }
     var repeatCountStr by remember { mutableStateOf(config.repeatCount.toString()) }
 
-    ToraBottomSheet(
+    LaunchedEffect(visible, config) {
+        if (visible) {
+            repeatIdx = config.repeatMode.ordinal
+            repeatCountStr = config.repeatCount.toString()
+        }
+    }
+
+    IrisBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        title = "시나리오 매크로 설정 (${steps.size}단계)"
+        showHandle = true,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToraSegmentedTabs(
-                tabs = RepeatMode.entries.map { it.shortLabel },
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IrisText(text = "시나리오 매크로 설정 (${steps.size}단계)", style = IrisTheme.typography.title)
+
+            IrisSegmentedTabs(
+                options = RepeatMode.entries.map { it.shortLabel },
                 selectedIndex = repeatIdx,
-                onSelect = {
+                onSelectedChange = {
                     repeatIdx = it
                     onUpdateConfig(config.copy(repeatMode = RepeatMode.entries[it]))
-                }
+                },
             )
+
             if (RepeatMode.entries[repeatIdx] == RepeatMode.COUNT) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToraTextField(
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    IrisTextField(
                         value = repeatCountStr,
                         onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
-                        placeholder = "반복 횟수",
+                        label = "반복 횟수",
+                        placeholder = "10",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = ToraTheme.typography.metricMedium,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
-                    ToraButton(
+                    IrisCompactButton(
                         text = "적용",
-                        style = ToraButtonStyle.TONAL,
-                        height = 46.dp,
+                        containerColor = semantic.accentSoft,
+                        contentColor = colors.accentText,
                         onClick = {
-                            onUpdateConfig(config.copy(repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: config.repeatCount))
+                            onUpdateConfig(
+                                config.copy(repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: config.repeatCount),
+                            )
                             onNotify("시나리오 반복 횟수를 적용했습니다.")
-                        }
+                        },
+                        modifier = Modifier.height(52.dp),
                     )
                 }
             }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ToraButton(
+                IrisCompactButton(
                     text = "단계 추가",
-                    icon = ToraIcons.PlusBare,
-                    style = ToraButtonStyle.PRIMARY,
-                    height = 38.dp,
+                    leadingIcon = IrisIcons.Plus,
+                    isPrimary = true,
                     onClick = onAddStepClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 if (steps.isNotEmpty()) {
-                    ToraButton(
+                    IrisCompactButton(
                         text = "전체 초기화",
-                        style = ToraButtonStyle.DESTRUCTIVE,
-                        height = 38.dp,
-                        onClick = onResetAllClick
+                        containerColor = semantic.destructiveSoft,
+                        contentColor = colors.destructive,
+                        onClick = onResetAllClick,
                     )
                 }
             }
+
             if (steps.isEmpty()) {
-                BasicText(
+                IrisText(
                     text = "등록된 단계가 없습니다. '단계 추가'로 구성하세요.",
-                    style = ToraTheme.typography.bodyMedium.copy(color = colors.textTertiary)
+                    style = IrisTheme.typography.bodySmall,
+                    color = colors.contentSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                IrisGroupedList(color = colors.surfaceElevated) {
                     steps.forEachIndexed { idx, step ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceSecondary)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                BasicText(
-                                    text = "${step.badgeText()}  ${step.title}",
-                                    style = ToraTheme.typography.titleSmall.copy(
-                                        color = if (step.enabled) colors.textPrimary else colors.textTertiary
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                BasicText(
-                                    text = "${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})",
-                                    style = ToraTheme.typography.labelSmall.copy(color = colors.textTertiary)
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                ToraIconButton(
-                                    icon = if (step.enabled) ToraIcons.CheckCircle else ToraIcons.Stop,
-                                    tint = if (step.enabled) colors.success else colors.textTertiary,
-                                    size = 30.dp,
-                                    iconSize = 16.dp,
-                                    onClick = { onToggleEnabled(step.id) }
-                                )
-                                ToraIconButton(
-                                    icon = ToraIcons.Copy,
-                                    tint = colors.textSecondary,
-                                    size = 30.dp,
-                                    iconSize = 15.dp,
-                                    onClick = { onDuplicateStep(step.id) }
-                                )
-                                if (steps.size > 1) {
-                                    ToraIconButton(
-                                        icon = ToraIcons.Trash,
-                                        tint = colors.error,
-                                        size = 30.dp,
-                                        iconSize = 15.dp,
-                                        onClick = { onDeleteStep(step.id) }
-                                    )
-                                }
-                            }
+                        item {
+                            IrisListItem(
+                                headline = "${step.badgeText()}  ${step.title}",
+                                supporting = "${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})",
+                                enabled = step.enabled,
+                                trailing = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        if (idx > 0) {
+                                            IrisIconButton(
+                                                icon = AppIcons.ArrowUp,
+                                                onClick = { onMoveStep(step.id, true) },
+                                                contentDescription = "위로 이동",
+                                                style = IconButtonStyle.Plain,
+                                                size = 30.dp,
+                                                tint = colors.contentSecondary,
+                                            )
+                                        }
+                                        if (idx < steps.lastIndex) {
+                                            IrisIconButton(
+                                                icon = AppIcons.ArrowDown,
+                                                onClick = { onMoveStep(step.id, false) },
+                                                contentDescription = "아래로 이동",
+                                                style = IconButtonStyle.Plain,
+                                                size = 30.dp,
+                                                tint = colors.contentSecondary,
+                                            )
+                                        }
+                                        IrisIconButton(
+                                            icon = if (step.enabled) AppIcons.CheckCircle else AppIcons.Stop,
+                                            onClick = { onToggleEnabled(step.id) },
+                                            contentDescription = if (step.enabled) "비활성화" else "활성화",
+                                            style = IconButtonStyle.Plain,
+                                            size = 30.dp,
+                                            tint = if (step.enabled) semantic.success else colors.contentTertiary,
+                                        )
+                                        IrisIconButton(
+                                            icon = AppIcons.Copy,
+                                            onClick = { onDuplicateStep(step.id) },
+                                            contentDescription = "복제",
+                                            style = IconButtonStyle.Plain,
+                                            size = 30.dp,
+                                            tint = colors.contentSecondary,
+                                        )
+                                        if (steps.size > 1) {
+                                            IrisIconButton(
+                                                icon = IrisIcons.Trash,
+                                                onClick = { onDeleteStep(step.id) },
+                                                contentDescription = "삭제",
+                                                style = IconButtonStyle.Plain,
+                                                size = 30.dp,
+                                                tint = colors.destructive,
+                                            )
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }

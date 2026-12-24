@@ -10,10 +10,10 @@ android {
 
     defaultConfig {
         applicationId = "com.xitora.autoclicker"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
-        versionCode = 27
-        versionName = "4.0.1"
+        versionCode = 28
+        versionName = "5.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -83,14 +83,14 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 
-    // Pure Compose Foundation (ToraDS 2.0) — material3 strictly wrapped internally for ModalBottomSheet & SnackbarHost
+    // Iris UI Kit (ColorOS 17 Jetpack Compose, pure Compose Foundation — no Material 3)
+    implementation(project(":iris-ui"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.animation)
-    implementation(libs.androidx.compose.material3)
 
     // QR Code matrix encoder (no UI/camera bloat)
     implementation(libs.zxing.core)

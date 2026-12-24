@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,134 +15,162 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.model.ClickPreset
-import com.xitora.autoclicker.ui.components.tora.ToraButton
-import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
-import com.xitora.autoclicker.ui.components.tora.ToraDialog
-import com.xitora.autoclicker.ui.icons.ToraIcons
-import com.xitora.autoclicker.ui.theme.ToraTheme
+import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
+import dev.irisui.buttons.IrisPrimaryButton
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.buttons.IrisTextButton
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.popups.IrisDialogContainer
 
 @Composable
 fun QrShareDialog(
-    preset: ClickPreset,
+    visible: Boolean,
+    preset: ClickPreset?,
     fullJson: String,
     compactJson: String,
     onDismiss: () -> Unit,
-    onFeedback: (String) -> Unit
+    onFeedback: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = ToraTheme.colors
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
 
-    // QR code reliably holds ~2000 bytes in UTF-8; use compact preset JSON without embedded images when larger
-    val isTruncatedToCompact = fullJson.toByteArray(Charsets.UTF_8).size > 1900
-    val qrPayload = if (isTruncatedToCompact) compactJson else fullJson
+    // Keep the last non-null preset and payloads cached while the dialog exit animation runs.
+    var lastPreset by remember { mutableStateOf(preset) }
+    var lastFullJson by remember { mutableStateOf(fullJson) }
+    var lastCompactJson by remember { mutableStateOf(compactJson) }
+    if (preset != null) {
+        lastPreset = preset
+        lastFullJson = fullJson
+        lastCompactJson = compactJson
+    }
+
+    val activePreset = lastPreset
+    val activeFullJson = lastFullJson
+    val activeCompactJson = lastCompactJson
+
+    val isTruncatedToCompact = activeFullJson.toByteArray(Charsets.UTF_8).size > 1900
+    val qrPayload = if (isTruncatedToCompact) activeCompactJson else activeFullJson
     val qrBitmap: Bitmap? = remember(qrPayload) {
-        ShareCardGenerator.generateQrBitmap(qrPayload, 720)
+        if (qrPayload.isBlank()) null else ShareCardGenerator.generateQrBitmap(qrPayload, 720)
     }
 
-    DisposableEffect(qrBitmap) {
-        onDispose {
-            // Leave GC safe or recycle if needed
-        }
-    }
-
-    ToraDialog(
+    IrisDialogContainer(
+        visible = visible && activePreset != null,
         onDismissRequest = onDismiss,
-        title = "QR 코드 공유",
-        subtitle = "${preset.name} (${preset.shortCode})",
-        content = {
+    ) {
+        if (activePreset != null) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                IrisText(
+                    text = "QR 코드 공유",
+                    style = IrisTheme.typography.dialogTitle,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+                IrisText(
+                    text = "${activePreset.name} (${activePreset.shortCode})",
+                    style = IrisTheme.typography.bodySmall,
+                    color = colors.contentSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+
                 Box(
                     modifier = Modifier
                         .size(220.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(IrisTheme.shapes.card)
                         .background(Color.White)
-                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                         .padding(12.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (qrBitmap != null) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = "QR 코드",
-                            modifier = Modifier.size(196.dp)
+                            modifier = Modifier.size(196.dp),
                         )
                     } else {
-                        BasicText(
+                        IrisText(
                             text = "데이터가 너무 커서 QR을 생성할 수 없습니다.\nJSON 복사를 이용해 주세요.",
-                            style = ToraTheme.typography.bodySmall.copy(color = colors.textSecondary)
+                            style = IrisTheme.typography.bodySmall,
+                            color = Color.Black.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
+
                 if (isTruncatedToCompact) {
-                    BasicText(
+                    Spacer(Modifier.height(10.dp))
+                    IrisText(
                         text = "이미지 데이터가 포함되어 설정 메타데이터만 QR에 담았습니다. 이미지 포함 공유는 JSON 복사를 사용하세요.",
-                        style = ToraTheme.typography.bodySmall.copy(color = colors.warning)
+                        style = IrisTheme.typography.caption,
+                        color = semantic.warning,
+                        textAlign = TextAlign.Center,
                     )
                 }
-            }
-        },
-        footer = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                Spacer(Modifier.height(18.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ToraButton(
+                    IrisSecondaryButton(
                         text = "JSON 복사",
-                        icon = ToraIcons.Copy,
-                        style = ToraButtonStyle.SECONDARY,
+                        leadingIcon = AppIcons.Copy,
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("preset_json", fullJson))
+                            cm.setPrimaryClip(ClipData.newPlainText("preset_json", activeFullJson))
                             onFeedback("프리셋 JSON을 복사했습니다.")
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
-                    ToraButton(
-                        text = "QR 이미지 공유",
-                        icon = ToraIcons.Share,
-                        style = ToraButtonStyle.PRIMARY,
+                    IrisPrimaryButton(
+                        text = "QR 공유",
+                        leadingIcon = AppIcons.Share,
                         enabled = qrBitmap != null,
                         onClick = {
                             if (qrBitmap != null) {
                                 val file = ShareCardGenerator.saveBitmapPng(
                                     context,
                                     qrBitmap,
-                                    "qr_${preset.shortCode.ifBlank { preset.id.take(8) }}.png"
+                                    "qr_${activePreset.shortCode.ifBlank { activePreset.id.take(8) }}.png",
                                 )
                                 ShareCardGenerator.shareFile(context, file, "image/png", "QR 코드 공유")
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                ToraButton(
+                Spacer(Modifier.height(6.dp))
+                IrisTextButton(
                     text = "닫기",
-                    style = ToraButtonStyle.GHOST,
-                    height = 40.dp,
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
+                    color = colors.contentSecondary,
                 )
             }
         }
-    )
+    }
 }

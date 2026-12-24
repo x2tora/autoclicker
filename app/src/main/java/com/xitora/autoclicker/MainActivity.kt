@@ -23,7 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.screens.MainScaffoldScreen
-import com.xitora.autoclicker.ui.theme.AutoClickerTheme
+import com.xitora.autoclicker.ui.theme.AutoClickerIrisTheme
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 
 class MainActivity : ComponentActivity() {
@@ -92,9 +92,8 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightNavigationBars = !effectiveDark
             }
 
-            AutoClickerTheme(
-                themeOption = state.settings.themeOption,
-                amoledBlackEnabled = state.settings.amoledBlackEnabled
+            AutoClickerIrisTheme(
+                themeOption = state.settings.themeOption
             ) {
                 MainScaffoldScreen(viewModel = viewModel)
             }

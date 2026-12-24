@@ -2,26 +2,28 @@ package com.xitora.autoclicker.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.xitora.autoclicker.ui.components.tora.ToraButton
-import com.xitora.autoclicker.ui.components.tora.ToraButtonStyle
-import com.xitora.autoclicker.ui.components.tora.ToraDialog
-import com.xitora.autoclicker.ui.theme.ToraTheme
 import com.xitora.autoclicker.update.RemoteReleaseInfo
+import dev.irisui.buttons.IrisPrimaryButton
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.inputs.IrisProgressBar
+import dev.irisui.popups.IrisDialogContainer
 import java.util.Locale
 
 sealed interface AppUpdatePhase {
@@ -31,15 +33,15 @@ sealed interface AppUpdatePhase {
         val release: RemoteReleaseInfo,
         val progress: Float,
         val downloadedBytes: Long,
-        val totalBytes: Long
+        val totalBytes: Long,
     ) : AppUpdatePhase
     data class ReadyToInstall(
         val release: RemoteReleaseInfo,
-        val needsPermission: Boolean
+        val needsPermission: Boolean,
     ) : AppUpdatePhase
     data class Error(
         val release: RemoteReleaseInfo,
-        val message: String
+        val message: String,
     ) : AppUpdatePhase
 }
 
@@ -48,7 +50,7 @@ data class AppUpdateUiState(
     val isChecking: Boolean = false,
     val showDialog: Boolean = false,
     val phase: AppUpdatePhase = AppUpdatePhase.Idle,
-    val lastStatusNote: String? = null
+    val lastStatusNote: String? = null,
 )
 
 private fun formatMb(bytes: Long): String {
@@ -62,11 +64,9 @@ fun AppUpdateDialog(
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
     onRetryInstall: () -> Unit,
-    onOpenInstallPermission: () -> Unit
+    onOpenInstallPermission: () -> Unit,
 ) {
-    if (!uiState.showDialog) return
-    val colors = ToraTheme.colors
-
+    val colors = IrisTheme.colors
     val title = when (val phase = uiState.phase) {
         is AppUpdatePhase.Available -> "새 버전 v${phase.release.versionName}"
         is AppUpdatePhase.Downloading -> "업데이트 다운로드 중"
@@ -75,161 +75,168 @@ fun AppUpdateDialog(
         AppUpdatePhase.Idle -> "앱 업데이트"
     }
 
-    ToraDialog(
+    IrisDialogContainer(
+        visible = uiState.showDialog,
         onDismissRequest = {
             if (uiState.phase !is AppUpdatePhase.Downloading) onDismiss()
         },
-        title = title,
-        subtitle = "현재 버전 v${uiState.currentVersionName}",
-        content = {
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IrisText(
+                text = title,
+                style = IrisTheme.typography.dialogTitle,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(4.dp))
+            IrisText(
+                text = "현재 버전 v${uiState.currentVersionName}",
+                style = IrisTheme.typography.bodySmall,
+                color = colors.contentSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+
             when (val phase = uiState.phase) {
                 is AppUpdatePhase.Available -> {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surfaceSecondary)
-                            .padding(12.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .heightIn(max = 220.dp)
+                            .clip(IrisTheme.shapes.field)
+                            .background(colors.surfaceElevated)
+                            .verticalScroll(rememberScrollState())
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         val notes = phase.release.releaseNotes.ifBlank { "릴리즈 노트가 없습니다." }
-                        BasicText(
+                        IrisText(
                             text = notes,
-                            style = ToraTheme.typography.bodyMedium.copy(color = colors.textSecondary)
+                            style = IrisTheme.typography.bodySmall,
+                            color = colors.content,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    BasicText(
+                    IrisText(
                         text = "APK 크기 ${formatMb(phase.release.selectedAsset.sizeBytes)}",
-                        style = ToraTheme.typography.bodySmall.copy(
-                            color = colors.textTertiary,
-                            fontFeatureSettings = "tnum"
-                        )
+                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.contentSecondary,
                     )
                 }
                 is AppUpdatePhase.Downloading -> {
                     val pct = (phase.progress * 100f).toInt().coerceIn(0, 100)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(colors.surfaceSecondary)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(phase.progress.coerceIn(0.02f, 1f))
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(colors.brand)
-                            )
-                        }
-                        BasicText(
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        IrisProgressBar(
+                            progress = phase.progress.coerceIn(0f, 1f),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        IrisText(
                             text = "$pct%  ·  ${formatMb(phase.downloadedBytes)} / ${formatMb(phase.totalBytes)}",
-                            style = ToraTheme.typography.bodySmall.copy(
-                                color = colors.textSecondary,
-                                fontFeatureSettings = "tnum"
-                            )
+                            style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            color = colors.contentSecondary,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
                 is AppUpdatePhase.ReadyToInstall -> {
-                    BasicText(
+                    IrisText(
                         text = if (phase.needsPermission) {
                             "출처를 알 수 없는 앱 설치 권한을 허용한 뒤 다시 설치를 눌러주세요."
                         } else {
                             "다운로드가 완료되었습니다. 설치를 계속 진행하세요."
                         },
-                        style = ToraTheme.typography.bodyLarge.copy(color = colors.textSecondary)
+                        style = IrisTheme.typography.bodySmall,
+                        color = colors.contentSecondary,
+                        textAlign = TextAlign.Center,
                     )
                 }
                 is AppUpdatePhase.Error -> {
-                    BasicText(
+                    IrisText(
                         text = phase.message,
-                        style = ToraTheme.typography.bodyLarge.copy(color = colors.error)
+                        style = IrisTheme.typography.bodySmall,
+                        color = colors.destructive,
+                        textAlign = TextAlign.Center,
                     )
                 }
                 AppUpdatePhase.Idle -> Unit
             }
-        },
-        footer = {
+
+            Spacer(Modifier.height(20.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (val phase = uiState.phase) {
                     is AppUpdatePhase.Available -> {
-                        ToraButton(
+                        IrisSecondaryButton(
                             text = "나중에",
                             onClick = onDismiss,
-                            style = ToraButtonStyle.SECONDARY,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
-                        ToraButton(
+                        IrisPrimaryButton(
                             text = "다운로드",
                             onClick = onDownload,
-                            style = ToraButtonStyle.PRIMARY,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     is AppUpdatePhase.Downloading -> {
-                        ToraButton(
+                        IrisSecondaryButton(
                             text = "다운로드 중...",
                             onClick = {},
                             enabled = false,
-                            style = ToraButtonStyle.SECONDARY,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     is AppUpdatePhase.ReadyToInstall -> {
-                        ToraButton(
+                        IrisSecondaryButton(
                             text = "닫기",
                             onClick = onDismiss,
-                            style = ToraButtonStyle.SECONDARY,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         if (phase.needsPermission) {
-                            ToraButton(
+                            IrisPrimaryButton(
                                 text = "권한 설정",
                                 onClick = onOpenInstallPermission,
-                                style = ToraButtonStyle.PRIMARY,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                         } else {
-                            ToraButton(
+                            IrisPrimaryButton(
                                 text = "설치",
                                 onClick = onRetryInstall,
-                                style = ToraButtonStyle.PRIMARY,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
                     is AppUpdatePhase.Error -> {
-                        ToraButton(
+                        IrisSecondaryButton(
                             text = "닫기",
                             onClick = onDismiss,
-                            style = ToraButtonStyle.SECONDARY,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
-                        ToraButton(
+                        IrisPrimaryButton(
                             text = "재시도",
                             onClick = onDownload,
-                            style = ToraButtonStyle.PRIMARY,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     AppUpdatePhase.Idle -> {
-                        ToraButton(
+                        IrisSecondaryButton(
                             text = "닫기",
                             onClick = onDismiss,
-                            style = ToraButtonStyle.SECONDARY,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
         }
-    )
+    }
 }
