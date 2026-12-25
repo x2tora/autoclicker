@@ -1,0 +1,1139 @@
+package com.xitora.autoclicker.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.xitora.autoclicker.data.AutoClickerRepository
+import com.xitora.autoclicker.domain.ClickEngineCalculator
+import com.xitora.autoclicker.domain.ReportCalculator
+import com.xitora.autoclicker.model.AutoClickerDataState
+import com.xitora.autoclicker.model.ClickMode
+import com.xitora.autoclicker.model.ClickPreset
+import com.xitora.autoclicker.model.ClickTimingConfig
+import com.xitora.autoclicker.model.ExecutionRunRecord
+import com.xitora.autoclicker.model.OverlayRuntimeState
+import com.xitora.autoclicker.model.RepeatMode
+import com.xitora.autoclicker.model.ScenarioStepType
+import com.xitora.autoclicker.ui.components.IrisCompactButton
+import com.xitora.autoclicker.ui.components.IrisStatusPill
+import com.xitora.autoclicker.ui.components.QrShareDialog
+import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
+import com.xitora.autoclicker.util.ShareCardGenerator
+import dev.irisui.buttons.IconButtonStyle
+import dev.irisui.buttons.IrisIconButton
+import dev.irisui.buttons.IrisPrimaryButton
+import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.content.IrisCard
+import dev.irisui.content.IrisGroupedList
+import dev.irisui.content.IrisIconTile
+import dev.irisui.content.IrisListItem
+import dev.irisui.content.IrisSectionHeader
+import dev.irisui.core.IrisIcon
+import dev.irisui.core.IrisIcons
+import dev.irisui.core.IrisText
+import dev.irisui.core.IrisTheme
+import dev.irisui.inputs.IrisSwitch
+import dev.irisui.inputs.IrisTextField
+import dev.irisui.navigation.IrisBackButton
+import dev.irisui.navigation.IrisLargeTitleScaffold
+import dev.irisui.navigation.IrisSegmentedTabs
+import dev.irisui.navigation.titleScrollOffset
+import dev.irisui.popups.IrisBottomSheet
+import dev.irisui.popups.IrisDialog
+import dev.irisui.popups.IrisMenuDivider
+import dev.irisui.popups.IrisMenuItem
+import dev.irisui.popups.IrisPopupMenuBox
+
+private data class ReadinessStage(
+    val label: String,
+    val detail: String,
+    val ok: Boolean,
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MacroDetailScreen(
+    target: DetailTarget,
+    state: AutoClickerDataState,
+    runtime: OverlayRuntimeState,
+    executionRuns: List<ExecutionRunRecord>,
+    onBack: () -> Unit,
+    onLaunchOverlay: (ClickMode, String?) -> Unit,
+    onApplyPreset: (ClickPreset) -> Unit,
+    onUpdateSingleConfig: (ClickTimingConfig) -> Unit,
+    onUpdateMultiConfig: (ClickTimingConfig) -> Unit,
+    onAddMultiTarget: () -> Unit,
+    onRemoveMultiTarget: (String) -> Unit,
+    onUpdateScenarioConfig: (ClickTimingConfig) -> Unit,
+    onAddScenarioStep: (ScenarioStepType) -> Unit,
+    onRemoveScenarioStep: (String) -> Unit,
+    onToggleScenarioStepEnabled: (String) -> Unit,
+    onUpdatePreset: (ClickPreset) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onToggleArchive: (String) -> Unit,
+    onDeletePreset: (String) -> Unit,
+    onExportPresetJson: (String, Boolean) -> String?,
+    onOpenAccessibilitySettings: () -> Unit,
+    onFeedback: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = IrisTheme.colors
+    val semantic = rememberAppSemanticColors()
+    val listState = rememberLazyListState()
+
+    val isPreset = target is DetailTarget.Preset
+    val preset = if (target is DetailTarget.Preset) {
+        state.presets.firstOrNull { it.id == target.presetId }
+    } else null
+
+    val effectiveMode = when {
+        preset != null -> preset.mode
+        target is DetailTarget.Workspace -> target.mode
+        else -> ClickMode.SINGLE
+    }
+
+    val effectiveName = preset?.name ?: "${effectiveMode.label} 워크스페이스"
+    val effectiveCode = preset?.shortCode?.ifBlank {
+        ReportCalculator.generateShortCode(preset.id, preset.mode)
+    } ?: when (effectiveMode) {
+        ClickMode.SINGLE -> "WS-SING"
+        ClickMode.MULTI -> "WS-MULT"
+        ClickMode.SCENARIO -> "WS-SCEN"
+    }
+    val effectiveTiming = preset?.timing ?: when (effectiveMode) {
+        ClickMode.SINGLE -> state.singleConfig
+        ClickMode.MULTI -> state.multiConfig
+        ClickMode.SCENARIO -> state.scenarioConfig
+    }
+    val effectiveTargets = preset?.targets ?: when (effectiveMode) {
+        ClickMode.SINGLE -> listOf(state.singleTarget)
+        ClickMode.MULTI -> state.multiTargets
+        ClickMode.SCENARIO -> emptyList()
+    }
+    val effectiveSteps = preset?.scenarioSteps ?: if (effectiveMode == ClickMode.SCENARIO) state.scenarioSteps else emptyList()
+
+    val syntheticPreset = preset ?: ClickPreset(
+        id = "ws_${effectiveMode.name.lowercase()}",
+        name = effectiveName,
+        mode = effectiveMode,
+        timing = effectiveTiming,
+        targets = effectiveTargets,
+        scenarioSteps = effectiveSteps,
+        shortCode = effectiveCode,
+    )
+
+    val issueText = ReportCalculator.resolvePresetIssue(syntheticPreset, runtime.isAccessibilityEnabled)
+    val intervalMs = ClickEngineCalculator.resolveIntervalMs(effectiveTiming.intervalValue, effectiveTiming.intervalUnit)
+    val durationMs = ClickEngineCalculator.resolveDurationMs(effectiveTiming.durationValue, effectiveTiming.durationUnit)
+
+    val relatedRuns = remember(executionRuns, preset, effectiveMode) {
+        if (preset != null) {
+            executionRuns.filter { it.presetId == preset.id }.take(12)
+        } else {
+            executionRuns.filter { it.mode == effectiveMode && it.presetId == null }.take(12)
+        }
+    }
+
+    var menuOpen by remember { mutableStateOf(false) }
+    var showEditTimingSheet by remember { mutableStateOf(false) }
+    var showAddStepSheet by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var selectedStageIdx by remember { mutableStateOf<Int?>(null) }
+
+    val stages = remember(
+        runtime.isAccessibilityEnabled,
+        effectiveMode,
+        effectiveTargets.size,
+        effectiveSteps,
+        effectiveTiming,
+        runtime.isOverlayVisible,
+    ) {
+        val targetReady = when (effectiveMode) {
+            ClickMode.SINGLE -> effectiveTargets.isNotEmpty()
+            ClickMode.MULTI -> effectiveTargets.isNotEmpty()
+            ClickMode.SCENARIO -> effectiveSteps.isNotEmpty()
+        }
+        val ruleText = when (effectiveTiming.repeatMode) {
+            RepeatMode.INFINITE -> "중지할 때까지 무한 반복"
+            RepeatMode.COUNT -> "${effectiveTiming.repeatCount}회 완료 시 자동 정지"
+            RepeatMode.DURATION -> "${effectiveTiming.repeatDurationValue}${effectiveTiming.repeatDurationUnit.symbol} 경과 시 자동 정지"
+        }
+        listOf(
+            ReadinessStage(
+                "권한",
+                if (runtime.isAccessibilityEnabled) "접근성 서비스가 활성화되어 터치 제스처를 실행할 수 있습니다."
+                else "접근성 권한이 비활성 상태입니다. 설정에서 활성화해 주세요.",
+                runtime.isAccessibilityEnabled,
+            ),
+            ReadinessStage(
+                "구성",
+                when (effectiveMode) {
+                    ClickMode.SINGLE -> "단일 타겟 좌표 1개 구성됨"
+                    ClickMode.MULTI -> "다중 타겟 ${effectiveTargets.size}개 순환 구성됨"
+                    ClickMode.SCENARIO -> if (effectiveSteps.isEmpty()) "시나리오 단계를 추가해 주세요." else "시나리오 ${effectiveSteps.size}단계 구성됨"
+                },
+                targetReady,
+            ),
+            ReadinessStage(
+                "오버레이",
+                if (runtime.isOverlayVisible && runtime.activeMode == effectiveMode) "현재 화면에 오버레이가 표시되어 있습니다."
+                else "실행 버튼을 누르면 플로팅 오버레이가 표시됩니다.",
+                runtime.isOverlayVisible && runtime.activeMode == effectiveMode,
+            ),
+            ReadinessStage("종료규칙", ruleText, true),
+        )
+    }
+
+    val (modeIcon, modeColor) = modeVisual(effectiveMode)
+
+    IrisLargeTitleScaffold(
+        title = effectiveName,
+        subtitle = "$effectiveCode · ${effectiveMode.label}",
+        scrollOffset = listState.titleScrollOffset(),
+        navigationIcon = { IrisBackButton(onBack) },
+        actions = {
+            if (preset != null) {
+                IrisPopupMenuBox(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    menu = {
+                        IrisMenuItem(
+                            text = if (preset.isPinned) "고정 해제" else "상단 고정",
+                            icon = AppIcons.Pin,
+                            onClick = { onTogglePin(preset.id) },
+                        )
+                        IrisMenuItem(
+                            text = if (preset.isArchived) "보관 해제" else "보관함 이동",
+                            icon = AppIcons.Archive,
+                            onClick = { onToggleArchive(preset.id) },
+                        )
+                        IrisMenuDivider()
+                        IrisMenuItem(
+                            text = "삭제",
+                            icon = IrisIcons.Trash,
+                            destructive = true,
+                            onClick = { showDeleteConfirm = true },
+                        )
+                    },
+                ) {
+                    IrisIconButton(
+                        icon = IrisIcons.More,
+                        onClick = { menuOpen = true },
+                        contentDescription = "더보기",
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding,
+        ) {
+            item(key = "large_title") {
+                LargeTitle()
+            }
+
+            // 1) Boarding-Pass Hero Card
+            item(key = "hero_card") {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(IrisTheme.shapes.card)
+                            .background(colors.surface),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    IrisIconTile(
+                                        icon = modeIcon,
+                                        color = modeColor,
+                                        size = 44.dp,
+                                        shape = IrisTheme.shapes.field,
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IrisText(
+                                            text = effectiveName,
+                                            style = IrisTheme.typography.headline,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            IrisText(
+                                                text = effectiveCode,
+                                                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.contentTertiary,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(IrisTheme.shapes.small)
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = null,
+                                                    ) {
+                                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                        cm.setPrimaryClip(ClipData.newPlainText("macro_code", effectiveCode))
+                                                        onFeedback("코드 $effectiveCode 복사됨")
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                IrisIcon(
+                                                    imageVector = AppIcons.Copy,
+                                                    contentDescription = "코드 복사",
+                                                    tint = colors.contentTertiary,
+                                                    size = 14.dp,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                IrisStatusPill(
+                                    text = when {
+                                        runtime.isClicking && runtime.activePresetId == preset?.id -> "실행 중"
+                                        issueText != null -> "주의"
+                                        else -> "준비됨"
+                                    },
+                                    containerColor = when {
+                                        runtime.isClicking && runtime.activePresetId == preset?.id -> semantic.accentSoft
+                                        issueText != null -> semantic.warningSoft
+                                        else -> semantic.successSoft
+                                    },
+                                    contentColor = when {
+                                        runtime.isClicking && runtime.activePresetId == preset?.id -> colors.accentText
+                                        issueText != null -> semantic.warning
+                                        else -> semantic.success
+                                    },
+                                )
+                            }
+
+                            if (preset != null && preset.tags.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    preset.tags.forEach { tag ->
+                                        IrisStatusPill(
+                                            text = "#$tag",
+                                            containerColor = colors.surfaceVariant,
+                                            contentColor = colors.contentSecondary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Perforated boarding-pass dashed line with side cutouts
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(16.dp),
+                        ) {
+                            val y = size.height / 2f
+                            drawLine(
+                                color = colors.divider,
+                                start = Offset(20.dp.toPx(), y),
+                                end = Offset(size.width - 20.dp.toPx(), y),
+                                strokeWidth = 1.2.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+                            )
+                            drawCircle(color = colors.background, radius = 8.dp.toPx(), center = Offset(0f, y))
+                            drawCircle(color = colors.background, radius = 8.dp.toPx(), center = Offset(size.width, y))
+                        }
+
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SpecCell("클릭 간격", "${intervalMs}ms", Modifier.weight(1f))
+                                SpecCell("누름 시간", "${durationMs}ms", Modifier.weight(1f))
+                                SpecCell(
+                                    label = when (effectiveMode) {
+                                        ClickMode.SINGLE -> "반복 규칙"
+                                        ClickMode.MULTI -> "타겟 수"
+                                        ClickMode.SCENARIO -> "단계 수"
+                                    },
+                                    value = when (effectiveMode) {
+                                        ClickMode.SINGLE -> effectiveTiming.repeatMode.shortLabel
+                                        ClickMode.MULTI -> "${effectiveTargets.size}개"
+                                        ClickMode.SCENARIO -> "${effectiveSteps.size}단계"
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                IrisCompactButton(
+                                    text = "오버레이 실행",
+                                    leadingIcon = AppIcons.Play,
+                                    isPrimary = true,
+                                    onClick = {
+                                        if (preset != null) onApplyPreset(preset)
+                                        onLaunchOverlay(effectiveMode, preset?.id)
+                                    },
+                                    modifier = Modifier.weight(1.25f).height(46.dp),
+                                )
+                                IrisCompactButton(
+                                    text = "설정 편집",
+                                    leadingIcon = AppIcons.Edit,
+                                    onClick = { showEditTimingSheet = true },
+                                    modifier = Modifier.weight(1f).height(46.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2) Attention / Issue Banner
+            if (issueText != null) {
+                item(key = "issue_banner") {
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                        IrisCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = semantic.warningSoft,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                IrisIconTile(
+                                    icon = AppIcons.Warning,
+                                    color = semantic.warning,
+                                    size = 38.dp,
+                                    shape = IrisTheme.shapes.small,
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    IrisText(text = issueText, style = IrisTheme.typography.headline)
+                                    IrisText(
+                                        text = if (!runtime.isAccessibilityEnabled) "접근성 설정에서 권한을 활성화하세요."
+                                        else "편집 또는 오버레이 실행으로 항목을 채워주세요.",
+                                        style = IrisTheme.typography.bodySmall,
+                                        color = colors.contentSecondary,
+                                    )
+                                }
+                                IrisCompactButton(
+                                    text = if (!runtime.isAccessibilityEnabled) "권한 열기" else "해결",
+                                    isPrimary = true,
+                                    onClick = {
+                                        if (!runtime.isAccessibilityEnabled) onOpenAccessibilitySettings()
+                                        else if (effectiveMode == ClickMode.SCENARIO) showAddStepSheet = true
+                                        else showEditTimingSheet = true
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3) Readiness Stage Track
+            item(key = "stage_track") {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                    IrisCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+                        IrisText(text = "준비 단계 트랙", style = IrisTheme.typography.headline)
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            stages.forEachIndexed { idx, st ->
+                                val isSelected = selectedStageIdx == idx
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(IrisTheme.shapes.small)
+                                        .clickable {
+                                            selectedStageIdx = if (isSelected) null else idx
+                                        }
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    isSelected -> colors.accent
+                                                    st.ok -> semantic.successSoft
+                                                    else -> semantic.warningSoft
+                                                },
+                                            )
+                                            .border(
+                                                width = if (isSelected) 2.dp else 1.dp,
+                                                color = when {
+                                                    isSelected -> colors.accent
+                                                    st.ok -> semantic.success.copy(alpha = 0.5f)
+                                                    else -> semantic.warning.copy(alpha = 0.5f)
+                                                },
+                                                shape = CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        IrisIcon(
+                                            imageVector = if (st.ok) IrisIcons.Check else AppIcons.Warning,
+                                            contentDescription = null,
+                                            tint = when {
+                                                isSelected -> colors.onAccent
+                                                st.ok -> semantic.success
+                                                else -> semantic.warning
+                                            },
+                                            size = 14.dp,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    IrisText(
+                                        text = st.label,
+                                        style = IrisTheme.typography.caption.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (isSelected) colors.accentText else colors.contentSecondary,
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (idx < stages.lastIndex) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(12.dp)
+                                            .height(2.dp)
+                                            .background(if (st.ok) semantic.success.copy(alpha = 0.4f) else colors.divider),
+                                    )
+                                }
+                            }
+                        }
+
+                        AnimatedVisibility(visible = selectedStageIdx != null) {
+                            val stage = selectedStageIdx?.let { stages.getOrNull(it) }
+                            if (stage != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 12.dp)
+                                        .fillMaxWidth()
+                                        .clip(IrisTheme.shapes.small)
+                                        .background(colors.surfaceVariant)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    IrisText(
+                                        text = "${stage.label}: ${stage.detail}",
+                                        style = IrisTheme.typography.bodySmall,
+                                        color = colors.contentSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4) Share Action Row
+            item(key = "share_row") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IrisCompactButton(
+                        text = "PNG 카드",
+                        leadingIcon = AppIcons.ImageCard,
+                        onClick = {
+                            val file = ShareCardGenerator.renderPresetSummaryPng(context, syntheticPreset, colors.isDark)
+                            ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IrisCompactButton(
+                        text = "QR 공유",
+                        leadingIcon = AppIcons.QrCode,
+                        onClick = { showQrDialog = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IrisCompactButton(
+                        text = "JSON",
+                        leadingIcon = AppIcons.Copy,
+                        onClick = {
+                            val raw = if (preset != null) {
+                                onExportPresetJson(preset.id, true)
+                            } else {
+                                AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
+                            }
+                            if (raw != null) {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("preset_json", raw))
+                                onFeedback("JSON을 클립보드에 복사했습니다.")
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // 5) Mode-Specific 2-Column Timeline
+            if (effectiveMode == ClickMode.MULTI && !isPreset) {
+                item(key = "multi_hdr") {
+                    IrisSectionHeader(
+                        text = "다중 타겟 목록 (${effectiveTargets.size}개)",
+                        topPadding = 22.dp,
+                        trailing = {
+                            IrisCompactButton(
+                                text = "타겟 추가",
+                                leadingIcon = IrisIcons.Plus,
+                                containerColor = semantic.accentSoft,
+                                contentColor = colors.accentText,
+                                onClick = onAddMultiTarget,
+                            )
+                        },
+                    )
+                }
+                itemsIndexed(effectiveTargets, key = { _, pt -> pt.id }) { idx, pt ->
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        TimelineRowCard(
+                            leftLabel = "#${pt.order}",
+                            leftSub = "${pt.xPx.toInt()},${pt.yPx.toInt()}",
+                            title = "타겟 ${pt.order}",
+                            subtitle = "${ClickEngineCalculator.resolveIntervalMs(pt.intervalValue, pt.intervalUnit)}ms · 누름 ${ClickEngineCalculator.resolveDurationMs(pt.durationValue, pt.durationUnit)}ms",
+                            isLast = idx == effectiveTargets.lastIndex,
+                            accentColor = semantic.warning,
+                            trailing = if (effectiveTargets.size > 1) {
+                                {
+                                    IrisIconButton(
+                                        icon = IrisIcons.Trash,
+                                        onClick = { onRemoveMultiTarget(pt.id) },
+                                        contentDescription = "삭제",
+                                        style = IconButtonStyle.Plain,
+                                        size = 32.dp,
+                                        tint = colors.contentTertiary,
+                                    )
+                                }
+                            } else null,
+                        )
+                    }
+                }
+            }
+
+            if (effectiveMode == ClickMode.SCENARIO) {
+                item(key = "scenario_hdr") {
+                    IrisSectionHeader(
+                        text = "시나리오 타임라인 (${effectiveSteps.size}단계)",
+                        topPadding = 22.dp,
+                        trailing = if (!isPreset) {
+                            {
+                                IrisCompactButton(
+                                    text = "단계 추가",
+                                    leadingIcon = IrisIcons.Plus,
+                                    containerColor = semantic.accentSoft,
+                                    contentColor = colors.accentText,
+                                    onClick = { showAddStepSheet = true },
+                                )
+                            }
+                        } else null,
+                    )
+                }
+                if (effectiveSteps.isEmpty()) {
+                    item(key = "scenario_empty") {
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            IrisCard(modifier = Modifier.fillMaxWidth()) {
+                                IrisText(
+                                    text = "등록된 시나리오 단계가 없습니다. 오버레이 또는 '단계 추가'로 구성하세요.",
+                                    style = IrisTheme.typography.bodySmall,
+                                    color = colors.contentSecondary,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(effectiveSteps, key = { _, st -> st.id }) { idx, step ->
+                        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                            TimelineRowCard(
+                                leftLabel = step.badgeText(),
+                                leftSub = "${step.postDelayMs}ms",
+                                title = step.title,
+                                subtitle = "${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})",
+                                isLast = idx == effectiveSteps.lastIndex,
+                                accentColor = if (step.enabled) semantic.success else colors.contentTertiary,
+                                trailing = if (!isPreset) {
+                                    {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            IrisIconButton(
+                                                icon = if (step.enabled) AppIcons.CheckCircle else AppIcons.Stop,
+                                                onClick = { onToggleScenarioStepEnabled(step.id) },
+                                                contentDescription = if (step.enabled) "비활성화" else "활성화",
+                                                style = IconButtonStyle.Plain,
+                                                size = 32.dp,
+                                                tint = if (step.enabled) semantic.success else colors.contentTertiary,
+                                            )
+                                            if (effectiveSteps.size > 1) {
+                                                IrisIconButton(
+                                                    icon = IrisIcons.Trash,
+                                                    onClick = { onRemoveScenarioStep(step.id) },
+                                                    contentDescription = "삭제",
+                                                    style = IconButtonStyle.Plain,
+                                                    size = 32.dp,
+                                                    tint = colors.contentTertiary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6) Recent Execution History 2-Column Timeline
+            item(key = "run_history_hdr") {
+                IrisSectionHeader("최근 실행 이력 (${relatedRuns.size}건)", topPadding = 22.dp)
+            }
+            if (relatedRuns.isEmpty()) {
+                item(key = "run_history_empty") {
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                        IrisCard(modifier = Modifier.fillMaxWidth()) {
+                            IrisText(
+                                text = "아직 실행 기록이 없습니다. 오버레이에서 자동 클릭을 실행하면 자동으로 기록됩니다.",
+                                style = IrisTheme.typography.bodySmall,
+                                color = colors.contentSecondary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(relatedRuns, key = { _, run -> run.id }) { idx, run ->
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        TimelineRowCard(
+                            leftLabel = ReportCalculator.formatTime(run.startedAtMs).take(5),
+                            leftSub = run.dateKey.takeLast(5),
+                            title = "${ReportCalculator.formatCompactNumber(run.totalClicks)}회 클릭 · ${ReportCalculator.formatDuration(run.durationMs)}",
+                            subtitle = "${run.stopReason} · 사이클 ${run.completedCycles}회",
+                            isLast = idx == relatedRuns.lastIndex,
+                            accentColor = colors.accent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    EditTimingBottomSheet(
+        visible = showEditTimingSheet,
+        initialName = preset?.name,
+        initialTags = preset?.tags ?: emptyList(),
+        initialTiming = effectiveTiming,
+        onDismiss = { showEditTimingSheet = false },
+        onSave = { newName, newTags, newTiming ->
+            if (preset != null) {
+                onUpdatePreset(
+                    preset.copy(
+                        name = newName?.trim().takeUnless { it.isNullOrBlank() } ?: preset.name,
+                        tags = newTags,
+                        timing = newTiming,
+                    ),
+                )
+            } else {
+                when (effectiveMode) {
+                    ClickMode.SINGLE -> onUpdateSingleConfig(newTiming)
+                    ClickMode.MULTI -> onUpdateMultiConfig(newTiming)
+                    ClickMode.SCENARIO -> onUpdateScenarioConfig(newTiming)
+                }
+            }
+            showEditTimingSheet = false
+            onFeedback("설정을 저장했습니다.")
+        },
+    )
+
+    IrisBottomSheet(
+        visible = showAddStepSheet,
+        onDismissRequest = { showAddStepSheet = false },
+        showHandle = true,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            IrisText(
+                text = "시나리오 단계 추가",
+                style = IrisTheme.typography.title,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            IrisGroupedList(color = colors.surfaceElevated) {
+                ScenarioStepType.entries.forEach { stepType ->
+                    item {
+                        IrisListItem(
+                            headline = stepType.label,
+                            showChevron = true,
+                            onClick = {
+                                onAddScenarioStep(stepType)
+                                showAddStepSheet = false
+                                onFeedback("'${stepType.label}' 단계를 추가했습니다.")
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    val fullJson = remember(preset, syntheticPreset, showQrDialog) {
+        if (!showQrDialog) ""
+        else if (preset != null) onExportPresetJson(preset.id, true).orEmpty()
+        else AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
+    }
+    val compactJson = remember(preset, fullJson, showQrDialog) {
+        if (!showQrDialog) ""
+        else if (preset != null) onExportPresetJson(preset.id, false).orEmpty()
+        else fullJson
+    }
+    QrShareDialog(
+        visible = showQrDialog,
+        preset = syntheticPreset,
+        fullJson = fullJson,
+        compactJson = compactJson,
+        onDismiss = { showQrDialog = false },
+        onFeedback = onFeedback,
+    )
+
+    IrisDialog(
+        visible = showDeleteConfirm && preset != null,
+        onDismissRequest = { showDeleteConfirm = false },
+        title = "프리셋 삭제",
+        message = preset?.let { "'${it.name}'을(를) 삭제하시겠습니까?" },
+        confirmText = "삭제",
+        dismissText = "취소",
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            preset?.let { onDeletePreset(it.id) }
+        },
+    )
+}
+
+@Composable
+private fun SpecCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = IrisTheme.colors
+    Column(
+        modifier = modifier
+            .clip(IrisTheme.shapes.small)
+            .background(colors.surfaceVariant)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IrisText(text = label, style = IrisTheme.typography.caption, color = colors.contentSecondary, maxLines = 1)
+        IrisText(
+            text = value,
+            style = IrisTheme.typography.headline.copy(fontFeatureSettings = "tnum"),
+            color = colors.content,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TimelineRowCard(
+    leftLabel: String,
+    leftSub: String,
+    title: String,
+    subtitle: String,
+    isLast: Boolean,
+    accentColor: Color,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = IrisTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(
+            modifier = Modifier.width(60.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            IrisText(
+                text = leftLabel,
+                style = IrisTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                color = colors.content,
+                maxLines = 1,
+            )
+            IrisText(
+                text = leftSub,
+                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                color = colors.contentTertiary,
+                maxLines = 1,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .width(26.dp)
+                .padding(top = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+            if (!isLast) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(48.dp)
+                        .background(colors.divider),
+                )
+            }
+        }
+        IrisCard(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IrisText(
+                        text = title,
+                        style = IrisTheme.typography.body.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IrisText(
+                        text = subtitle,
+                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        color = colors.contentSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (trailing != null) trailing()
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditTimingBottomSheet(
+    visible: Boolean,
+    initialName: String?,
+    initialTags: List<String>,
+    initialTiming: ClickTimingConfig,
+    onDismiss: () -> Unit,
+    onSave: (name: String?, tags: List<String>, timing: ClickTimingConfig) -> Unit,
+) {
+    val colors = IrisTheme.colors
+    var name by remember { mutableStateOf(initialName ?: "") }
+    var tagsRaw by remember { mutableStateOf(initialTags.joinToString(", ")) }
+    var intervalStr by remember { mutableStateOf(initialTiming.intervalValue.toString()) }
+    var durationStr by remember { mutableStateOf(initialTiming.durationValue.toString()) }
+    var repeatIdx by remember { mutableIntStateOf(initialTiming.repeatMode.ordinal) }
+    var repeatCountStr by remember { mutableStateOf(initialTiming.repeatCount.toString()) }
+    var antiBot by remember { mutableStateOf(initialTiming.antiBotRandomEnabled) }
+
+    LaunchedEffect(visible, initialName, initialTags, initialTiming) {
+        if (visible) {
+            name = initialName ?: ""
+            tagsRaw = initialTags.joinToString(", ")
+            intervalStr = initialTiming.intervalValue.toString()
+            durationStr = initialTiming.durationValue.toString()
+            repeatIdx = initialTiming.repeatMode.ordinal
+            repeatCountStr = initialTiming.repeatCount.toString()
+            antiBot = initialTiming.antiBotRandomEnabled
+        }
+    }
+
+    IrisBottomSheet(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        showHandle = true,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            IrisText(text = "매크로 설정 편집", style = IrisTheme.typography.title)
+
+            if (initialName != null) {
+                IrisTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = "프리셋 이름",
+                    placeholder = "프리셋 이름",
+                )
+                IrisTextField(
+                    value = tagsRaw,
+                    onValueChange = { tagsRaw = it },
+                    label = "태그 (쉼표 구분)",
+                    placeholder = "예: 게임, 일일퀘스트",
+                    leadingIcon = AppIcons.Tag,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IrisTextField(
+                    value = intervalStr,
+                    onValueChange = { intervalStr = it.filter(Char::isDigit) },
+                    label = "간격 (${initialTiming.intervalUnit.symbol})",
+                    placeholder = "100",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                IrisTextField(
+                    value = durationStr,
+                    onValueChange = { durationStr = it.filter(Char::isDigit) },
+                    label = "누름 (${initialTiming.durationUnit.symbol})",
+                    placeholder = "40",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                IrisText(
+                    text = "반복 규칙",
+                    style = IrisTheme.typography.sectionHeader,
+                    color = colors.contentSecondary,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                IrisSegmentedTabs(
+                    options = RepeatMode.entries.map { it.shortLabel },
+                    selectedIndex = repeatIdx,
+                    onSelectedChange = { repeatIdx = it },
+                )
+            }
+
+            if (RepeatMode.entries[repeatIdx] == RepeatMode.COUNT) {
+                IrisTextField(
+                    value = repeatCountStr,
+                    onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
+                    label = "반복 횟수",
+                    placeholder = "예: 100",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+
+            IrisGroupedList(color = colors.surfaceElevated) {
+                item {
+                    IrisListItem(
+                        headline = "안티봇 랜덤 좌표",
+                        supporting = "반경 ${initialTiming.randomRadiusDp}dp 내 무작위 오프셋",
+                        trailing = { IrisSwitch(checked = antiBot, onCheckedChange = { antiBot = it }) },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                IrisSecondaryButton(
+                    text = "취소",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                IrisPrimaryButton(
+                    text = "저장",
+                    onClick = {
+                        val updated = initialTiming.copy(
+                            intervalValue = intervalStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.intervalValue,
+                            durationValue = durationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.durationValue,
+                            repeatMode = RepeatMode.entries[repeatIdx],
+                            repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: initialTiming.repeatCount,
+                            antiBotRandomEnabled = antiBot,
+                        )
+                        val parsedTags = tagsRaw.split(',', ' ')
+                            .map { it.trim().removePrefix("#") }
+                            .filter { it.isNotEmpty() }
+                            .distinct()
+                        onSave(if (initialName != null) name else null, parsedTags, updated)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}

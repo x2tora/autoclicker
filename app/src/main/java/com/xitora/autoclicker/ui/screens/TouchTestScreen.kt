@@ -37,11 +37,12 @@ import dev.irisui.content.IrisListItem
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.touchGlow
+import dev.irisui.navigation.IrisBackButton
+import dev.irisui.navigation.IrisLargeTitleScaffold
 
 @Composable
 fun TouchTestScreen(
-    contentPadding: PaddingValues,
-    largeTitle: @Composable () -> Unit,
+    onBack: () -> Unit,
 ) {
     val colors = IrisTheme.colors
     val semantic = rememberAppSemanticColors()
@@ -51,110 +52,117 @@ fun TouchTestScreen(
     var lastIntervalMs by remember { mutableLongStateOf(0L) }
     var lastCoord by remember { mutableStateOf("-") }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding),
-    ) {
-        largeTitle()
-
+    IrisLargeTitleScaffold(
+        title = "터치 테스트",
+        subtitle = "오버레이 반응 속도와 좌표를 점검하세요",
+        scrollOffset = { 0f },
+        navigationIcon = { IrisBackButton(onBack) },
+    ) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxSize()
+                .padding(padding),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                IrisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
-                    IrisText(
-                        text = "누적 터치",
-                        style = IrisTheme.typography.caption,
-                        color = colors.contentSecondary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    IrisOdometerText(
-                        text = tapCount.toString(),
-                        style = IrisTheme.typography.numeric.copy(fontWeight = FontWeight.Bold),
-                        color = colors.accentText,
-                    )
-                }
-                IrisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
-                    IrisText(
-                        text = "최근 간격",
-                        style = IrisTheme.typography.caption,
-                        color = colors.contentSecondary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    IrisOdometerText(
-                        text = if (lastIntervalMs > 0L) "${lastIntervalMs}ms" else "-",
-                        style = IrisTheme.typography.numeric.copy(fontWeight = FontWeight.Bold),
-                        color = semantic.success,
-                    )
-                }
-            }
+            LargeTitle()
 
-            IrisGroupedList {
-                item {
-                    IrisListItem(
-                        headline = "마지막 터치 좌표",
-                        value = lastCoord,
-                    )
-                }
-            }
-
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(IrisTheme.shapes.card)
-                    .background(colors.surface)
-                    .touchGlow(strength = 0.22f, radius = 140.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val now = System.currentTimeMillis()
-                            if (lastTapMs > 0L) lastIntervalMs = now - lastTapMs
-                            lastTapMs = now
-                            tapCount++
-                            lastCoord = "${offset.x.toInt()}, ${offset.y.toInt()}"
-                        }
-                    },
-                contentAlignment = Alignment.Center,
+                    .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    IrisIconTile(
-                        icon = AppIcons.Touch,
-                        color = colors.accent,
-                        size = 56.dp,
-                        shape = IrisTheme.shapes.pill,
-                    )
-                    IrisText(
-                        text = "이 영역을 터치하거나 오버레이를 실행해 테스트하세요",
-                        style = IrisTheme.typography.bodySmall,
-                        color = colors.contentSecondary,
-                        textAlign = TextAlign.Center,
-                    )
+                    IrisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                        IrisText(
+                            text = "누적 터치",
+                            style = IrisTheme.typography.caption,
+                            color = colors.contentSecondary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        IrisOdometerText(
+                            text = tapCount.toString(),
+                            style = IrisTheme.typography.numeric.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accentText,
+                        )
+                    }
+                    IrisCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(14.dp)) {
+                        IrisText(
+                            text = "최근 간격",
+                            style = IrisTheme.typography.caption,
+                            color = colors.contentSecondary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        IrisOdometerText(
+                            text = if (lastIntervalMs > 0L) "${lastIntervalMs}ms" else "-",
+                            style = IrisTheme.typography.numeric.copy(fontWeight = FontWeight.Bold),
+                            color = semantic.success,
+                        )
+                    }
                 }
-            }
 
-            IrisSecondaryButton(
-                text = "카운터 초기화",
-                leadingIcon = AppIcons.Refresh,
-                onClick = {
-                    tapCount = 0
-                    lastTapMs = 0L
-                    lastIntervalMs = 0L
-                    lastCoord = "-"
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+                IrisGroupedList {
+                    item {
+                        IrisListItem(
+                            headline = "마지막 터치 좌표",
+                            value = lastCoord,
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(IrisTheme.shapes.card)
+                        .background(colors.surface)
+                        .touchGlow(strength = 0.22f, radius = 140.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val now = System.currentTimeMillis()
+                                if (lastTapMs > 0L) lastIntervalMs = now - lastTapMs
+                                lastTapMs = now
+                                tapCount++
+                                lastCoord = "${offset.x.toInt()}, ${offset.y.toInt()}"
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        IrisIconTile(
+                            icon = AppIcons.Touch,
+                            color = colors.accent,
+                            size = 56.dp,
+                            shape = IrisTheme.shapes.pill,
+                        )
+                        IrisText(
+                            text = "이 영역을 터치하거나 오버레이를 실행해 테스트하세요",
+                            style = IrisTheme.typography.bodySmall,
+                            color = colors.contentSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                IrisSecondaryButton(
+                    text = "카운터 초기화",
+                    leadingIcon = AppIcons.Refresh,
+                    onClick = {
+                        tapCount = 0
+                        lastTapMs = 0L
+                        lastIntervalMs = 0L
+                        lastCoord = "-"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

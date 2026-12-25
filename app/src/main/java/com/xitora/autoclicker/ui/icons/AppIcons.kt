@@ -399,4 +399,104 @@ object AppIcons {
             moveTo(6.5f, 13f); lineTo(12f, 18.5f); lineTo(17.5f, 13f)
         }
     }
+
+    val History: ImageVector by lazy {
+        strokeIcon("History", strokeWidth = 1.9f) {
+            circle(12f, 12f, 8.6f)
+            moveTo(12f, 7.2f); lineTo(12f, 12.2f); lineTo(15.6f, 14.4f)
+        }
+    }
+
+    val HistoryFilled: ImageVector by lazy {
+        ImageVector.Builder("HistoryFilled", 24.dp, 24.dp, 24f, 24f).path(
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            circle(12f, 12f, 9f)
+        }.path(
+            fill = null,
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 2f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(12f, 7.2f); lineTo(12f, 12.2f); lineTo(15.6f, 14.4f)
+        }.build()
+    }
+
+    val Pin: ImageVector by lazy {
+        strokeIcon("Pin", strokeWidth = 1.85f) {
+            moveTo(14.5f, 4f); lineTo(20f, 9.5f)
+            lineTo(16.8f, 12.7f); lineTo(15.5f, 16f); lineTo(8f, 8.5f); lineTo(11.3f, 7.2f); close()
+            moveTo(11.6f, 12.4f); lineTo(4.5f, 19.5f)
+        }
+    }
+
+    val Archive: ImageVector by lazy {
+        strokeIcon("Archive", strokeWidth = 1.85f) {
+            roundRect(3f, 4f, 21f, 8f, 1.4f)
+            moveTo(4.8f, 8f); lineTo(4.8f, 18.2f)
+            arcTo(1.8f, 1.8f, 0f, false, false, 6.6f, 20f)
+            lineTo(17.4f, 20f)
+            arcTo(1.8f, 1.8f, 0f, false, false, 19.2f, 18.2f)
+            lineTo(19.2f, 8f)
+            moveTo(9.5f, 13f); lineTo(14.5f, 13f)
+        }
+    }
+
+    val Tools: ImageVector by lazy {
+        strokeIcon("Tools", strokeWidth = 1.85f) {
+            moveTo(14.7f, 6.3f)
+            arcTo(1f, 1f, 0f, false, false, 14.7f, 7.7f)
+            lineTo(16.3f, 9.3f)
+            arcTo(1f, 1f, 0f, false, false, 17.7f, 9.3f)
+            lineTo(20.6f, 6.4f)
+            arcTo(5.5f, 5.5f, 0f, false, true, 13.5f, 13.5f)
+            lineTo(6.8f, 20.2f)
+            arcTo(2f, 2f, 0f, false, true, 3.8f, 17.2f)
+            lineTo(10.5f, 10.5f)
+            arcTo(5.5f, 5.5f, 0f, false, true, 17.6f, 3.4f)
+            close()
+        }
+    }
+
+    val Sort: ImageVector by lazy {
+        strokeIcon("Sort", strokeWidth = 1.9f) {
+            moveTo(4f, 6.5f); lineTo(20f, 6.5f)
+            moveTo(6.5f, 12f); lineTo(17.5f, 12f)
+            moveTo(9.5f, 17.5f); lineTo(14.5f, 17.5f)
+        }
+    }
+
+    val Layers: ImageVector by lazy {
+        strokeIcon("Layers", strokeWidth = 1.85f) {
+            moveTo(12f, 4.5f); lineTo(20f, 9f); lineTo(12f, 13.5f); lineTo(4f, 9f); close()
+            moveTo(4f, 13.2f); lineTo(12f, 17.7f); lineTo(20f, 13.2f)
+            moveTo(4f, 16.8f); lineTo(12f, 21.3f); lineTo(20f, 16.8f)
+        }
+    }
+
+    val Tag: ImageVector by lazy {
+        strokeIcon("Tag", strokeWidth = 1.85f) {
+            moveTo(4f, 5.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 5.5f, 4f)
+            lineTo(11.6f, 4f)
+            lineTo(20f, 12.4f)
+            arcTo(1.6f, 1.6f, 0f, false, true, 20f, 14.7f)
+            lineTo(14.7f, 20f)
+            arcTo(1.6f, 1.6f, 0f, false, true, 12.4f, 20f)
+            lineTo(4f, 11.6f)
+            close()
+            circle(8.2f, 8.2f, 1.2f)
+        }
+    }
+
+    val ChevronLeft: ImageVector by lazy {
+        strokeIcon("ChevronLeft", strokeWidth = 1.8f) {
+            moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f)
+        }
+    }
 }
