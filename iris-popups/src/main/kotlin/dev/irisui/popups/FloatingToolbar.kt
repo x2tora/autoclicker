@@ -116,7 +116,7 @@ fun IrisFloatingToolbar(
                         }
                     },
                 ) {
-                    ToolbarItem("More", IrisIcons.More, true, false, Modifier.fillMaxHeight()) { moreOpen = true }
+                    ToolbarItem("더보기", IrisIcons.More, true, false, Modifier.fillMaxHeight()) { moreOpen = true }
                 }
             }
         }

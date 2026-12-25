@@ -3,7 +3,6 @@ package dev.irisui.popups
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,9 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -34,16 +33,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import dev.irisui.core.IrisEasing
 import dev.irisui.core.IrisTheme
 import dev.irisui.core.OverlayPortal
 import dev.irisui.core.rubberBand
-import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.GlassDefaults
-import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.glass
 import kotlinx.coroutines.launch
 
@@ -69,12 +66,21 @@ fun IrisBottomSheet(
     )
     if (!transition.shown) return
 
-    val haptics = LocalColorOSHaptics.current
     val scope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
     var sheetHeight by remember { mutableFloatStateOf(0f) }
     var rawDrag by remember { mutableFloatStateOf(0f) }
-    val overscrollLimit = with(LocalDensity.current) { 72.dp.toPx() }
+    val density = LocalDensity.current
+    val overscrollLimit = with(density) { 72.dp.toPx() }
+    val bottomSkirtDp = 96.dp
+    val bottomSkirtPx = with(density) { bottomSkirtDp.roundToPx() }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            rawDrag = 0f
+            dragOffset.snapTo(0f)
+        }
+    }
 
     OverlayPortal {
         BackHandler(enabled = visible) { onDismissRequest() }
@@ -95,6 +101,15 @@ fun IrisBottomSheet(
                     .fillMaxWidth()
                     .then(if (fullHeight) Modifier.fillMaxHeight().statusBarsPadding() else Modifier.statusBarsPadding().padding(top = 24.dp))
                     .onSizeChanged { sheetHeight = it.height.toFloat() }
+                    .layout { measurable, constraints ->
+                        val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight + bottomSkirtPx else constraints.maxHeight
+                        val minH = if (constraints.hasFixedHeight) constraints.minHeight + bottomSkirtPx else constraints.minHeight
+                        val placeable = measurable.measure(constraints.copy(minHeight = minH, maxHeight = maxH))
+                        val visibleH = (placeable.height - bottomSkirtPx).coerceAtLeast(0)
+                        layout(placeable.width, visibleH) {
+                            placeable.place(0, 0)
+                        }
+                    }
                     .graphicsLayer {
                         val h = if (sheetHeight > 0f) sheetHeight else 2400f
                         translationY = (1f - transition.progress.value) * h + dragOffset.value
@@ -148,7 +163,12 @@ fun IrisBottomSheet(
                             .background(colors.content.copy(alpha = 0.22f)),
                     )
                 }
-                Column(Modifier.navigationBarsPadding(), content = content)
+                Column(
+                    Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = bottomSkirtDp),
+                    content = content,
+                )
             }
         }
     }

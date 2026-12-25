@@ -81,5 +81,5 @@ fun IrisTopBar(
 /** Round glass back button for [IrisTopBar]. */
 @Composable
 fun IrisBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IrisIconButton(IrisIcons.Back, onClick, modifier, contentDescription = "Back")
+    IrisIconButton(IrisIcons.Back, onClick, modifier, contentDescription = "뒤로가기")
 }

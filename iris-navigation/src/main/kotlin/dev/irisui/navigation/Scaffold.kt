@@ -111,10 +111,12 @@ fun IrisScaffold(
                     } else {
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.weight(1f)) { bottomBar?.invoke() }
+                            if (bottomBar != null) {
+                                Box(Modifier.weight(1f, fill = false)) { bottomBar() }
+                            }
                             floatingActionButton?.invoke()
                         }
                     }

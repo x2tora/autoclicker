@@ -508,6 +508,7 @@ private class GlassNode(
             // the layer holds a margin of three sigmas of it.
             val pad = if (effective.sampleOutside) ceil(blurPx * 3f).toInt() else 0
             layer.record(IntSize(w + 2 * pad, h + 2 * pad)) {
+                drawRect(st.fallbackBackdrop)
                 translate(left = pad - sourceOrigin.x, top = pad - sourceOrigin.y) {
                     drawLayer(b.layer)
                 }

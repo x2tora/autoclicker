@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -106,19 +108,36 @@ fun Modifier.touchGlow(
     val alpha = remember { Animatable(0f) }
     var position by remember { mutableStateOf(Offset.Unspecified) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(enabled) {
+        if (!enabled) alpha.snapTo(0f)
+    }
     if (!enabled) return this
     return this
         .pointerInput(Unit) {
             awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull() ?: continue
-                    if (change.pressed) {
-                        position = change.position
-                        if (alpha.targetValue != 1f) scope.launch { alpha.animateTo(1f, tween(110)) }
-                    } else if (alpha.targetValue != 0f) {
-                        scope.launch { alpha.animateTo(0f, tween(480)) }
+                var isPressed = false
+                var animJob: Job? = null
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val activePointer = event.changes.firstOrNull { it.pressed }
+                        if (activePointer != null) {
+                            position = activePointer.position
+                            if (!isPressed) {
+                                isPressed = true
+                                animJob?.cancel()
+                                animJob = scope.launch { alpha.animateTo(1f, tween(110)) }
+                            }
+                        } else if (isPressed || alpha.value > 0f || alpha.targetValue != 0f) {
+                            isPressed = false
+                            animJob?.cancel()
+                            animJob = scope.launch { alpha.animateTo(0f, tween(380)) }
+                        }
                     }
+                } finally {
+                    isPressed = false
+                    animJob?.cancel()
+                    scope.launch { alpha.snapTo(0f) }
                 }
             }
         }
