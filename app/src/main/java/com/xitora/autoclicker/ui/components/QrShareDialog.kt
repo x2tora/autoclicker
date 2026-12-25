@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.model.ClickPreset
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IrisPrimaryButton
@@ -139,7 +139,7 @@ fun QrShareDialog(
                 ) {
                     IrisSecondaryButton(
                         text = "JSON 복사",
-                        leadingIcon = AppIcons.Copy,
+                        leadingIcon = SolarIcons.Copy,
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("preset_json", activeFullJson))
@@ -149,7 +149,7 @@ fun QrShareDialog(
                     )
                     IrisPrimaryButton(
                         text = "QR 공유",
-                        leadingIcon = AppIcons.Share,
+                        leadingIcon = SolarIcons.Share,
                         enabled = qrBitmap != null,
                         onClick = {
                             if (qrBitmap != null) {

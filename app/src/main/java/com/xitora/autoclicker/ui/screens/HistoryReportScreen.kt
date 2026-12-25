@@ -48,7 +48,7 @@ import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
 import com.xitora.autoclicker.ui.components.IrisStatusPill
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
@@ -56,7 +56,6 @@ import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisDivider
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
-import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.inputs.IrisProgressBar
@@ -219,7 +218,7 @@ fun HistoryReportScreen(
                                         onClick = { onRestoreArchived(preset.id) },
                                     )
                                     IrisIconButton(
-                                        icon = IrisIcons.Trash,
+                                        icon = SolarIcons.Trash,
                                         onClick = {
                                             deleteTarget = preset
                                             showDeleteDialog = true
@@ -241,7 +240,7 @@ fun HistoryReportScreen(
                     item(key = "history_empty") {
                         Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
                             IrisEmptyStateCard(
-                                icon = AppIcons.History,
+                                icon = SolarIcons.HistoryFilled,
                                 title = "실행 기록이 없습니다",
                                 description = "오버레이에서 자동 클릭을 실행하고 중지하면 자동으로 기록이 쌓입니다.",
                             )
@@ -284,7 +283,7 @@ fun HistoryReportScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             IrisIconButton(
-                                icon = AppIcons.ChevronLeft,
+                                icon = SolarIcons.ChevronLeft,
                                 onClick = {
                                     onSelectMonth(selectedMonth.plusMonths(-1))
                                     selectedDateKey = null
@@ -300,7 +299,7 @@ fun HistoryReportScreen(
                                 ),
                             )
                             IrisIconButton(
-                                icon = IrisIcons.ChevronRight,
+                                icon = SolarIcons.ChevronRight,
                                 onClick = {
                                     onSelectMonth(selectedMonth.plusMonths(1))
                                     selectedDateKey = null
@@ -486,7 +485,7 @@ private fun ExecutionRunRowCard(
                 )
             }
             IrisIconButton(
-                icon = IrisIcons.Trash,
+                icon = SolarIcons.Trash,
                 onClick = onDelete,
                 contentDescription = "기록 삭제",
                 style = IconButtonStyle.Plain,

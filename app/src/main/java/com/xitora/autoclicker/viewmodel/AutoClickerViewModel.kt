@@ -60,22 +60,6 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
         runCatching { appContext.startActivity(intent) }
     }
 
-    fun toggleOverlay(mode: ClickMode, presetId: String? = null): Boolean {
-        val service = AutoClickAccessibilityService.instance
-        if (service == null) {
-            stateHolder.refreshAccessibilityStatus()
-            return false
-        }
-        val rt = runtime.value
-        if (rt.isOverlayVisible && rt.activeMode == mode && rt.activePresetId == presetId) {
-            service.hideOverlay()
-        } else {
-            stateHolder.updateRuntime { it.copy(activePresetId = presetId) }
-            service.showOverlay(mode)
-        }
-        return true
-    }
-
     fun startOverlay(mode: ClickMode, presetId: String? = null): Boolean {
         val service = AutoClickAccessibilityService.instance
         if (service == null) {
@@ -183,12 +167,6 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
     fun restoreSnapshot(snapshotId: Long): Result<Unit> = stateHolder.restoreSnapshot(snapshotId)
 
     fun updateTheme(option: ThemeOption) = stateHolder.updateSettings { it.copy(themeOption = option) }
-
-    fun updateAmoledBlack(enabled: Boolean) =
-        stateHolder.updateSettings { it.copy(amoledBlackEnabled = enabled) }
-
-    fun updateWideDualLayout(enabled: Boolean) =
-        stateHolder.updateSettings { it.copy(wideDualLayoutEnabled = enabled) }
 
     fun updateOverlayLocked(locked: Boolean) =
         stateHolder.updateSettings { it.copy(isOverlayLocked = locked) }

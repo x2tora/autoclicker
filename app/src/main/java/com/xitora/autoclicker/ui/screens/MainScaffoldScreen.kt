@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,15 +29,15 @@ import com.xitora.autoclicker.ui.components.AppUpdateDialog
 import com.xitora.autoclicker.ui.components.IrisToastBanner
 import com.xitora.autoclicker.ui.components.QuickRegisterBottomSheet
 import com.xitora.autoclicker.ui.components.rememberIrisToastState
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.util.ShareCardGenerator
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.buttons.IrisRoundPlusButton
 import dev.irisui.buttons.IrisTextButton
-import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisTheme
+import kotlinx.coroutines.launch
 import dev.irisui.navigation.IrisBottomNavPill
 import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.IrisPageHost
@@ -76,6 +77,7 @@ fun MainScaffoldScreen(
     val context = LocalContext.current
     val colors = IrisTheme.colors
     val toastState = rememberIrisToastState()
+    val coroutineScope = rememberCoroutineScope()
 
     val pageStack = rememberPageStack<AppScreenRoute>(AppScreenRoute.Main)
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = 매크로, 1 = 기록·리포트
@@ -130,8 +132,8 @@ fun MainScaffoldScreen(
 
     val navItems = remember {
         listOf(
-            NavItem("매크로", IrisIcons.Home, IrisIcons.HomeFilled),
-            NavItem("기록·리포트", AppIcons.History, AppIcons.HistoryFilled),
+            NavItem("매크로", SolarIcons.Home, SolarIcons.HomeFilled),
+            NavItem("기록·리포트", SolarIcons.History, SolarIcons.HistoryFilled),
         )
     }
 
@@ -169,7 +171,7 @@ fun MainScaffoldScreen(
                         navigationIcon = if (isMultiSelectActive) {
                             {
                                 IrisIconButton(
-                                    icon = IrisIcons.Close,
+                                    icon = SolarIcons.Close,
                                     onClick = { selectedIds = emptySet() },
                                     contentDescription = "선택 취소",
                                     style = IconButtonStyle.Glass,
@@ -187,7 +189,7 @@ fun MainScaffoldScreen(
                                 )
                             } else if (activeTab == 0) {
                                 IrisIconButton(
-                                    icon = IrisIcons.Search,
+                                    icon = SolarIcons.Search,
                                     onClick = {
                                         searchExpanded = !searchExpanded
                                         if (!searchExpanded) searchQuery = ""
@@ -201,18 +203,18 @@ fun MainScaffoldScreen(
                                     menu = {
                                         IrisMenuItem(
                                             text = "터치 테스트",
-                                            icon = AppIcons.Touch,
+                                            icon = SolarIcons.Touch,
                                             onClick = { navigateTo(AppScreenRoute.TouchTest) },
                                         )
                                         IrisMenuItem(
                                             text = "권한 가이드",
-                                            icon = AppIcons.Guide,
+                                            icon = SolarIcons.Guide,
                                             onClick = { navigateTo(AppScreenRoute.Guide) },
                                         )
                                         IrisMenuDivider()
                                         IrisMenuItem(
                                             text = "상태 새로고침",
-                                            icon = AppIcons.Refresh,
+                                            icon = SolarIcons.Refresh,
                                             onClick = {
                                                 viewModel.refreshAll()
                                                 toastState.show("상태를 동기화했습니다.")
@@ -221,20 +223,20 @@ fun MainScaffoldScreen(
                                     },
                                 ) {
                                     IrisIconButton(
-                                        icon = AppIcons.Tools,
+                                        icon = SolarIcons.Tools,
                                         onClick = { toolsMenuOpen = true },
                                         contentDescription = "빠른 도구",
                                     )
                                 }
                                 IrisIconButton(
-                                    icon = AppIcons.Settings,
+                                    icon = SolarIcons.Settings,
                                     onClick = { navigateTo(AppScreenRoute.Settings) },
                                     contentDescription = "설정",
                                 )
                             } else {
                                 if (historyModeTab == 0) {
                                     IrisIconButton(
-                                        icon = AppIcons.Export,
+                                        icon = SolarIcons.Export,
                                         onClick = {
                                             if (executionRuns.isEmpty()) {
                                                 toastState.show("내보낼 실행 기록이 없습니다.")
@@ -249,7 +251,7 @@ fun MainScaffoldScreen(
                                     )
                                 }
                                 IrisIconButton(
-                                    icon = AppIcons.Settings,
+                                    icon = SolarIcons.Settings,
                                     onClick = { navigateTo(AppScreenRoute.Settings) },
                                     contentDescription = "설정",
                                 )
@@ -261,7 +263,7 @@ fun MainScaffoldScreen(
                                     actions = listOf(
                                         ToolbarAction(
                                             label = "고정",
-                                            icon = AppIcons.Pin,
+                                            icon = SolarIcons.Pin,
                                             onClick = {
                                                 viewModel.batchPinPresets(selectedIds, true)
                                                 toastState.show("${selectedIds.size}개 항목을 고정했습니다.")
@@ -270,7 +272,7 @@ fun MainScaffoldScreen(
                                         ),
                                         ToolbarAction(
                                             label = "보관",
-                                            icon = AppIcons.Archive,
+                                            icon = SolarIcons.Archive,
                                             onClick = {
                                                 viewModel.batchArchivePresets(selectedIds, true)
                                                 toastState.show("${selectedIds.size}개 항목을 보관함으로 이동했습니다.")
@@ -279,7 +281,7 @@ fun MainScaffoldScreen(
                                         ),
                                         ToolbarAction(
                                             label = "삭제",
-                                            icon = IrisIcons.Trash,
+                                            icon = SolarIcons.Trash,
                                             destructive = true,
                                             onClick = { showBatchDeleteConfirm = true },
                                         ),
@@ -293,6 +295,12 @@ fun MainScaffoldScreen(
                                     onSelectedChange = {
                                         selectedIds = emptySet()
                                         activeTab = it
+                                    },
+                                    onReselect = { tab ->
+                                        coroutineScope.launch {
+                                            if (tab == 0) homeListState.animateScrollToItem(0)
+                                            else historyListState.animateScrollToItem(0)
+                                        }
                                     },
                                 )
                             }

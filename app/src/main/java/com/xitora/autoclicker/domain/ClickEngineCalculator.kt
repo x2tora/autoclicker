@@ -263,18 +263,6 @@ object ClickEngineCalculator {
         }
     }
 
-    fun formatTimingSummary(value: Long, unit: TimeUnitOption): String {
-        return "${value.coerceAtLeast(1L)}${unit.symbol}"
-    }
-
-    fun formatRepeatSummary(config: ClickTimingConfig): String {
-        return when (config.repeatMode) {
-            RepeatMode.INFINITE -> "멈출 때까지 계속"
-            RepeatMode.COUNT -> "${config.repeatCount.coerceAtLeast(1)}회 반복"
-            RepeatMode.DURATION -> "${config.repeatDurationValue.coerceAtLeast(1L)}${config.repeatDurationUnit.symbol} 동안"
-        }
-    }
-
     fun reindexTargets(targets: List<TargetPoint>): List<TargetPoint> {
         return targets.mapIndexed { idx, point -> point.copy(order = idx + 1) }
     }
@@ -312,16 +300,6 @@ object ClickEngineCalculator {
         }
         return (startPair.first.coerceIn(safeMinX, safeMaxX) to startPair.second.coerceIn(safeMinY, safeMaxY)) to
             (endPair.first.coerceIn(safeMinX, safeMaxX) to endPair.second.coerceIn(safeMinY, safeMaxY))
-    }
-
-    fun matchesTargetText(candidateText: CharSequence?, query: String): Boolean {
-        if (candidateText.isNullOrBlank() || query.isBlank()) return false
-        val tokens = query.split('|')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        if (tokens.isEmpty()) return false
-        val haystack = candidateText.toString()
-        return tokens.any { token -> haystack.contains(token, ignoreCase = true) }
     }
 }
 

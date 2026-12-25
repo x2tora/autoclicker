@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon.png" alt="오토 클리커" width="88" height="88" />
 
-  <h1>AutoClicker v5.1.0</h1>
+  <h1>AutoClicker v5.2.0</h1>
   <p>ColorOS 17 스타일 Iris UI Kit(Liquid Glass)과 3슬롯 인박스·보딩패스 상세·월별 리포트 UI 구조, SQLite 로컬 DB 백업을 결합한 안드로이드 오토 클리커</p>
 
   <p>
@@ -22,10 +22,12 @@
 
 ---
 
-## 주요 기능 (v5.1.0)
+## 주요 기능 (v5.2.0)
 
 | 기능 | 설명 |
 | --- | --- |
+| **아이콘 리뉴얼 &amp; Solar Icons 통일** | 135° 블루 그라디언트·아이스화이트·웜 앰버 분위기의 새 런처/스플래시 아이콘을 적용하고(고유 4분할 조준점 실루엣 유지), 앱 내 모든 UI 아이콘 및 내부 Iris 위젯 아이콘을 **Solar Icons**(CC BY 4.0)로 통일했습니다. |
+| **하단 내비게이션 &amp; 바텀시트 안정화** | 빠른 탭/화면 전환 후 터치 반짝임이 남던 현상을 해결하고 하단 내비게이션 필 가로 폭을 줄여 중앙 정렬했습니다. 바텀시트를 위로 당길 때 하단 미렌더링 영역이 잘려 보이던 현상도 수정했습니다. |
 | **ColorOS 17 스타일 Iris UI Kit** | `Markus-Q/ColorOS-17-Jetpack-Compose` 기반의 Liquid Glass 인터페이스(라이트 / 다크 OLED 순수 블랙 `#000000`), 글래스 블러 하단 필(`IrisBottomNavPill`), 접이식 대형 타이틀(`IrisLargeTitleScaffold`), 스퀴클 카드/시트/다이얼로그/팝업 메뉴, `IrisPageHost` 1:1 손가락 추적 예측 뒤로가기를 적용했습니다. |
 | **3슬롯 인박스 퍼스트 UI 구조 복원** | **`매크로`** / **`+ 빠른 등록`**(`IrisRoundPlusButton`) / **`기록·리포트`** 3슬롯 구조로 복원하고, 상단 검색·빠른 도구(`터치 테스트` / `권한 가이드` / `상태 새로고침`)·설정을 배치했습니다. |
 | **인박스 홈 &amp; 제스처** | 3칸 KPI 스트립(`활성 매크로` / `주의 필요` / `오늘 실행`), 상태 브리핑 카드, 기본 워크스페이스 빠른 타일(단일/다중/시나리오), 필터/정렬/#태그/상태별 묶기, 카드 좌우 스와이프(고정/보관), 아이콘 한정 원탭 코드 복사, 길게 눌러 **다중 선택 플로팅 툴바**(`IrisFloatingToolbar`)를 제공합니다. |
@@ -45,15 +47,16 @@
 
 | ABI | 파일 | 권장 대상 |
 | --- | --- | --- |
-| `arm64-v8a` | `app-arm64-v8a-release.apk` | 최신 64비트 안드로이드 스마트폰 **(추천)** |
-| `armeabi-v7a` | `app-armeabi-v7a-release.apk` | 구형 32비트 기기 |
-| `x86` / `x86_64` | `app-x86-release.apk` / `app-x86_64-release.apk` | 에뮬레이터 / 태블릿 |
-| `universal` | `app-universal-release.apk` | 통합 설치본 |
+| `arm64-v8a` | `autoclicker-v5.2.0-arm64-v8a.apk` | 최신 64비트 안드로이드 스마트폰 **(추천)** |
+| `armeabi-v7a` | `autoclicker-v5.2.0-armeabi-v7a.apk` | 구형 32비트 기기 |
+| `x86` / `x86_64` | `autoclicker-v5.2.0-x86.apk` / `autoclicker-v5.2.0-x86_64.apk` | 에뮬레이터 / 태블릿 |
+| `universal` | `autoclicker-v5.2.0-universal.apk` | 통합 설치본 |
 
 ## 오픈소스 &amp; 라이선스 고지
 
 - **Iris UI Kit (`Markus-Q/ColorOS-17-Jetpack-Compose`)** — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)  
   <sub>ColorOS는 OPPO의 상표이며 본 프로젝트 및 Iris UI Kit은 OPPO 또는 OnePlus와 제휴하거나 승인받은 프로젝트가 아닙니다.</sub>
+- **Solar Icons (`480-Design/Solar-Icon-Set`)** — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **ZXing Core** — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 - **Jetpack Compose &amp; Kotlinx Libraries** — [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 

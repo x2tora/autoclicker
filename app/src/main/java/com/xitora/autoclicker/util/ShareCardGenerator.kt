@@ -53,8 +53,8 @@ object ShareCardGenerator {
 
         val modeColor = when (preset.mode) {
             ClickMode.SINGLE -> brand
-            ClickMode.MULTI -> if (isDark) Color.parseColor("#32D74B") else Color.parseColor("#28A745")
-            ClickMode.SCENARIO -> if (isDark) Color.parseColor("#FF9F0A") else Color.parseColor("#E68A00")
+            ClickMode.MULTI -> if (isDark) Color.parseColor("#FF9F0A") else Color.parseColor("#E68A00")
+            ClickMode.SCENARIO -> if (isDark) Color.parseColor("#32D74B") else Color.parseColor("#28A745")
         }
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

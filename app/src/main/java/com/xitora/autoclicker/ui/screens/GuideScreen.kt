@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.ui.components.IrisStatusPill
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.buttons.IrisSecondaryButton
@@ -72,7 +72,7 @@ fun GuideScreen(
                                 modifier = Modifier.weight(1f),
                             ) {
                                 IrisIconTile(
-                                    icon = if (isAccessibilityEnabled) AppIcons.CheckCircle else AppIcons.Warning,
+                                    icon = if (isAccessibilityEnabled) SolarIcons.CheckCircle else SolarIcons.Warning,
                                     color = if (isAccessibilityEnabled) semantic.success else semantic.warning,
                                     size = 38.dp,
                                     shape = IrisTheme.shapes.small,

@@ -30,7 +30,7 @@ import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.model.ClickPreset
 import com.xitora.autoclicker.model.ClickTimingConfig
 import com.xitora.autoclicker.model.TimeUnitOption
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -88,7 +88,7 @@ fun QuickRegisterBottomSheet(
 
             IrisSecondaryButton(
                 text = "클립보드에서 JSON 자동 가져오기",
-                leadingIcon = AppIcons.Paste,
+                leadingIcon = SolarIcons.Paste,
                 onClick = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
@@ -162,7 +162,7 @@ fun QuickRegisterBottomSheet(
                 onValueChange = { tagsRaw = it },
                 label = "태그 (쉼표로 구분, 선택)",
                 placeholder = "예: 게임, 일일퀘스트",
-                leadingIcon = AppIcons.Tag,
+                leadingIcon = SolarIcons.Tag,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
 
@@ -191,7 +191,7 @@ fun QuickRegisterBottomSheet(
                 )
                 IrisCompactButton(
                     text = "저장 후 실행",
-                    leadingIcon = AppIcons.Play,
+                    leadingIcon = SolarIcons.Play,
                     isPrimary = true,
                     onClick = {
                         onCreatePreset(name, selectedMode, timing, parsedTags, true)

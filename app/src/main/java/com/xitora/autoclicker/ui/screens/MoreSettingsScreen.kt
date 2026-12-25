@@ -30,7 +30,7 @@ import com.xitora.autoclicker.model.BackupSnapshotMeta
 import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.components.AppUpdateUiState
 import com.xitora.autoclicker.ui.components.IrisCompactButton
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisDivider
@@ -38,7 +38,6 @@ import dev.irisui.content.IrisGroupedList
 import dev.irisui.content.IrisListIcon
 import dev.irisui.content.IrisListItem
 import dev.irisui.content.IrisSectionHeader
-import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.inputs.IrisSlider
@@ -353,7 +352,7 @@ fun MoreSettingsScreen(
                             IrisListItem(
                                 headline = "스냅샷 저장",
                                 supporting = "현재 설정과 프리셋을 로컬 스냅샷으로 저장",
-                                leading = { IrisListIcon(AppIcons.Database, colors.accent) },
+                                leading = { IrisListIcon(SolarIcons.Database, colors.accent) },
                                 showChevron = true,
                                 onClick = onCreateSnapshot,
                             )
@@ -361,7 +360,7 @@ fun MoreSettingsScreen(
                         item {
                             IrisListItem(
                                 headline = "JSON 파일 내보내기",
-                                leading = { IrisListIcon(AppIcons.Export, colors.accent) },
+                                leading = { IrisListIcon(SolarIcons.Export, colors.accent) },
                                 showChevron = true,
                                 onClick = {
                                     exportFileLauncher.launch(
@@ -373,7 +372,7 @@ fun MoreSettingsScreen(
                         item {
                             IrisListItem(
                                 headline = "JSON 파일 가져오기",
-                                leading = { IrisListIcon(AppIcons.Import, colors.accent) },
+                                leading = { IrisListIcon(SolarIcons.Import, colors.accent) },
                                 showChevron = true,
                                 onClick = { importFileLauncher.launch(arrayOf("application/json", "text/*")) },
                             )
@@ -381,7 +380,7 @@ fun MoreSettingsScreen(
                         item {
                             IrisListItem(
                                 headline = "백업 JSON 클립보드 복사",
-                                leading = { IrisListIcon(AppIcons.Copy, colors.contentSecondary) },
+                                leading = { IrisListIcon(SolarIcons.Copy, colors.contentSecondary) },
                                 showChevron = true,
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -394,7 +393,7 @@ fun MoreSettingsScreen(
                             IrisListItem(
                                 headline = "모든 데이터 초기화",
                                 supporting = "초기화 직전 자동 스냅샷이 저장됩니다.",
-                                leading = { IrisListIcon(IrisIcons.Trash, colors.destructive) },
+                                leading = { IrisListIcon(SolarIcons.Trash, colors.destructive) },
                                 onClick = { showResetConfirm = true },
                             )
                         }
@@ -459,7 +458,7 @@ fun MoreSettingsScreen(
                         item {
                             IrisListItem(
                                 headline = "오픈소스 라이선스",
-                                supporting = "Iris UI Kit (ColorOS 17) · ZXing · Jetpack Compose",
+                                supporting = "Iris UI Kit (ColorOS 17) · Solar Icons · ZXing · Jetpack Compose",
                                 showChevron = true,
                                 onClick = { showLicenseDialog = true },
                             )
@@ -484,6 +483,8 @@ fun MoreSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 LicenseRow("Iris UI Kit (ColorOS 17)", "Apache License 2.0", "Markus-Q/ColorOS-17-Jetpack-Compose")
+                IrisDivider()
+                LicenseRow("Solar Icons", "CC BY 4.0", "480-Design/Solar-Icon-Set")
                 IrisDivider()
                 LicenseRow("ZXing Core", "Apache License 2.0", "QR code matrix encoding")
                 IrisDivider()

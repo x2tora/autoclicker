@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.ui.components.IrisOdometerText
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.content.IrisCard
@@ -137,7 +137,7 @@ fun TouchTestScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         IrisIconTile(
-                            icon = AppIcons.Touch,
+                            icon = SolarIcons.Touch,
                             color = colors.accent,
                             size = 56.dp,
                             shape = IrisTheme.shapes.pill,
@@ -153,7 +153,7 @@ fun TouchTestScreen(
 
                 IrisSecondaryButton(
                     text = "카운터 초기화",
-                    leadingIcon = AppIcons.Refresh,
+                    leadingIcon = SolarIcons.Refresh,
                     onClick = {
                         tapCount = 0
                         lastTapMs = 0L

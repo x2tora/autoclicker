@@ -64,7 +64,7 @@ import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.components.QrShareDialog
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
@@ -73,7 +73,6 @@ import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisIcon
-import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
@@ -215,7 +214,7 @@ fun HomeScreen(
                     IrisSearchBar(
                         query = searchQuery,
                         onQueryChange = onSearchQueryChange,
-                        placeholder = "이름, 코드(AC-1234), #태그 검색",
+                        placeholder = "이름, 코드(SG-1234), #태그 검색",
                     )
                 }
             }
@@ -384,7 +383,7 @@ fun HomeScreen(
             item(key = "empty_presets") {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     IrisEmptyStateCard(
-                        icon = AppIcons.Presets,
+                        icon = SolarIcons.Presets,
                         title = if (activePresets.isEmpty()) "저장된 프리셋이 없습니다" else "조건에 맞는 프리셋이 없습니다",
                         description = if (activePresets.isEmpty()) {
                             "우측 하단 + 버튼으로 새 매크로를 빠르게 등록하거나 위 기본 워크스페이스를 바로 실행하세요."
@@ -448,7 +447,7 @@ fun HomeScreen(
                             )
                         }
                         IrisIcon(
-                            imageVector = IrisIcons.ChevronRight,
+                            imageVector = SolarIcons.ChevronRight,
                             contentDescription = null,
                             tint = colors.contentTertiary,
                             size = 18.dp,
@@ -689,7 +688,7 @@ private fun UrgentBriefingCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     IrisIconTile(
-                        icon = AppIcons.Warning,
+                        icon = SolarIcons.Warning,
                         color = semantic.warning,
                         size = 38.dp,
                         shape = IrisTheme.shapes.small,
@@ -776,7 +775,7 @@ private fun UrgentBriefingCard(
                     }
                     IrisCompactButton(
                         text = "실행",
-                        leadingIcon = AppIcons.Play,
+                        leadingIcon = SolarIcons.Play,
                         isPrimary = true,
                         onClick = onLaunchActiveOverlay,
                     )
@@ -818,9 +817,9 @@ fun modeVisual(mode: ClickMode): Pair<ImageVector, Color> {
     val colors = IrisTheme.colors
     val semantic = rememberAppSemanticColors()
     return when (mode) {
-        ClickMode.SINGLE -> AppIcons.SingleTarget to colors.accent
-        ClickMode.MULTI -> AppIcons.MultiTarget to semantic.warning
-        ClickMode.SCENARIO -> AppIcons.Scenario to semantic.success
+        ClickMode.SINGLE -> SolarIcons.SingleTarget to colors.accent
+        ClickMode.MULTI -> SolarIcons.MultiTarget to semantic.warning
+        ClickMode.SCENARIO -> SolarIcons.Scenario to semantic.success
     }
 }
 
@@ -890,7 +889,7 @@ private fun MacroPresetSwipeCard(
                     },
                 ) {
                     IrisIcon(
-                        imageVector = if (isRightSwipe) AppIcons.Pin else AppIcons.Archive,
+                        imageVector = if (isRightSwipe) SolarIcons.Pin else SolarIcons.Archive,
                         contentDescription = null,
                         tint = if (isRightSwipe) colors.accentText else semantic.warning,
                         size = 20.dp,
@@ -962,7 +961,7 @@ private fun MacroPresetSwipeCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             IrisIconTile(
-                icon = if (isSelected) IrisIcons.Check else modeIcon,
+                icon = if (isSelected) SolarIcons.Check else modeIcon,
                 color = if (isSelected) colors.accent else modeColor,
                 size = 42.dp,
                 shape = IrisTheme.shapes.small,
@@ -975,7 +974,7 @@ private fun MacroPresetSwipeCard(
                 ) {
                     if (preset.isPinned) {
                         IrisIcon(
-                            imageVector = AppIcons.Pin,
+                            imageVector = SolarIcons.Pin,
                             contentDescription = "고정됨",
                             tint = colors.accentText,
                             size = 13.dp,
@@ -1013,7 +1012,7 @@ private fun MacroPresetSwipeCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             IrisIcon(
-                                imageVector = AppIcons.Copy,
+                                imageVector = SolarIcons.Copy,
                                 contentDescription = "코드 복사",
                                 tint = colors.contentTertiary,
                                 size = 14.dp,
@@ -1075,23 +1074,23 @@ private fun MacroPresetSwipeCard(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     menu = {
-                        IrisMenuItem("코드 복사", onClick = onCopyCode, icon = AppIcons.Copy)
-                        IrisMenuItem("JSON 복사", onClick = onCopyJson, icon = AppIcons.Paste)
+                        IrisMenuItem("코드 복사", onClick = onCopyCode, icon = SolarIcons.Copy)
+                        IrisMenuItem("JSON 복사", onClick = onCopyJson, icon = SolarIcons.Paste)
                         IrisMenuItem(
                             if (preset.isPinned) "고정 해제" else "상단 고정",
                             onClick = onTogglePin,
-                            icon = AppIcons.Pin,
+                            icon = SolarIcons.Pin,
                         )
-                        IrisMenuItem("보관함으로 이동", onClick = onToggleArchive, icon = AppIcons.Archive)
+                        IrisMenuItem("보관함으로 이동", onClick = onToggleArchive, icon = SolarIcons.Archive)
                         IrisMenuDivider()
-                        IrisMenuItem("PNG 요약 카드 공유", onClick = onSharePngCard, icon = AppIcons.ImageCard)
-                        IrisMenuItem("QR 코드 공유", onClick = onShareQr, icon = AppIcons.QrCode)
+                        IrisMenuItem("PNG 요약 카드 공유", onClick = onSharePngCard, icon = SolarIcons.ImageCard)
+                        IrisMenuItem("QR 코드 공유", onClick = onShareQr, icon = SolarIcons.QrCode)
                         IrisMenuDivider()
-                        IrisMenuItem("삭제", onClick = onDelete, icon = IrisIcons.Trash, destructive = true)
+                        IrisMenuItem("삭제", onClick = onDelete, icon = SolarIcons.Trash, destructive = true)
                     },
                 ) {
                     IrisIconButton(
-                        icon = IrisIcons.More,
+                        icon = SolarIcons.More,
                         onClick = { menuOpen = true },
                         contentDescription = "더보기",
                         style = IconButtonStyle.Plain,

@@ -64,7 +64,7 @@ import com.xitora.autoclicker.model.ScenarioStepType
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.components.QrShareDialog
-import com.xitora.autoclicker.ui.icons.AppIcons
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
@@ -77,7 +77,6 @@ import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisListItem
 import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisIcon
-import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.inputs.IrisSwitch
@@ -130,9 +129,12 @@ fun MacroDetailScreen(
     val listState = rememberLazyListState()
 
     val isPreset = target is DetailTarget.Preset
-    val preset = if (target is DetailTarget.Preset) {
+    val livePreset = if (target is DetailTarget.Preset) {
         state.presets.firstOrNull { it.id == target.presetId }
     } else null
+    var cachedPreset by remember(target) { mutableStateOf(livePreset) }
+    if (livePreset != null) cachedPreset = livePreset
+    val preset = if (isPreset) (livePreset ?: cachedPreset) else null
 
     val effectiveMode = when {
         preset != null -> preset.mode
@@ -248,25 +250,25 @@ fun MacroDetailScreen(
                     menu = {
                         IrisMenuItem(
                             text = if (preset.isPinned) "고정 해제" else "상단 고정",
-                            icon = AppIcons.Pin,
+                            icon = SolarIcons.Pin,
                             onClick = { onTogglePin(preset.id) },
                         )
                         IrisMenuItem(
                             text = if (preset.isArchived) "보관 해제" else "보관함 이동",
-                            icon = AppIcons.Archive,
+                            icon = SolarIcons.Archive,
                             onClick = { onToggleArchive(preset.id) },
                         )
                         IrisMenuDivider()
                         IrisMenuItem(
                             text = "삭제",
-                            icon = IrisIcons.Trash,
+                            icon = SolarIcons.Trash,
                             destructive = true,
                             onClick = { showDeleteConfirm = true },
                         )
                     },
                 ) {
                     IrisIconButton(
-                        icon = IrisIcons.More,
+                        icon = SolarIcons.More,
                         onClick = { menuOpen = true },
                         contentDescription = "더보기",
                     )
@@ -343,7 +345,7 @@ fun MacroDetailScreen(
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 IrisIcon(
-                                                    imageVector = AppIcons.Copy,
+                                                    imageVector = SolarIcons.Copy,
                                                     contentDescription = "코드 복사",
                                                     tint = colors.contentTertiary,
                                                     size = 14.dp,
@@ -436,7 +438,7 @@ fun MacroDetailScreen(
                             ) {
                                 IrisCompactButton(
                                     text = "오버레이 실행",
-                                    leadingIcon = AppIcons.Play,
+                                    leadingIcon = SolarIcons.Play,
                                     isPrimary = true,
                                     onClick = {
                                         if (preset != null) onApplyPreset(preset)
@@ -446,7 +448,7 @@ fun MacroDetailScreen(
                                 )
                                 IrisCompactButton(
                                     text = "설정 편집",
-                                    leadingIcon = AppIcons.Edit,
+                                    leadingIcon = SolarIcons.Edit,
                                     onClick = { showEditTimingSheet = true },
                                     modifier = Modifier.weight(1f).height(46.dp),
                                 )
@@ -470,7 +472,7 @@ fun MacroDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 IrisIconTile(
-                                    icon = AppIcons.Warning,
+                                    icon = SolarIcons.Warning,
                                     color = semantic.warning,
                                     size = 38.dp,
                                     shape = IrisTheme.shapes.small,
@@ -544,7 +546,7 @@ fun MacroDetailScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         IrisIcon(
-                                            imageVector = if (st.ok) IrisIcons.Check else AppIcons.Warning,
+                                            imageVector = if (st.ok) SolarIcons.Check else SolarIcons.Warning,
                                             contentDescription = null,
                                             tint = when {
                                                 isSelected -> colors.onAccent
@@ -608,7 +610,7 @@ fun MacroDetailScreen(
                 ) {
                     IrisCompactButton(
                         text = "PNG 카드",
-                        leadingIcon = AppIcons.ImageCard,
+                        leadingIcon = SolarIcons.ImageCard,
                         onClick = {
                             val file = ShareCardGenerator.renderPresetSummaryPng(context, syntheticPreset, colors.isDark)
                             ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
@@ -617,13 +619,13 @@ fun MacroDetailScreen(
                     )
                     IrisCompactButton(
                         text = "QR 공유",
-                        leadingIcon = AppIcons.QrCode,
+                        leadingIcon = SolarIcons.QrCode,
                         onClick = { showQrDialog = true },
                         modifier = Modifier.weight(1f),
                     )
                     IrisCompactButton(
                         text = "JSON",
-                        leadingIcon = AppIcons.Copy,
+                        leadingIcon = SolarIcons.Copy,
                         onClick = {
                             val raw = if (preset != null) {
                                 onExportPresetJson(preset.id, true)
@@ -650,7 +652,7 @@ fun MacroDetailScreen(
                         trailing = {
                             IrisCompactButton(
                                 text = "타겟 추가",
-                                leadingIcon = IrisIcons.Plus,
+                                leadingIcon = SolarIcons.Plus,
                                 containerColor = semantic.accentSoft,
                                 contentColor = colors.accentText,
                                 onClick = onAddMultiTarget,
@@ -670,7 +672,7 @@ fun MacroDetailScreen(
                             trailing = if (effectiveTargets.size > 1) {
                                 {
                                     IrisIconButton(
-                                        icon = IrisIcons.Trash,
+                                        icon = SolarIcons.Trash,
                                         onClick = { onRemoveMultiTarget(pt.id) },
                                         contentDescription = "삭제",
                                         style = IconButtonStyle.Plain,
@@ -693,7 +695,7 @@ fun MacroDetailScreen(
                             {
                                 IrisCompactButton(
                                     text = "단계 추가",
-                                    leadingIcon = IrisIcons.Plus,
+                                    leadingIcon = SolarIcons.Plus,
                                     containerColor = semantic.accentSoft,
                                     contentColor = colors.accentText,
                                     onClick = { showAddStepSheet = true },
@@ -728,7 +730,7 @@ fun MacroDetailScreen(
                                     {
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                             IrisIconButton(
-                                                icon = if (step.enabled) AppIcons.CheckCircle else AppIcons.Stop,
+                                                icon = if (step.enabled) SolarIcons.CheckCircle else SolarIcons.Stop,
                                                 onClick = { onToggleScenarioStepEnabled(step.id) },
                                                 contentDescription = if (step.enabled) "비활성화" else "활성화",
                                                 style = IconButtonStyle.Plain,
@@ -737,7 +739,7 @@ fun MacroDetailScreen(
                                             )
                                             if (effectiveSteps.size > 1) {
                                                 IrisIconButton(
-                                                    icon = IrisIcons.Trash,
+                                                    icon = SolarIcons.Trash,
                                                     onClick = { onRemoveScenarioStep(step.id) },
                                                     contentDescription = "삭제",
                                                     style = IconButtonStyle.Plain,
@@ -1007,6 +1009,7 @@ private fun EditTimingBottomSheet(
     var durationStr by remember { mutableStateOf(initialTiming.durationValue.toString()) }
     var repeatIdx by remember { mutableIntStateOf(initialTiming.repeatMode.ordinal) }
     var repeatCountStr by remember { mutableStateOf(initialTiming.repeatCount.toString()) }
+    var repeatDurationStr by remember { mutableStateOf(initialTiming.repeatDurationValue.toString()) }
     var antiBot by remember { mutableStateOf(initialTiming.antiBotRandomEnabled) }
 
     LaunchedEffect(visible, initialName, initialTags, initialTiming) {
@@ -1017,6 +1020,7 @@ private fun EditTimingBottomSheet(
             durationStr = initialTiming.durationValue.toString()
             repeatIdx = initialTiming.repeatMode.ordinal
             repeatCountStr = initialTiming.repeatCount.toString()
+            repeatDurationStr = initialTiming.repeatDurationValue.toString()
             antiBot = initialTiming.antiBotRandomEnabled
         }
     }
@@ -1048,7 +1052,7 @@ private fun EditTimingBottomSheet(
                     onValueChange = { tagsRaw = it },
                     label = "태그 (쉼표 구분)",
                     placeholder = "예: 게임, 일일퀘스트",
-                    leadingIcon = AppIcons.Tag,
+                    leadingIcon = SolarIcons.Tag,
                 )
             }
 
@@ -1093,6 +1097,14 @@ private fun EditTimingBottomSheet(
                     placeholder = "예: 100",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
+            } else if (RepeatMode.entries[repeatIdx] == RepeatMode.DURATION) {
+                IrisTextField(
+                    value = repeatDurationStr,
+                    onValueChange = { repeatDurationStr = it.filter(Char::isDigit) },
+                    label = "실행 시간 (${initialTiming.repeatDurationUnit.symbol})",
+                    placeholder = "예: 5",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
             }
 
             IrisGroupedList(color = colors.surfaceElevated) {
@@ -1122,6 +1134,7 @@ private fun EditTimingBottomSheet(
                             durationValue = durationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.durationValue,
                             repeatMode = RepeatMode.entries[repeatIdx],
                             repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: initialTiming.repeatCount,
+                            repeatDurationValue = repeatDurationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.repeatDurationValue,
                             antiBotRandomEnabled = antiBot,
                         )
                         val parsedTags = tagsRaw.split(',', ' ')
