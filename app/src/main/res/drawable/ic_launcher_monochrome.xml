@@ -4,22 +4,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- 4 segmented reticle arcs -->
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M54,30C40.75,30 30,40.75 30,54C30,67.25 40.75,78 54,78C67.25,78 78,67.25 78,54C78,40.75 67.25,30 54,30ZM54,70C45.16,70 38,62.84 38,54C38,45.16 45.16,38 54,38C62.84,38 70,45.16 70,54C70,62.84 62.84,70 54,70Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M76.35,61.26 A23.50,23.50 0 0,1 61.26,76.35 L59.62,71.31 A18.20,18.20 0 0,0 71.31,59.62 Z" />
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M54,44C48.48,44 44,48.48 44,54C44,59.52 48.48,64 54,64C59.52,64 64,59.52 64,54C64,48.48 59.52,44 54,44Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.74,76.35 A23.50,23.50 0 0,1 31.65,61.26 L36.69,59.62 A18.20,18.20 0 0,0 48.38,71.31 Z" />
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M54,23C55.66,23 57,24.34 57,26V33C57,34.66 55.66,36 54,36C52.34,36 51,34.66 51,33V26C51,24.34 52.34,23 54,23Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M31.65,46.74 A23.50,23.50 0 0,1 46.74,31.65 L48.38,36.69 A18.20,18.20 0 0,0 36.69,48.38 Z" />
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M54,72C55.66,72 57,73.34 57,75V82C57,83.66 55.66,85 54,85C52.34,85 51,83.66 51,82V75C51,73.34 52.34,72 54,72Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M61.26,31.65 A23.50,23.50 0 0,1 76.35,46.74 L71.31,48.38 A18.20,18.20 0 0,0 59.62,36.69 Z" />
+    <!-- 4 cardinal diamond crosshair needles -->
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M23,54C23,52.34 24.34,51 26,51H33C34.66,51 36,52.34 36,54C36,55.66 34.66,57 33,57H26C24.34,57 23,55.66 23,54Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54.0,21.8 L50.5,29.5 L54.0,37.2 L57.5,29.5 Z" />
     <path
-        android:fillColor="#FF000000"
-        android:pathData="M72,54C72,52.34 73.34,51 75,51H82C83.66,51 85,52.34 85,54C85,55.66 83.66,57 82,57H75C73.34,57 72,55.66 72,54Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54.0,70.8 L50.5,78.5 L54.0,86.2 L57.5,78.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21.8,54.0 L29.5,50.5 L37.2,54.0 L29.5,57.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70.8,54.0 L78.5,50.5 L86.2,54.0 L78.5,57.5 Z" />
+    <!-- Center tap dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54.0,45.2 A8.8,8.8 0 1,0 54.0,62.8 A8.8,8.8 0 1,0 54.0,45.2 Z" />
 </vector>

@@ -1,27 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer soft reticle ring -->
+
+    <!-- Grounded ambient shadow matching Torabox visual atmosphere -->
     <path
-        android:fillColor="#66FFFFFF"
-        android:pathData="M54,28C39.64,28 28,39.64 28,54C28,68.36 39.64,80 54,80C68.36,80 80,68.36 80,54C80,39.64 68.36,28 54,28ZM54,71.5C44.34,71.5 36.5,63.66 36.5,54C36.5,44.34 44.34,36.5 54,36.5C63.66,36.5 71.5,44.34 71.5,54C71.5,63.66 63.66,71.5 54,71.5Z" />
-    <!-- Primary crosshair ticks + center tap dot -->
+        android:fillAlpha="0.20"
+        android:fillColor="#0B1F5C"
+        android:pathData="M54,90 C67.3,90 78,85.9 78,81 C78,76.1 67.3,72 54,72 C40.7,72 30,76.1 30,81 C30,85.9 40.7,90 54,90 Z" />
+
+    <!-- Subtle drop shadows behind reticle ring, diamonds, and core -->
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M76.75,63.46 A23.60,23.60 0 0,1 61.66,78.55 L60.02,73.51 A18.20,18.20 0 0,0 71.71,61.82 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M47.14,78.55 A23.60,23.60 0 0,1 32.05,63.46 L37.09,61.82 A18.20,18.20 0 0,0 48.78,73.51 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M32.05,48.94 A23.60,23.60 0 0,1 47.14,33.85 L48.78,38.89 A18.20,18.20 0 0,0 37.09,50.58 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M61.66,33.85 A23.60,23.60 0 0,1 76.75,48.94 L71.71,50.58 A18.20,18.20 0 0,0 60.02,38.89 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M54.4,24.0 L51.0,31.6 L54.4,39.2 L57.8,31.6 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M54.4,72.8 L51.0,80.4 L54.4,88.0 L57.8,80.4 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M22.4,56.0 L30.0,52.6 L37.6,56.0 L30.0,59.4 Z" />
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#0B1F5C"
+        android:pathData="M71.2,56.0 L78.8,52.6 L86.4,56.0 L78.8,59.4 Z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#0B1F5C"
+        android:pathData="M54.2,48.0 A8.4,8.4 0 1,0 54.2,64.8 A8.4,8.4 0 1,0 54.2,48.0 Z" />
+
+    <!-- Subtle vertical 3D extrusion under segmented reticle arcs -->
+    <path
+        android:fillColor="#A8CAFE"
+        android:pathData="M76.45,62.81 A23.60,23.60 0 0,1 61.36,77.90 L59.72,72.86 A18.20,18.20 0 0,0 71.41,61.17 Z" />
+    <path
+        android:fillColor="#A8CAFE"
+        android:pathData="M46.84,77.90 A23.60,23.60 0 0,1 31.75,62.81 L36.79,61.17 A18.20,18.20 0 0,0 48.48,72.86 Z" />
+    <path
+        android:fillColor="#B9D4FE"
+        android:pathData="M31.75,48.29 A23.60,23.60 0 0,1 46.84,33.20 L48.48,38.24 A18.20,18.20 0 0,0 36.79,49.93 Z" />
+    <path
+        android:fillColor="#B9D4FE"
+        android:pathData="M61.36,33.20 A23.60,23.60 0 0,1 76.45,48.29 L71.41,49.93 A18.20,18.20 0 0,0 59.72,38.24 Z" />
+
+    <!-- Segmented reticle arcs (top luminous white, bottom cool ice-white) -->
+    <path
+        android:fillColor="#E8F1FF"
+        android:pathData="M76.45,61.29 A23.60,23.60 0 0,1 61.29,76.45 L59.62,71.31 A18.20,18.20 0 0,0 71.31,59.62 Z" />
+    <path
+        android:fillColor="#E8F1FF"
+        android:pathData="M46.71,76.45 A23.60,23.60 0 0,1 31.55,61.29 L36.69,59.62 A18.20,18.20 0 0,0 48.38,71.31 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,43.5C48.2,43.5 43.5,48.2 43.5,54C43.5,59.8 48.2,64.5 54,64.5C59.8,64.5 64.5,59.8 64.5,54C64.5,48.2 59.8,43.5 54,43.5Z" />
+        android:pathData="M31.55,46.71 A23.60,23.60 0 0,1 46.71,31.55 L48.38,36.69 A18.20,18.20 0 0,0 36.69,48.38 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,22C55.93,22 57.5,23.57 57.5,25.5V33C57.5,34.93 55.93,36.5 54,36.5C52.07,36.5 50.5,34.93 50.5,33V25.5C50.5,23.57 52.07,22 54,22Z" />
+        android:pathData="M61.29,31.55 A23.60,23.60 0 0,1 76.45,46.71 L71.31,48.38 A18.20,18.20 0 0,0 59.62,36.69 Z" />
+
+    <!-- 4 cardinal faceted diamond crosshair needles -->
+    <path android:fillColor="#FFFFFF" android:pathData="M54.0,22.0 L50.6,29.6 L54.0,37.2 Z" />
+    <path android:fillColor="#D4E4FE" android:pathData="M54.0,22.0 L57.4,29.6 L54.0,37.2 Z" />
+    <path android:fillColor="#E8F1FF" android:pathData="M54.0,70.8 L50.6,78.4 L54.0,86.0 Z" />
+    <path android:fillColor="#B9D4FE" android:pathData="M54.0,70.8 L57.4,78.4 L54.0,86.0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M22.0,54.0 L29.6,50.6 L37.2,54.0 Z" />
+    <path android:fillColor="#B9D4FE" android:pathData="M22.0,54.0 L29.6,57.4 L37.2,54.0 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M70.8,54.0 L78.4,50.6 L86.0,54.0 Z" />
+    <path android:fillColor="#B9D4FE" android:pathData="M70.8,54.0 L78.4,57.4 L86.0,54.0 Z" />
+
+    <!-- Dimensional warm amber tap core (no egg collar, Torabox packing-tape accent harmony) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,71.5C55.93,71.5 57.5,73.07 57.5,75V82.5C57.5,84.43 55.93,86 54,86C52.07,86 50.5,84.43 50.5,82.5V75C50.5,73.07 52.07,71.5 54,71.5Z" />
+        android:fillColor="#D97706"
+        android:pathData="M54.0,47.05 A8.4,8.4 0 1,0 54.0,63.85 A8.4,8.4 0 1,0 54.0,47.05 Z" />
+    <path android:pathData="M54.0,45.6 A8.4,8.4 0 1,0 54.0,62.4 A8.4,8.4 0 1,0 54.0,45.6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="59.9"
+                android:endY="59.9"
+                android:startX="48.1"
+                android:startY="48.1"
+                android:type="linear">
+                <item android:color="#FDE68A" android:offset="0" />
+                <item android:color="#FBBF24" android:offset="0.38" />
+                <item android:color="#F59E0B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sleek curved highlight arc on upper-left rim of amber core -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M22,54C22,52.07 23.57,50.5 25.5,50.5H33C34.93,50.5 36.5,52.07 36.5,54C36.5,55.93 34.93,57.5 33,57.5H25.5C23.57,57.5 22,55.93 22,54Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M71.5,54C71.5,52.07 73.07,50.5 75,50.5H82.5C84.43,50.5 86,52.07 86,54C86,55.93 84.43,57.5 82.5,57.5H75C73.07,57.5 71.5,55.93 71.5,54Z" />
+        android:fillColor="#00000000"
+        android:pathData="M49.1,51.7 A5.4,5.4 0 0,1 54.75,48.65"
+        android:strokeAlpha="0.82"
+        android:strokeColor="#FFFBEB"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.15" />
 </vector>
