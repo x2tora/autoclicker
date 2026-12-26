@@ -23,6 +23,7 @@ import dev.irisui.core.IrisColors
 import dev.irisui.core.IrisTypography
 import dev.irisui.core.SmoothPillShape
 import dev.irisui.core.SmoothRoundedCornerShape
+import dev.irisui.core.irisDarkColors
 
 /**
  * 5-tier surface palette + Aquamorphic hairline rims + semantic & shimmer tokens.
@@ -173,13 +174,13 @@ class IrisPhysicsTokens(
                 scaleOut(targetScale = 0.985f, animationSpec = smoothFloat))
 }
 
-internal val LocalIrisSurfaces = staticCompositionLocalOf<IrisSurfacePalette> {
-    error("IrisSurfacePalette not provided. Wrap content in AutoClickerIrisTheme.")
+internal val LocalIrisSurfaces = staticCompositionLocalOf {
+    irisSurfacePaletteFrom(irisDarkColors())
 }
 internal val LocalIrisShapes = staticCompositionLocalOf { IrisShapeTokens() }
 internal val LocalIrisSpacing = staticCompositionLocalOf { IrisSpacingTokens() }
-internal val LocalIrisType = staticCompositionLocalOf<IrisTypeTokens> {
-    error("IrisTypeTokens not provided. Wrap content in AutoClickerIrisTheme.")
+internal val LocalIrisType = staticCompositionLocalOf {
+    irisTypeTokensFrom(IrisTypography())
 }
 internal val LocalIrisMotion = staticCompositionLocalOf { IrisPhysicsTokens() }
 

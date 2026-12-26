@@ -19,7 +19,7 @@ import com.xitora.autoclicker.ui.theme.iris.LocalIrisSurfaces
 import com.xitora.autoclicker.ui.theme.iris.LocalIrisType
 import com.xitora.autoclicker.ui.theme.iris.irisSurfacePaletteFrom
 import com.xitora.autoclicker.ui.theme.iris.irisTypeTokensFrom
-import dev.irisui.core.IrisTheme
+import dev.irisui.core.IrisTypography
 import dev.irisui.core.irisDarkColors
 import dev.irisui.core.irisLightColors
 import dev.irisui.ui.IrisApp
@@ -71,21 +71,23 @@ fun AutoClickerIrisTheme(
     val shapes = remember { IrisShapeTokens() }
     val spacing = remember { IrisSpacingTokens() }
     val motion = remember { IrisPhysicsTokens() }
+    val irisColors = remember(useDark) { if (useDark) irisDarkColors() else irisLightColors() }
+    val irisTypography = remember { IrisTypography() }
+    val surfaces = remember(irisColors) { irisSurfacePaletteFrom(irisColors) }
+    val type = remember(irisTypography) { irisTypeTokensFrom(irisTypography) }
 
-    IrisApp(
-        darkTheme = useDark,
-        colors = if (useDark) irisDarkColors() else irisLightColors(),
+    // Provide IrisDesign locals ABOVE IrisApp so OverlayHostLayer (sheets, dialogs, menus)
+    // receives the same light/dark tokens as screen content.
+    CompositionLocalProvider(
+        LocalIrisSurfaces provides surfaces,
+        LocalIrisShapes provides shapes,
+        LocalIrisSpacing provides spacing,
+        LocalIrisType provides type,
+        LocalIrisMotion provides motion,
     ) {
-        val irisColors = IrisTheme.colors
-        val irisTypography = IrisTheme.typography
-        val surfaces = remember(irisColors) { irisSurfacePaletteFrom(irisColors) }
-        val type = remember(irisTypography) { irisTypeTokensFrom(irisTypography) }
-        CompositionLocalProvider(
-            LocalIrisSurfaces provides surfaces,
-            LocalIrisShapes provides shapes,
-            LocalIrisSpacing provides spacing,
-            LocalIrisType provides type,
-            LocalIrisMotion provides motion,
+        IrisApp(
+            darkTheme = useDark,
+            colors = irisColors,
             content = content,
         )
     }
