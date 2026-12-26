@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -31,10 +33,12 @@ import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.components.AppUpdateUiState
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisHairlineDivider
+import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
+import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.IrisShimmerSkeleton
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
-import dev.irisui.content.IrisCard
-import dev.irisui.content.IrisDivider
-import dev.irisui.content.IrisGroupedList
 import dev.irisui.content.IrisListIcon
 import dev.irisui.content.IrisListItem
 import dev.irisui.content.IrisSectionHeader
@@ -77,6 +81,7 @@ fun MoreSettingsScreen(
 ) {
     val context = LocalContext.current
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
     val settings = state.settings
@@ -135,13 +140,13 @@ fun MoreSettingsScreen(
 
             // 1) Theme
             item(key = "section_theme") {
-                IrisSectionHeader("화면 및 테마", topPadding = 10.dp)
+                IrisSectionHeader("화면 및 테마", topPadding = spacing.sm)
             }
             item(key = "card_theme") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            IrisText(text = "테마 모드", style = IrisTheme.typography.headline)
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHeroCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            IrisText(text = "테마 모드", style = IrisDesign.type.headline)
                             IrisSegmentedTabs(
                                 options = listOf("시스템", "라이트", "다크"),
                                 selectedIndex = settings.themeOption.ordinal,
@@ -149,7 +154,7 @@ fun MoreSettingsScreen(
                             )
                             IrisText(
                                 text = "다크 모드는 ColorOS 17 순수 블랙 배경을 사용합니다.",
-                                style = IrisTheme.typography.caption,
+                                style = IrisDesign.type.caption,
                                 color = colors.contentSecondary,
                             )
                         }
@@ -162,24 +167,24 @@ fun MoreSettingsScreen(
                 IrisSectionHeader("오버레이 표시")
             }
             item(key = "group_overlay") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisGroupedList {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHairlineGroup {
                         item {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    IrisText("타겟 크기", style = IrisTheme.typography.body)
+                                    IrisText("타겟 크기", style = IrisDesign.type.body)
                                     IrisText(
                                         "${settings.targetSizeDp}dp",
-                                        style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        style = IrisDesign.type.numericBodySmall,
                                         color = colors.accentText,
                                     )
                                 }
@@ -194,18 +199,18 @@ fun MoreSettingsScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    IrisText("타겟 투명도", style = IrisTheme.typography.body)
+                                    IrisText("타겟 투명도", style = IrisDesign.type.body)
                                     IrisText(
                                         "${settings.targetOpacityPercent}%",
-                                        style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        style = IrisDesign.type.numericBodySmall,
                                         color = colors.accentText,
                                     )
                                 }
@@ -249,8 +254,8 @@ fun MoreSettingsScreen(
                 IrisSectionHeader("안전 및 제어")
             }
             item(key = "group_safety") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisGroupedList {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHairlineGroup {
                         item {
                             IrisListItem(
                                 headline = "실행 중 화면 켜짐 유지",
@@ -346,8 +351,8 @@ fun MoreSettingsScreen(
                 IrisSectionHeader("데이터 · 백업")
             }
             item(key = "group_data") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisGroupedList(dividerStart = 56.dp) {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHairlineGroup(dividerStart = 56.dp) {
                         item {
                             IrisListItem(
                                 headline = "스냅샷 저장",
@@ -406,8 +411,8 @@ fun MoreSettingsScreen(
                 IrisSectionHeader("자동 스냅샷 (최근 7개)")
             }
             item(key = "group_snapshots") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisGroupedList {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHairlineGroup {
                         if (snapshots.isEmpty()) {
                             item {
                                 IrisListItem(
@@ -445,13 +450,22 @@ fun MoreSettingsScreen(
                 IrisSectionHeader("앱 정보")
             }
             item(key = "group_about") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                    IrisGroupedList {
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.md)) {
+                    IrisHairlineGroup {
                         item {
                             IrisListItem(
                                 headline = "버전 v${BuildConfig.VERSION_NAME}",
-                                supporting = updateUiState.lastStatusNote ?: "탭하여 최신 업데이트 확인",
-                                showChevron = true,
+                                supporting = if (updateUiState.isChecking) "최신 버전 확인 중..."
+                                else updateUiState.lastStatusNote ?: "탭하여 최신 업데이트 확인",
+                                trailing = if (updateUiState.isChecking) {
+                                    {
+                                        IrisShimmerSkeleton(
+                                            modifier = Modifier.width(56.dp).height(16.dp),
+                                            shape = IrisDesign.shapes.pill,
+                                        )
+                                    }
+                                } else null,
+                                showChevron = !updateUiState.isChecking,
                                 onClick = onCheckUpdate,
                             )
                         }
@@ -479,15 +493,15 @@ fun MoreSettingsScreen(
         onConfirm = { showLicenseDialog = false },
         content = {
             Column(
-                modifier = Modifier.padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 LicenseRow("Iris UI Kit (ColorOS 17)", "Apache License 2.0", "Markus-Q/ColorOS-17-Jetpack-Compose")
-                IrisDivider()
+                IrisHairlineDivider()
                 LicenseRow("Solar Icons", "CC BY 4.0", "480-Design/Solar-Icon-Set")
-                IrisDivider()
+                IrisHairlineDivider()
                 LicenseRow("ZXing Core", "Apache License 2.0", "QR code matrix encoding")
-                IrisDivider()
+                IrisHairlineDivider()
                 LicenseRow("Jetpack Compose & Kotlinx", "Apache License 2.0", "Google / JetBrains")
             }
         },

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.touchMotion
@@ -72,7 +73,7 @@ fun IrisChip(
                 .height(32.dp)
                 .clip(IrisTheme.shapes.pill)
                 .background(fill)
-                .irisClickable(onClick, enabled)
+                .irisClickable(onClick, enabled, haptic = IrisHaptic.Tick)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {

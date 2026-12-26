@@ -2,7 +2,6 @@ package com.xitora.autoclicker.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -40,15 +39,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.tabular
 import dev.irisui.buttons.IrisSecondaryButton
-import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisIconTile
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.buttonRim
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
@@ -68,28 +69,27 @@ fun IrisStatusPill(
     modifier: Modifier = Modifier,
     dotColor: Color? = null,
 ) {
+    val spacing = IrisDesign.spacing
+    val pillShape = IrisDesign.shapes.pill
     Row(
         modifier = modifier
-            .clip(IrisTheme.shapes.pill)
+            .clip(pillShape)
             .background(containerColor)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = spacing.xs, vertical = spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
     ) {
         if (dotColor != null) {
             Box(
                 modifier = Modifier
-                    .size(5.dp)
-                    .clip(IrisTheme.shapes.pill)
+                    .size(6.dp)
+                    .clip(pillShape)
                     .background(dotColor),
             )
         }
         IrisText(
             text = text,
-            style = IrisTheme.typography.caption.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum",
-            ),
+            style = IrisDesign.type.numericCaption.copy(fontWeight = FontWeight.SemiBold),
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -113,7 +113,9 @@ fun IrisCompactButton(
     contentColor: Color = if (isPrimary) IrisTheme.colors.onAccent else IrisTheme.colors.content,
     enabled: Boolean = true,
 ) {
-    val shape = IrisTheme.shapes.pill
+    val shape = IrisDesign.shapes.pill
+    val spacing = IrisDesign.spacing
+    val onAccent = IrisTheme.colors.onAccent
     val rimStrength = when {
         isPrimary -> 0.30f
         IrisTheme.colors.isDark -> 0.14f
@@ -124,7 +126,7 @@ fun IrisCompactButton(
     val bgModifier = if (isPrimary) {
         Modifier.background(
             Brush.verticalGradient(
-                listOf(lerp(containerColor, Color.White, 0.04f), lerp(containerColor, Color.White, 0.14f)),
+                listOf(lerp(containerColor, onAccent, 0.04f), lerp(containerColor, onAccent, 0.14f)),
             ),
         )
     } else {
@@ -140,13 +142,13 @@ fun IrisCompactButton(
             .then(bgModifier)
             .buttonRim(shape, rimStrength)
             .touchGlow(strength = glowStrength, enabled = enabled)
-            .irisClickable(onClick, enabled = enabled)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .irisClickable(onClick, enabled = enabled, haptic = IrisHaptic.Tap)
+            .padding(horizontal = spacing.sm, vertical = spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
         ) {
             if (leadingIcon != null) {
                 IrisIcon(leadingIcon, null, tint = contentColor, size = 16.dp)
@@ -172,7 +174,7 @@ fun IrisOdometerText(
     style: TextStyle = IrisTheme.typography.numeric,
     color: Color = IrisTheme.colors.content,
 ) {
-    val resolvedStyle = style.copy(fontFeatureSettings = "tnum")
+    val resolvedStyle = style.tabular()
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -239,34 +241,37 @@ fun IrisToastBanner(
     var lastRendered by remember { mutableStateOf("") }
     if (activeMessage != null) lastRendered = activeMessage
 
-    val shape = IrisTheme.shapes.pill
+    val shape = IrisDesign.shapes.pill
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
 
     AnimatedVisibility(
         visible = activeMessage != null,
-        enter = slideInVertically(animationSpec = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 380f)) { it / 2 } + fadeIn(),
+        enter = slideInVertically(animationSpec = motion.smoothIntOffset) { it / 2 } + fadeIn(),
         exit = slideOutVertically { it / 2 } + fadeOut(),
         modifier = modifier,
     ) {
         Box(
             modifier = Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = spacing.xl)
                 .widthIn(max = 360.dp)
                 .softShadow(
                     shape = shape,
                     blur = 18.dp,
-                    color = Color.Black.copy(alpha = if (colors.isDark) 0.45f else 0.16f),
+                    color = surfaces.shadowAmbient,
                     offsetY = 4.dp,
                 )
                 .glass(shape, GlassDefaults.popup())
                 .clip(shape)
                 .irisClickable(onClick = { state.dismiss() }, haptic = null)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = spacing.lg, vertical = spacing.sm),
             contentAlignment = Alignment.Center,
         ) {
             IrisText(
                 text = lastRendered,
-                style = IrisTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                style = IrisDesign.type.bodySmall.copy(fontWeight = FontWeight.Medium),
                 color = colors.content,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -289,35 +294,36 @@ fun IrisEmptyStateCard(
     onAction: (() -> Unit)? = null,
 ) {
     val colors = IrisTheme.colors
-    IrisCard(modifier = modifier.fillMaxWidth()) {
+    val spacing = IrisDesign.spacing
+    IrisContainerCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 20.dp),
+                .padding(horizontal = spacing.sm, vertical = spacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             IrisIconTile(
                 icon = icon,
                 color = colors.contentTertiary,
                 size = 52.dp,
-                shape = IrisTheme.shapes.field,
+                shape = IrisDesign.shapes.sm,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(spacing.md))
             IrisText(
                 text = title,
-                style = IrisTheme.typography.headline,
+                style = IrisDesign.type.headline,
                 color = colors.content,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(spacing.xs))
             IrisText(
                 text = description,
-                style = IrisTheme.typography.bodySmall,
+                style = IrisDesign.type.bodySmall,
                 color = colors.contentSecondary,
                 textAlign = TextAlign.Center,
             )
             if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(spacing.md))
                 IrisSecondaryButton(text = actionLabel, onClick = onAction)
             }
         }

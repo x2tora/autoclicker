@@ -1,10 +1,10 @@
 package com.xitora.autoclicker.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,15 +49,21 @@ import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisHairlineDivider
+import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
+import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
-import dev.irisui.content.IrisCard
-import dev.irisui.content.IrisDivider
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.inputs.IrisProgressBar
 import dev.irisui.inputs.IrisSearchBar
 import dev.irisui.navigation.IrisChip
@@ -89,6 +95,8 @@ fun HistoryReportScreen(
     onDeleteRun: (String) -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
     val semantic = rememberAppSemanticColors()
 
     var searchQuery by remember { mutableStateOf("") }
@@ -138,7 +146,7 @@ fun HistoryReportScreen(
         }
 
         item(key = "mode_tabs") {
-            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+            Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.md)) {
                 IrisSegmentedTabs(
                     options = listOf("기록", "월별 리포트"),
                     selectedIndex = modeTab,
@@ -153,12 +161,12 @@ fun HistoryReportScreen(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     placeholder = "매크로명, 모드, 날짜, 종료사유 검색",
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = spacing.md),
                 )
             }
             item(key = "history_filters") {
-                Box(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
-                    IrisChipRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
+                Box(Modifier.padding(top = spacing.sm, bottom = spacing.xs)) {
+                    IrisChipRow(contentPadding = PaddingValues(horizontal = spacing.md)) {
                         HistorySubFilter.entries.forEach { f ->
                             item(key = f.name) {
                                 val cnt = when (f) {
@@ -179,55 +187,61 @@ fun HistoryReportScreen(
 
             if (subFilter != HistorySubFilter.RUNS && archivedPresets.isNotEmpty()) {
                 item(key = "archived_hdr") {
-                    IrisSectionHeader("보관된 매크로 (${archivedPresets.size})", topPadding = 16.dp)
+                    IrisSectionHeader("보관된 매크로 (${archivedPresets.size})", topPadding = spacing.md)
                 }
-                items(archivedPresets, key = { "arch_${it.id}" }) { preset ->
+                itemsIndexed(archivedPresets, key = { _, it -> "arch_${it.id}" }) { idx, preset ->
                     val (icon, tileColor) = modeVisual(preset.mode)
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
-                        IrisCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(14.dp),
-                        ) {
-                            Row(
+                    Box(
+                        Modifier
+                            .animateItem(placementSpec = motion.smoothIntOffset)
+                            .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                    ) {
+                        IrisStaggeredItem(index = idx) {
+                            IrisContainerCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(spacing.md),
                             ) {
-                                IrisIconTile(icon = icon, color = tileColor, size = 38.dp, shape = IrisTheme.shapes.small)
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    IrisText(
-                                        text = preset.name,
-                                        style = IrisTheme.typography.headline,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    IrisText(
-                                        text = "${preset.shortCode} · ${preset.mode.shortLabel}",
-                                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.contentTertiary,
-                                    )
-                                }
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                 ) {
-                                    IrisCompactButton(
-                                        text = "복원",
-                                        containerColor = semantic.accentSoft,
-                                        contentColor = colors.accentText,
-                                        onClick = { onRestoreArchived(preset.id) },
-                                    )
-                                    IrisIconButton(
-                                        icon = SolarIcons.Trash,
-                                        onClick = {
-                                            deleteTarget = preset
-                                            showDeleteDialog = true
-                                        },
-                                        contentDescription = "삭제",
-                                        style = IconButtonStyle.Plain,
-                                        size = 34.dp,
-                                        tint = colors.destructive,
-                                    )
+                                    IrisIconTile(icon = icon, color = tileColor, size = 40.dp, shape = IrisDesign.shapes.xs)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                                        IrisText(
+                                            text = preset.name,
+                                            style = IrisDesign.type.headline,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        IrisText(
+                                            text = "${preset.shortCode} · ${preset.mode.shortLabel}",
+                                            style = IrisDesign.type.numericCaption,
+                                            color = colors.contentTertiary,
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+                                    ) {
+                                        IrisCompactButton(
+                                            text = "복원",
+                                            containerColor = semantic.accentSoft,
+                                            contentColor = colors.accentText,
+                                            onClick = { onRestoreArchived(preset.id) },
+                                        )
+                                        IrisIconButton(
+                                            icon = SolarIcons.Trash,
+                                            onClick = {
+                                                deleteTarget = preset
+                                                showDeleteDialog = true
+                                            },
+                                            contentDescription = "삭제",
+                                            style = IconButtonStyle.Plain,
+                                            size = 36.dp,
+                                            tint = colors.destructive,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -238,7 +252,7 @@ fun HistoryReportScreen(
             if (subFilter != HistorySubFilter.ARCHIVED) {
                 if (groupedRuns.isEmpty() && (subFilter == HistorySubFilter.RUNS || archivedPresets.isEmpty())) {
                     item(key = "history_empty") {
-                        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                        Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
                             IrisEmptyStateCard(
                                 icon = SolarIcons.HistoryFilled,
                                 title = "실행 기록이 없습니다",
@@ -247,11 +261,12 @@ fun HistoryReportScreen(
                         }
                     }
                 } else {
+                    var runningIndex = 0
                     groupedRuns.forEach { (dateKey, runs) ->
                         item(key = "date_hdr_$dateKey") {
                             IrisSectionHeader(
                                 text = ReportCalculator.formatDateHeader(dateKey),
-                                topPadding = 18.dp,
+                                topPadding = spacing.lg,
                                 trailing = {
                                     IrisStatusPill(
                                         text = "${runs.size}건",
@@ -261,9 +276,17 @@ fun HistoryReportScreen(
                                 },
                             )
                         }
-                        items(runs, key = { it.id }) { run ->
-                            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
-                                ExecutionRunRowCard(run = run, onDelete = { onDeleteRun(run.id) })
+                        val groupOffset = runningIndex
+                        runningIndex += runs.size
+                        itemsIndexed(runs, key = { _, it -> it.id }) { idx, run ->
+                            Box(
+                                Modifier
+                                    .animateItem(placementSpec = motion.smoothIntOffset)
+                                    .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                            ) {
+                                IrisStaggeredItem(index = groupOffset + idx) {
+                                    ExecutionRunRowCard(run = run, onDelete = { onDeleteRun(run.id) })
+                                }
                             }
                         }
                     }
@@ -272,10 +295,10 @@ fun HistoryReportScreen(
         } else {
             // === 월별 리포트 모드 ===
             item(key = "month_nav") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisCard(
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHeroCard(
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = spacing.sm, vertical = spacing.xs),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -293,10 +316,7 @@ fun HistoryReportScreen(
                             )
                             IrisText(
                                 text = selectedMonth.label(),
-                                style = IrisTheme.typography.title.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                ),
+                                style = IrisDesign.type.numericTitle.copy(fontWeight = FontWeight.SemiBold),
                             )
                             IrisIconButton(
                                 icon = SolarIcons.ChevronRight,
@@ -316,8 +336,8 @@ fun HistoryReportScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(start = spacing.md, end = spacing.md, top = spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
                     ReportKpiTile("총 실행", "${reportSummary.totalRuns}회", colors.accentText, Modifier.weight(1f))
                     ReportKpiTile(
@@ -336,7 +356,7 @@ fun HistoryReportScreen(
             }
 
             item(key = "calendar_card") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
                     MonthlyCalendarDrilldownCard(
                         month = selectedMonth,
                         runsByDateKey = reportSummary.runsByDateKey,
@@ -349,7 +369,7 @@ fun HistoryReportScreen(
             }
 
             item(key = "six_month_chart") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
                     SixMonthBarChartCard(
                         series = sixMonthSeries,
                         selectedMonth = selectedMonth,
@@ -362,65 +382,71 @@ fun HistoryReportScreen(
             }
 
             item(key = "insights_card") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth()) {
-                        IrisText(text = "모드 · 매크로 인사이트", style = IrisTheme.typography.headline)
-                        Spacer(Modifier.height(14.dp))
-                        if (reportSummary.modeBreakdown.isEmpty()) {
-                            IrisText(
-                                text = "이달 실행 데이터가 아직 없습니다.",
-                                style = IrisTheme.typography.bodySmall,
-                                color = colors.contentSecondary,
-                            )
-                        } else {
-                            val total = reportSummary.totalRuns.coerceAtLeast(1)
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                reportSummary.modeBreakdown.forEach { (mode, count) ->
-                                    val ratio = (count.toFloat() / total).coerceIn(0f, 1f)
-                                    val (_, modeColor) = modeVisual(mode)
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            IrisText(text = mode.label, style = IrisTheme.typography.body)
-                                            IrisText(
-                                                text = "${count}회 (${(ratio * 100).toInt()}%)",
-                                                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.contentSecondary,
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
+                    IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
+                        IrisText(text = "모드 · 매크로 인사이트", style = IrisDesign.type.headline)
+                        Spacer(Modifier.height(spacing.md))
+                        AnimatedContent(
+                            targetState = selectedMonth,
+                            transitionSpec = { motion.stateTransition() },
+                            label = "monthInsights",
+                        ) { _ ->
+                            if (reportSummary.modeBreakdown.isEmpty()) {
+                                IrisText(
+                                    text = "이달 실행 데이터가 아직 없습니다.",
+                                    style = IrisDesign.type.bodySmall,
+                                    color = colors.contentSecondary,
+                                )
+                            } else {
+                                val total = reportSummary.totalRuns.coerceAtLeast(1)
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                                    reportSummary.modeBreakdown.forEach { (mode, count) ->
+                                        val ratio = (count.toFloat() / total).coerceIn(0f, 1f)
+                                        val (_, modeColor) = modeVisual(mode)
+                                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                IrisText(text = mode.label, style = IrisDesign.type.body)
+                                                IrisText(
+                                                    text = "${count}회 (${(ratio * 100).toInt()}%)",
+                                                    style = IrisDesign.type.numericCaption,
+                                                    color = colors.contentSecondary,
+                                                )
+                                            }
+                                            IrisProgressBar(
+                                                progress = ratio.coerceIn(0.02f, 1f),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = modeColor,
                                             )
                                         }
-                                        IrisProgressBar(
-                                            progress = ratio.coerceIn(0.02f, 1f),
-                                            modifier = Modifier.fillMaxWidth(),
-                                            color = modeColor,
-                                        )
                                     }
-                                }
-                                if (reportSummary.topPresets.isNotEmpty()) {
-                                    IrisDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    IrisText(
-                                        text = "자주 실행한 매크로",
-                                        style = IrisTheme.typography.sectionHeader,
-                                        color = colors.contentSecondary,
-                                    )
-                                    reportSummary.topPresets.forEach { (name, count) ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            IrisText(
-                                                text = name,
-                                                style = IrisTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            IrisText(
-                                                text = "${count}회",
-                                                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.contentSecondary,
-                                            )
+                                    if (reportSummary.topPresets.isNotEmpty()) {
+                                        IrisHairlineDivider(modifier = Modifier.padding(vertical = spacing.xxs))
+                                        IrisText(
+                                            text = "자주 실행한 매크로",
+                                            style = IrisDesign.type.sectionHeader,
+                                            color = colors.contentSecondary,
+                                        )
+                                        reportSummary.topPresets.forEach { (name, count) ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                IrisText(
+                                                    text = name,
+                                                    style = IrisDesign.type.bodySmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                IrisText(
+                                                    text = "${count}회",
+                                                    style = IrisDesign.type.numericCaption,
+                                                    color = colors.contentSecondary,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -453,33 +479,34 @@ private fun ExecutionRunRowCard(
     onDelete: () -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
     val (icon, tileColor) = modeVisual(run.mode)
-    IrisCard(
+    IrisContainerCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(spacing.md),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            IrisIconTile(icon = icon, color = tileColor, size = 38.dp, shape = IrisTheme.shapes.small)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            IrisIconTile(icon = icon, color = tileColor, size = 40.dp, shape = IrisDesign.shapes.xs)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 IrisText(
                     text = run.presetName,
-                    style = IrisTheme.typography.headline,
+                    style = IrisDesign.type.headline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 IrisText(
                     text = "${ReportCalculator.formatTime(run.startedAtMs)} · ${ReportCalculator.formatCompactNumber(run.totalClicks)}회 · ${ReportCalculator.formatDuration(run.durationMs)}",
-                    style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                    style = IrisDesign.type.numericCaption,
                     color = colors.contentSecondary,
                     maxLines = 1,
                 )
                 IrisText(
                     text = run.stopReason,
-                    style = IrisTheme.typography.caption,
+                    style = IrisDesign.type.caption,
                     color = colors.contentTertiary,
                     maxLines = 1,
                 )
@@ -489,7 +516,7 @@ private fun ExecutionRunRowCard(
                 onClick = onDelete,
                 contentDescription = "기록 삭제",
                 style = IconButtonStyle.Plain,
-                size = 34.dp,
+                size = 36.dp,
                 tint = colors.contentTertiary,
             )
         }
@@ -504,20 +531,21 @@ private fun ReportKpiTile(
     modifier: Modifier = Modifier,
 ) {
     val colors = IrisTheme.colors
-    IrisCard(
+    val spacing = IrisDesign.spacing
+    IrisContainerCard(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(spacing.sm),
     ) {
         IrisText(
             text = label,
-            style = IrisTheme.typography.caption,
+            style = IrisDesign.type.caption,
             color = colors.contentSecondary,
             maxLines = 1,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(spacing.xs))
         IrisOdometerText(
             text = value,
-            style = IrisTheme.typography.headline.copy(fontWeight = FontWeight.Bold),
+            style = IrisDesign.type.numericHeadline.copy(fontWeight = FontWeight.Bold),
             color = accent,
         )
     }
@@ -531,6 +559,8 @@ private fun MonthlyCalendarDrilldownCard(
     onSelectDate: (String) -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
     val semantic = rememberAppSemanticColors()
     val weeks = remember(month) {
         val cal = Calendar.getInstance()
@@ -544,27 +574,27 @@ private fun MonthlyCalendarDrilldownCard(
     }
     val dayHeaders = listOf("일", "월", "화", "수", "목", "금", "토")
 
-    IrisCard(
-        modifier = Modifier.fillMaxWidth().animateContentSize(),
-        contentPadding = PaddingValues(14.dp),
+    IrisContainerCard(
+        modifier = Modifier.fillMaxWidth().animateContentSize(motion.smoothIntSize),
+        contentPadding = PaddingValues(spacing.md),
     ) {
-        IrisText(text = "일자별 실행 캘린더", style = IrisTheme.typography.headline)
-        Spacer(Modifier.height(10.dp))
+        IrisText(text = "일자별 실행 캘린더", style = IrisDesign.type.headline)
+        Spacer(Modifier.height(spacing.sm))
 
         Row(modifier = Modifier.fillMaxWidth()) {
             dayHeaders.forEach { d ->
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     IrisText(
                         text = d,
-                        style = IrisTheme.typography.caption,
+                        style = IrisDesign.type.caption,
                         color = if (d == "일") colors.destructive.copy(alpha = 0.85f) else colors.contentTertiary,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(spacing.xs))
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             weeks.forEach { week ->
                 Row(modifier = Modifier.fillMaxWidth()) {
                     week.forEach { day ->
@@ -579,23 +609,27 @@ private fun MonthlyCalendarDrilldownCard(
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .padding(2.dp)
-                                    .clip(IrisTheme.shapes.small)
+                                    .irisPressable(
+                                        onClick = { onSelectDate(dateKey) },
+                                        shape = IrisDesign.shapes.xs,
+                                        pressedScale = 0.92f,
+                                        haptic = IrisHaptic.Selection,
+                                    )
+                                    .clip(IrisDesign.shapes.xs)
                                     .background(
                                         when {
                                             isSelected -> colors.accent
                                             dayRuns.isNotEmpty() -> semantic.accentSoft
                                             else -> Color.Transparent
                                         },
-                                    )
-                                    .clickable { onSelectDate(dateKey) },
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     IrisText(
                                         text = day.toString(),
-                                        style = IrisTheme.typography.caption.copy(
+                                        style = IrisDesign.type.numericCaption.copy(
                                             fontWeight = if (dayRuns.isNotEmpty() || isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            fontFeatureSettings = "tnum",
                                         ),
                                         color = when {
                                             isSelected -> colors.onAccent
@@ -608,7 +642,7 @@ private fun MonthlyCalendarDrilldownCard(
                                             modifier = Modifier
                                                 .padding(top = 2.dp)
                                                 .size(4.dp)
-                                                .clip(CircleShape)
+                                                .clip(IrisDesign.shapes.pill)
                                                 .background(if (isSelected) colors.onAccent else colors.accent),
                                         )
                                     }
@@ -620,46 +654,52 @@ private fun MonthlyCalendarDrilldownCard(
             }
         }
 
-        AnimatedVisibility(visible = selectedDateKey != null) {
-            val runs = selectedDateKey?.let { runsByDateKey[it] }.orEmpty()
-            Column(
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .fillMaxWidth()
-                    .clip(IrisTheme.shapes.small)
-                    .background(colors.surfaceVariant)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IrisText(
-                    text = selectedDateKey?.let { ReportCalculator.formatDateHeader(it) }.orEmpty(),
-                    style = IrisTheme.typography.body.copy(fontFeatureSettings = "tnum"),
-                )
-                if (runs.isEmpty()) {
+        AnimatedContent(
+            targetState = selectedDateKey,
+            transitionSpec = { motion.stateTransition() },
+            label = "calendarDrawer",
+        ) { activeDateKey ->
+            if (activeDateKey != null) {
+                val runs = runsByDateKey[activeDateKey].orEmpty()
+                Column(
+                    modifier = Modifier
+                        .padding(top = spacing.sm)
+                        .fillMaxWidth()
+                        .clip(IrisDesign.shapes.xs)
+                        .background(colors.surfaceVariant)
+                        .padding(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
                     IrisText(
-                        text = "선택한 날짜의 실행 기록이 없습니다.",
-                        style = IrisTheme.typography.caption,
-                        color = colors.contentSecondary,
+                        text = ReportCalculator.formatDateHeader(activeDateKey),
+                        style = IrisDesign.type.numericBody,
                     )
-                } else {
-                    runs.forEach { r ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IrisText(
-                                text = "${ReportCalculator.formatTime(r.startedAtMs).take(5)}  ${r.presetName}",
-                                style = IrisTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IrisText(
-                                text = "${ReportCalculator.formatCompactNumber(r.totalClicks)}회 · ${ReportCalculator.formatDuration(r.durationMs)}",
-                                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
-                                color = colors.contentSecondary,
-                            )
+                    if (runs.isEmpty()) {
+                        IrisText(
+                            text = "선택한 날짜의 실행 기록이 없습니다.",
+                            style = IrisDesign.type.caption,
+                            color = colors.contentSecondary,
+                        )
+                    } else {
+                        runs.forEach { r ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IrisText(
+                                    text = "${ReportCalculator.formatTime(r.startedAtMs).take(5)}  ${r.presetName}",
+                                    style = IrisDesign.type.numericBodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IrisText(
+                                    text = "${ReportCalculator.formatCompactNumber(r.totalClicks)}회 · ${ReportCalculator.formatDuration(r.durationMs)}",
+                                    style = IrisDesign.type.numericCaption,
+                                    color = colors.contentSecondary,
+                                )
+                            }
                         }
                     }
                 }
@@ -675,18 +715,33 @@ private fun SixMonthBarChartCard(
     onSelectMonth: (MonthKey) -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
+    val haptics = LocalColorOSHaptics.current
     val maxVal = (series.maxOfOrNull { it.runCount } ?: 1).coerceAtLeast(1)
 
-    IrisCard(modifier = Modifier.fillMaxWidth()) {
+    val animatedRatios = series.mapIndexed { idx, pt ->
+        val target = if (pt.runCount <= 0) 0.04f else (pt.runCount.toFloat() / maxVal).coerceIn(0.1f, 1f)
+        key(idx) {
+            animateFloatAsState(
+                targetValue = target,
+                animationSpec = motion.smoothFloat,
+                label = "bar_$idx",
+            ).value
+        }
+    }
+
+    IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IrisText(text = "최근 6개월 실행 추이", style = IrisTheme.typography.headline)
-            IrisText(text = "막대를 눌러 월 전환", style = IrisTheme.typography.caption, color = colors.contentTertiary)
+            IrisText(text = "최근 6개월 실행 추이", style = IrisDesign.type.headline)
+            IrisText(text = "막대를 눌러 월 전환", style = IrisDesign.type.caption, color = colors.contentTertiary)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(spacing.md))
 
         Box(
             modifier = Modifier
@@ -697,6 +752,7 @@ private fun SixMonthBarChartCard(
                         if (series.isEmpty()) return@detectTapGestures
                         val slotW = size.width.toFloat() / series.size
                         val idx = (offset.x / slotW).toInt().coerceIn(0, series.lastIndex)
+                        haptics.perform(IrisHaptic.Selection)
                         onSelectMonth(series[idx].month)
                     }
                 },
@@ -706,17 +762,17 @@ private fun SixMonthBarChartCard(
                 if (count == 0) return@Canvas
                 val slotW = size.width / count
                 val barW = (slotW * 0.48f).coerceAtMost(44.dp.toPx())
-                val chartH = size.height - 6.dp.toPx()
+                val chartH = size.height - 8.dp.toPx()
 
                 drawLine(
-                    color = colors.divider,
+                    color = surfaces.dividerSoft,
                     start = Offset(0f, chartH),
                     end = Offset(size.width, chartH),
-                    strokeWidth = 1.dp.toPx(),
+                    strokeWidth = 0.5.dp.toPx(),
                 )
 
                 series.forEachIndexed { idx, pt ->
-                    val ratio = if (pt.runCount <= 0) 0.04f else (pt.runCount.toFloat() / maxVal).coerceIn(0.1f, 1f)
+                    val ratio = animatedRatios.getOrElse(idx) { 0.04f }
                     val barH = chartH * ratio
                     val x = idx * slotW + (slotW - barW) / 2f
                     val y = chartH - barH
@@ -734,29 +790,34 @@ private fun SixMonthBarChartCard(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(spacing.xs))
         Row(modifier = Modifier.fillMaxWidth()) {
             series.forEach { pt ->
                 val isSel = pt.month == selectedMonth
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onSelectMonth(pt.month) },
+                        .irisPressable(
+                            onClick = { onSelectMonth(pt.month) },
+                            shape = IrisDesign.shapes.xs,
+                            pressedScale = 0.94f,
+                            haptic = IrisHaptic.Selection,
+                        )
+                        .clip(IrisDesign.shapes.xs)
+                        .padding(vertical = spacing.xxs),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     IrisText(
                         text = pt.runCount.toString(),
-                        style = IrisTheme.typography.caption.copy(
+                        style = IrisDesign.type.numericCaption.copy(
                             fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                            fontFeatureSettings = "tnum",
                         ),
                         color = if (isSel) colors.accentText else colors.contentTertiary,
                     )
                     IrisText(
                         text = pt.month.shortLabel(),
-                        style = IrisTheme.typography.caption.copy(
+                        style = IrisDesign.type.numericCaption.copy(
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                            fontFeatureSettings = "tnum",
                         ),
                         color = if (isSel) colors.content else colors.contentTertiary,
                     )

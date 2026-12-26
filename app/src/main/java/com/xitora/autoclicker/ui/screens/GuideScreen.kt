@@ -17,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.buttons.IrisSecondaryButton
-import dev.irisui.content.IrisCard
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisText
@@ -37,6 +39,7 @@ fun GuideScreen(
     onOpenAppInfoSettings: () -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
 
@@ -56,32 +59,35 @@ fun GuideScreen(
             }
 
             item(key = "section_permission") {
-                IrisSectionHeader("필수 권한", topPadding = 10.dp)
+                IrisSectionHeader("필수 권한", topPadding = spacing.sm)
             }
             item(key = "accessibility_card") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHeroCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        glowColor = if (isAccessibilityEnabled) semantic.success else semantic.warning,
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f),
                             ) {
                                 IrisIconTile(
                                     icon = if (isAccessibilityEnabled) SolarIcons.CheckCircle else SolarIcons.Warning,
                                     color = if (isAccessibilityEnabled) semantic.success else semantic.warning,
-                                    size = 38.dp,
-                                    shape = IrisTheme.shapes.small,
+                                    size = 40.dp,
+                                    shape = IrisDesign.shapes.xs,
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    IrisText(text = "접근성 서비스", style = IrisTheme.typography.headline)
+                                Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                                    IrisText(text = "접근성 서비스", style = IrisDesign.type.headline)
                                     IrisText(
                                         text = "화면 위 터치·스크롤·이미지 감지에 필수",
-                                        style = IrisTheme.typography.bodySmall,
+                                        style = IrisDesign.type.bodySmall,
                                         color = colors.contentSecondary,
                                     )
                                 }
@@ -92,7 +98,7 @@ fun GuideScreen(
                                 contentColor = if (isAccessibilityEnabled) semantic.success else semantic.warning,
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(spacing.md))
                         IrisPrimaryButton(
                             text = "접근성 설정 열기",
                             onClick = onOpenAccessibilitySettings,
@@ -106,16 +112,16 @@ fun GuideScreen(
                 IrisSectionHeader("제한된 설정 해결")
             }
             item(key = "restricted_card") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                             IrisText(
                                 text = "제한된 설정이 표시되는 경우",
-                                style = IrisTheme.typography.headline,
+                                style = IrisDesign.type.headline,
                             )
                             IrisText(
                                 text = "Android 13 이상에서 APK로 직접 설치한 앱은 앱 정보 화면 우측 상단 메뉴(⋮)에서 '제한된 설정 허용'을 먼저 켜야 합니다.",
-                                style = IrisTheme.typography.bodySmall,
+                                style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                             )
                             IrisSecondaryButton(
@@ -132,16 +138,16 @@ fun GuideScreen(
                 IrisSectionHeader("배터리 최적화")
             }
             item(key = "battery_card") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.lg)) {
+                    IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                             IrisText(
                                 text = "배터리 최적화 예외 권장",
-                                style = IrisTheme.typography.headline,
+                                style = IrisDesign.type.headline,
                             )
                             IrisText(
                                 text = "장시간 실행 시 OS가 서비스를 강제 종료하지 않도록 배터리 사용 설정을 '제한 없음'으로 변경하는 것을 권장합니다.",
-                                style = IrisTheme.typography.bodySmall,
+                                style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                             )
                         }

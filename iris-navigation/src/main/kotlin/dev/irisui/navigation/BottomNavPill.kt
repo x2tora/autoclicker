@@ -1,6 +1,8 @@
 package dev.irisui.navigation
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -16,11 +18,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -29,10 +39,22 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.Backdrop
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalBackdrop
+import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.glass
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
+import kotlinx.coroutines.launch
+
+private val NavLeadingEdge = spring<Float>(
+    dampingRatio = 0.84f,
+    stiffness = (2.0 * Math.PI / 0.36).let { (it * it).toFloat() },
+)
+private val NavTrailingEdge = spring<Float>(
+    dampingRatio = 0.84f,
+    stiffness = (2.0 * Math.PI / 0.43).let { (it * it).toFloat() },
+)
 
 /** One tab of [IrisBottomNavPill]. */
 @Immutable
@@ -60,10 +82,21 @@ fun IrisBottomNavPill(
 ) {
     val colors = IrisTheme.colors
     val shape = IrisTheme.shapes.pill
+    val haptics = LocalColorOSHaptics.current
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnChange by rememberUpdatedState(onSelectedChange)
     val currentOnReselect by rememberUpdatedState(onReselect)
     val idealWidth = 96.dp * items.size.coerceAtLeast(1) + 16.dp
+    val clampedIndex = if (items.isEmpty()) 0 else selectedIndex.coerceIn(0, items.lastIndex)
+    val left = remember { Animatable(clampedIndex.toFloat()) }
+    val right = remember { Animatable(clampedIndex + 1f) }
+    LaunchedEffect(clampedIndex, items.size) {
+        if (items.isNotEmpty()) {
+            val towardsEnd = clampedIndex + 1f > right.targetValue
+            launch { left.animateTo(clampedIndex.toFloat(), if (towardsEnd) NavTrailingEdge else NavLeadingEdge) }
+            launch { right.animateTo(clampedIndex + 1f, if (towardsEnd) NavLeadingEdge else NavTrailingEdge) }
+        }
+    }
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val pillWidth = idealWidth.coerceAtMost(maxWidth)
@@ -78,6 +111,7 @@ fun IrisBottomNavPill(
                 .clip(shape)
                 .touchGlow(strength = 0.135f, radius = 140.dp)
                 .pointerInput(items.size) {
+                    if (items.isEmpty()) return@pointerInput
                     awaitEachGesture {
                         val inset = 8.dp.toPx()
                         fun indexAt(x: Float) =
@@ -85,6 +119,7 @@ fun IrisBottomNavPill(
 
                         fun commit(index: Int): Boolean {
                             return if (index != currentSelected) {
+                                haptics.perform(IrisHaptic.Selection)
                                 currentOnChange(index)
                                 true
                             } else {
@@ -99,13 +134,43 @@ fun IrisBottomNavPill(
                             if (commit(indexAt(change.position.x))) switched = true
                             change.consume()
                         }
-                        if (completed && !switched) {
+                        if (completed && !switched && currentOnReselect != null) {
+                            haptics.perform(IrisHaptic.Tick)
                             currentOnReselect?.invoke(startIndex)
                         }
                     }
                 },
         ) {
-            Row(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 8.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .drawBehind {
+                        if (items.isEmpty()) return@drawBehind
+                        val padX = 8.dp.toPx()
+                        val insetY = 5.dp.toPx()
+                        val slotW = (size.width - 2f * padX) / items.size
+                        val x0 = padX + left.value * slotW + 1.dp.toPx()
+                        val x1 = padX + right.value * slotW - 1.dp.toPx()
+                        val capW = (x1 - x0).coerceAtLeast(0f)
+                        val capH = (size.height - 2f * insetY).coerceAtLeast(0f)
+                        val cr = CornerRadius(capH / 2f)
+                        drawRoundRect(
+                            color = if (colors.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.07f),
+                            topLeft = Offset(x0, insetY),
+                            size = Size(capW, capH),
+                            cornerRadius = cr,
+                        )
+                        drawRoundRect(
+                            color = if (colors.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f),
+                            topLeft = Offset(x0, insetY),
+                            size = Size(capW, capH),
+                            cornerRadius = cr,
+                            style = Stroke(width = 0.5.dp.toPx()),
+                        )
+                    }
+                    .padding(horizontal = 8.dp),
+            ) {
                 items.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
                     val tint by animateColorAsState(

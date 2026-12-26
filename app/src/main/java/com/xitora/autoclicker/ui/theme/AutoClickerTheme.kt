@@ -2,10 +2,23 @@ package com.xitora.autoclicker.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.xitora.autoclicker.model.ThemeOption
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisPhysicsTokens
+import com.xitora.autoclicker.ui.theme.iris.IrisShapeTokens
+import com.xitora.autoclicker.ui.theme.iris.IrisSpacingTokens
+import com.xitora.autoclicker.ui.theme.iris.LocalIrisMotion
+import com.xitora.autoclicker.ui.theme.iris.LocalIrisShapes
+import com.xitora.autoclicker.ui.theme.iris.LocalIrisSpacing
+import com.xitora.autoclicker.ui.theme.iris.LocalIrisSurfaces
+import com.xitora.autoclicker.ui.theme.iris.LocalIrisType
+import com.xitora.autoclicker.ui.theme.iris.irisSurfacePaletteFrom
+import com.xitora.autoclicker.ui.theme.iris.irisTypeTokensFrom
 import dev.irisui.core.IrisTheme
 import dev.irisui.core.irisDarkColors
 import dev.irisui.core.irisLightColors
@@ -13,7 +26,7 @@ import dev.irisui.ui.IrisApp
 
 /**
  * Semantic status accents aligned with ColorOS 17 light/dark contrast rules.
- * Base surfaces, text, accent, and destructive colors come directly from [IrisTheme.colors].
+ * Delegates directly to [IrisDesign.surfaces] so tokens have a single source of truth.
  */
 @Immutable
 data class AppSemanticColors(
@@ -28,26 +41,21 @@ data class AppSemanticColors(
 @Composable
 @ReadOnlyComposable
 fun rememberAppSemanticColors(): AppSemanticColors {
-    val iris = IrisTheme.colors
-    val isDark = iris.isDark
-    val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
-    val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE68A00)
-    val softAlpha = if (isDark) 0.18f else 0.12f
+    val surfaces = IrisDesign.surfaces
     return AppSemanticColors(
-        success = success,
-        successSoft = success.copy(alpha = softAlpha),
-        warning = warning,
-        warningSoft = warning.copy(alpha = softAlpha),
-        accentSoft = iris.accent.copy(alpha = softAlpha),
-        destructiveSoft = iris.destructiveContainer.copy(alpha = softAlpha),
+        success = surfaces.success,
+        successSoft = surfaces.successSoft,
+        warning = surfaces.warning,
+        warningSoft = surfaces.warningSoft,
+        accentSoft = surfaces.accentSoft,
+        destructiveSoft = surfaces.destructiveSoft,
     )
 }
 
 /**
- * Root theme wrapper delegating entirely to Iris UI Kit's [IrisApp]
- * (ColorOS 17 palette, typography, squircle shapes, motion, haptics, popup backdrop host, and overscroll).
- *
- * Dark mode uses ColorOS 17's native pure OLED black background (`#000000`).
+ * Root theme wrapper delegating to Iris UI Kit's [IrisApp] and providing
+ * the app-level [IrisDesign] token layer (surfaces, squircle shapes, 4dp spacing,
+ * tabular typography, and spring physics).
  */
 @Composable
 fun AutoClickerIrisTheme(
@@ -60,9 +68,25 @@ fun AutoClickerIrisTheme(
         ThemeOption.LIGHT -> false
         ThemeOption.DARK -> true
     }
+    val shapes = remember { IrisShapeTokens() }
+    val spacing = remember { IrisSpacingTokens() }
+    val motion = remember { IrisPhysicsTokens() }
+
     IrisApp(
         darkTheme = useDark,
         colors = if (useDark) irisDarkColors() else irisLightColors(),
-        content = content,
-    )
+    ) {
+        val irisColors = IrisTheme.colors
+        val irisTypography = IrisTheme.typography
+        val surfaces = remember(irisColors) { irisSurfacePaletteFrom(irisColors) }
+        val type = remember(irisTypography) { irisTypeTokensFrom(irisTypography) }
+        CompositionLocalProvider(
+            LocalIrisSurfaces provides surfaces,
+            LocalIrisShapes provides shapes,
+            LocalIrisSpacing provides spacing,
+            LocalIrisType provides type,
+            LocalIrisMotion provides motion,
+            content = content,
+        )
+    }
 }

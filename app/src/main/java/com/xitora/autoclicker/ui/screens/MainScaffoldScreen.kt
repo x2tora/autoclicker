@@ -3,6 +3,7 @@ package com.xitora.autoclicker.ui.screens
 import android.app.Activity
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -30,6 +31,7 @@ import com.xitora.autoclicker.ui.components.IrisToastBanner
 import com.xitora.autoclicker.ui.components.QuickRegisterBottomSheet
 import com.xitora.autoclicker.ui.components.rememberIrisToastState
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.util.ShareCardGenerator
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import dev.irisui.buttons.IconButtonStyle
@@ -316,68 +318,75 @@ fun MainScaffoldScreen(
                             }
                         },
                     ) { padding ->
-                        if (activeTab == 0) {
-                            HomeScreen(
-                                state = state,
-                                runtime = runtime,
-                                executionRuns = executionRuns,
-                                listState = homeListState,
-                                contentPadding = padding,
-                                largeTitle = { LargeTitle() },
-                                searchExpanded = searchExpanded,
-                                searchQuery = searchQuery,
-                                onSearchQueryChange = { searchQuery = it },
-                                selectedIds = selectedIds,
-                                isMultiSelectActive = isMultiSelectActive,
-                                onToggleSelect = { id ->
-                                    selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
-                                },
-                                onEnterMultiSelect = { id ->
-                                    selectedIds = selectedIds + id
-                                },
-                                onOpenDetailPreset = { presetId ->
-                                    navigateTo(AppScreenRoute.Detail(DetailTarget.Preset(presetId)))
-                                },
-                                onOpenDetailWorkspace = { mode ->
-                                    navigateTo(AppScreenRoute.Detail(DetailTarget.Workspace(mode)))
-                                },
-                                onLaunchOverlay = { mode, presetId -> launchOverlaySafely(mode, presetId) },
-                                onToggleClicking = {
-                                    if (!viewModel.toggleOverlayClicking()) showAccessibilityDialog = true
-                                },
-                                onHideOverlay = { viewModel.hideOverlay() },
-                                onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
-                                onOpenQuickRegister = { showQuickRegisterSheet = true },
-                                onTogglePin = { viewModel.togglePresetPinned(it) },
-                                onToggleArchive = { viewModel.togglePresetArchived(it) },
-                                onDeletePreset = { viewModel.deletePreset(it) },
-                                onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
-                                onFeedback = { toastState.show(it) },
-                            )
-                        } else {
-                            HistoryReportScreen(
-                                state = state,
-                                executionRuns = executionRuns,
-                                listState = historyListState,
-                                contentPadding = padding,
-                                largeTitle = { LargeTitle() },
-                                modeTab = historyModeTab,
-                                onModeTabChange = { historyModeTab = it },
-                                selectedMonth = selectedMonth,
-                                onSelectMonth = { selectedMonth = it },
-                                onRestoreArchived = { presetId ->
-                                    viewModel.togglePresetArchived(presetId)
-                                    toastState.show("프리셋을 인박스로 복원했습니다.")
-                                },
-                                onDeletePreset = { presetId ->
-                                    viewModel.deletePreset(presetId)
-                                    toastState.show("프리셋을 삭제했습니다.")
-                                },
-                                onDeleteRun = { runId ->
-                                    viewModel.deleteExecutionRun(runId)
-                                    toastState.show("실행 기록을 삭제했습니다.")
-                                },
-                            )
+                        val motion = IrisDesign.motion
+                        AnimatedContent(
+                            targetState = activeTab,
+                            transitionSpec = { motion.stateTransition() },
+                            label = "mainTabContent",
+                        ) { tab ->
+                            if (tab == 0) {
+                                HomeScreen(
+                                    state = state,
+                                    runtime = runtime,
+                                    executionRuns = executionRuns,
+                                    listState = homeListState,
+                                    contentPadding = padding,
+                                    largeTitle = { LargeTitle() },
+                                    searchExpanded = searchExpanded,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    selectedIds = selectedIds,
+                                    isMultiSelectActive = isMultiSelectActive,
+                                    onToggleSelect = { id ->
+                                        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+                                    },
+                                    onEnterMultiSelect = { id ->
+                                        selectedIds = selectedIds + id
+                                    },
+                                    onOpenDetailPreset = { presetId ->
+                                        navigateTo(AppScreenRoute.Detail(DetailTarget.Preset(presetId)))
+                                    },
+                                    onOpenDetailWorkspace = { mode ->
+                                        navigateTo(AppScreenRoute.Detail(DetailTarget.Workspace(mode)))
+                                    },
+                                    onLaunchOverlay = { mode, presetId -> launchOverlaySafely(mode, presetId) },
+                                    onToggleClicking = {
+                                        if (!viewModel.toggleOverlayClicking()) showAccessibilityDialog = true
+                                    },
+                                    onHideOverlay = { viewModel.hideOverlay() },
+                                    onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                                    onOpenQuickRegister = { showQuickRegisterSheet = true },
+                                    onTogglePin = { viewModel.togglePresetPinned(it) },
+                                    onToggleArchive = { viewModel.togglePresetArchived(it) },
+                                    onDeletePreset = { viewModel.deletePreset(it) },
+                                    onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
+                                    onFeedback = { toastState.show(it) },
+                                )
+                            } else {
+                                HistoryReportScreen(
+                                    state = state,
+                                    executionRuns = executionRuns,
+                                    listState = historyListState,
+                                    contentPadding = padding,
+                                    largeTitle = { LargeTitle() },
+                                    modeTab = historyModeTab,
+                                    onModeTabChange = { historyModeTab = it },
+                                    selectedMonth = selectedMonth,
+                                    onSelectMonth = { selectedMonth = it },
+                                    onRestoreArchived = { presetId ->
+                                        viewModel.togglePresetArchived(presetId)
+                                        toastState.show("프리셋을 인박스로 복원했습니다.")
+                                    },
+                                    onDeletePreset = { presetId ->
+                                        viewModel.deletePreset(presetId)
+                                        toastState.show("프리셋을 삭제했습니다.")
+                                    },
+                                    onDeleteRun = { runId ->
+                                        viewModel.deleteExecutionRun(runId)
+                                        toastState.show("실행 기록을 삭제했습니다.")
+                                    },
+                                )
+                            }
                         }
                     }
                 }

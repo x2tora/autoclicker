@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.model.ClickPreset
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IrisPrimaryButton
@@ -50,6 +51,8 @@ fun QrShareDialog(
 ) {
     val context = LocalContext.current
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
 
     // Keep the last non-null preset and payloads cached while the dialog exit animation runs.
@@ -80,29 +83,31 @@ fun QrShareDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(spacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 IrisText(
                     text = "QR 코드 공유",
-                    style = IrisTheme.typography.dialogTitle,
+                    style = IrisDesign.type.titleMedium,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(spacing.xxs))
                 IrisText(
                     text = "${activePreset.name} (${activePreset.shortCode})",
-                    style = IrisTheme.typography.bodySmall,
+                    style = IrisDesign.type.numericBodySmall,
                     color = colors.contentSecondary,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(spacing.md))
 
+                val qrShape = IrisDesign.shapes.sm
                 Box(
                     modifier = Modifier
                         .size(220.dp)
-                        .clip(IrisTheme.shapes.card)
-                        .background(Color.White)
-                        .padding(12.dp),
+                        .clip(qrShape)
+                        .background(surfaces.qrPaper)
+                        .border(0.5.dp, surfaces.hairline, qrShape)
+                        .padding(spacing.sm),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (qrBitmap != null) {
@@ -114,28 +119,28 @@ fun QrShareDialog(
                     } else {
                         IrisText(
                             text = "데이터가 너무 커서 QR을 생성할 수 없습니다.\nJSON 복사를 이용해 주세요.",
-                            style = IrisTheme.typography.bodySmall,
-                            color = Color.Black.copy(alpha = 0.7f),
+                            style = IrisDesign.type.bodySmall,
+                            color = surfaces.qrInk.copy(alpha = 0.72f),
                             textAlign = TextAlign.Center,
                         )
                     }
                 }
 
                 if (isTruncatedToCompact) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(spacing.sm))
                     IrisText(
                         text = "이미지 데이터가 포함되어 설정 메타데이터만 QR에 담았습니다. 이미지 포함 공유는 JSON 복사를 사용하세요.",
-                        style = IrisTheme.typography.caption,
+                        style = IrisDesign.type.caption,
                         color = semantic.warning,
                         textAlign = TextAlign.Center,
                     )
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(spacing.lg))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     IrisSecondaryButton(
                         text = "JSON 복사",
@@ -164,7 +169,7 @@ fun QrShareDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(spacing.xs))
                 IrisTextButton(
                     text = "닫기",
                     onClick = onDismiss,

@@ -41,6 +41,8 @@ import dev.irisui.core.IrisTheme
 import dev.irisui.core.OverlayPortal
 import dev.irisui.core.rubberBand
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.glass
 import kotlinx.coroutines.launch
 
@@ -67,6 +69,7 @@ fun IrisBottomSheet(
     if (!transition.shown) return
 
     val scope = rememberCoroutineScope()
+    val haptics = LocalColorOSHaptics.current
     val dragOffset = remember { Animatable(0f) }
     var sheetHeight by remember { mutableFloatStateOf(0f) }
     var rawDrag by remember { mutableFloatStateOf(0f) }
@@ -137,6 +140,7 @@ fun IrisBottomSheet(
                                 val velocity = tracker.calculateVelocity().y
                                 // Real sheets only dismiss by position: 39 % of the height springs back, 60 % goes, and not even an 11 px/ms fling does
                                 val shouldDismiss = dragOffset.value > sheetHeight * 0.5f
+                                haptics.perform(if (shouldDismiss) IrisHaptic.DragEnd else IrisHaptic.Tick)
                                 scope.launch {
                                     if (shouldDismiss) {
                                         onDismissRequest()

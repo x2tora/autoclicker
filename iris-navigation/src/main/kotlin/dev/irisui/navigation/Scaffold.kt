@@ -88,7 +88,16 @@ fun IrisScaffold(
                     .graphicsLayer { alpha = topBlurAlpha() },
             )
             if (topBar != null) {
-                Column(Modifier.fillMaxWidth().statusBarsPadding()) { topBar() }
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    topBar()
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .graphicsLayer { alpha = topBlurAlpha() }
+                            .background(colors.content.copy(alpha = if (colors.isDark) 0.10f else 0.06f)),
+                    )
+                }
             }
 
             if (hasBottom) {

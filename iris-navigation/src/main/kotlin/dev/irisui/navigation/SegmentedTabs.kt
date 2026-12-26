@@ -27,6 +27,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
+import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.touchMotion
 import kotlinx.coroutines.launch
 
@@ -57,6 +59,7 @@ fun IrisSegmentedTabs(
     unselectedContentColor: Color = selectedContentColor,
 ) {
     val shape = IrisTheme.shapes.pill
+    val haptics = LocalColorOSHaptics.current
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnChange by rememberUpdatedState(onSelectedChange)
     val left = remember { Animatable(selectedIndex.toFloat()) }
@@ -94,6 +97,7 @@ fun IrisSegmentedTabs(
 
                     fun commit(index: Int) {
                         if (index != currentSelected) {
+                            haptics.perform(IrisHaptic.Selection)
                             currentOnChange(index)
                         }
                     }

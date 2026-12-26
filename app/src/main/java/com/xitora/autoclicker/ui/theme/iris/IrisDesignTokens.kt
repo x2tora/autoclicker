@@ -1,0 +1,212 @@
+package com.xitora.autoclicker.ui.theme.iris
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.irisui.core.IrisColors
+import dev.irisui.core.IrisTypography
+import dev.irisui.core.SmoothPillShape
+import dev.irisui.core.SmoothRoundedCornerShape
+
+/**
+ * 5-tier surface palette + Aquamorphic hairline rims + semantic & shimmer tokens.
+ * Dark-mode first: calibrated for deep OLED black contrast with crisp translucent edges.
+ */
+@Immutable
+data class IrisSurfacePalette(
+    val isDark: Boolean,
+    val canvas: Color,
+    val surfaceBase: Color,
+    val surfaceElevated: Color,
+    val surfaceVariant: Color,
+    val surfaceGlassTint: Color,
+    val surfaceOverlay: Color,
+    val hairline: Color,
+    val hairlineStrong: Color,
+    val dividerSoft: Color,
+    val heroRimTop: Color,
+    val heroRimBottom: Color,
+    val shadowAmbient: Color,
+    val shimmerBase: Color,
+    val shimmerHighlight: Color,
+    val success: Color,
+    val successSoft: Color,
+    val warning: Color,
+    val warningSoft: Color,
+    val accentSoft: Color,
+    val destructiveSoft: Color,
+    val qrPaper: Color = Color(0xFFFFFFFF),
+    val qrInk: Color = Color(0xFF000000),
+)
+
+internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
+    val isDark = iris.isDark
+    val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
+    val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE68A00)
+    val softAlpha = if (isDark) 0.18f else 0.12f
+    return IrisSurfacePalette(
+        isDark = isDark,
+        canvas = iris.background,
+        surfaceBase = iris.surface,
+        surfaceElevated = iris.surfaceElevated,
+        surfaceVariant = iris.surfaceVariant,
+        surfaceGlassTint = iris.glass,
+        surfaceOverlay = iris.scrim,
+        hairline = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f),
+        hairlineStrong = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f),
+        dividerSoft = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f),
+        heroRimTop = if (isDark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.90f),
+        heroRimBottom = if (isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.07f),
+        shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.10f),
+        shimmerBase = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f),
+        shimmerHighlight = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
+        success = success,
+        successSoft = success.copy(alpha = softAlpha),
+        warning = warning,
+        warningSoft = warning.copy(alpha = softAlpha),
+        accentSoft = iris.accent.copy(alpha = softAlpha),
+        destructiveSoft = iris.destructiveContainer.copy(alpha = softAlpha),
+    )
+}
+
+/**
+ * Continuous-curvature (Squircle) shape tokens obeying nested curvature:
+ * Inner Radius = Outer Radius - Padding (e.g., 24dp hero - 16dp padding = 8dp xs;
+ * 30dp dialog - 20dp padding ≈ 12dp sm).
+ */
+@Immutable
+class IrisShapeTokens(
+    val xs: Shape = SmoothRoundedCornerShape(8.dp),
+    val sm: Shape = SmoothRoundedCornerShape(12.dp),
+    val md: Shape = SmoothRoundedCornerShape(16.dp),
+    val lg: Shape = SmoothRoundedCornerShape(20.dp, smoothing = 0.55f),
+    val xl: Shape = SmoothRoundedCornerShape(24.dp, smoothing = 0.55f),
+    val sheet: Shape = SmoothRoundedCornerShape(32.dp, 32.dp, 0.dp, 0.dp),
+    val pill: Shape = SmoothPillShape(),
+)
+
+/** Strict 4dp-grid spacing tokens. */
+@Immutable
+class IrisSpacingTokens(
+    val xxs: Dp = 4.dp,
+    val xs: Dp = 8.dp,
+    val sm: Dp = 12.dp,
+    val md: Dp = 16.dp,
+    val lg: Dp = 20.dp,
+    val xl: Dp = 24.dp,
+    val xxl: Dp = 32.dp,
+    val screenHorizontal: Dp = 16.dp,
+)
+
+/** Adds OpenType tabular numerals (`tnum`) so changing digits never jitter layout. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** Typography hierarchy wrapping Iris UI Kit's ColorOS 17 scale with explicit `tnum` variants. */
+@Immutable
+data class IrisTypeTokens(
+    val display: TextStyle,
+    val titleLarge: TextStyle,
+    val titleMedium: TextStyle,
+    val headline: TextStyle,
+    val body: TextStyle,
+    val bodySmall: TextStyle,
+    val label: TextStyle,
+    val caption: TextStyle,
+    val sectionHeader: TextStyle,
+    val numericDisplay: TextStyle,
+    val numericTitle: TextStyle,
+    val numericHeadline: TextStyle,
+    val numericBody: TextStyle,
+    val numericBodySmall: TextStyle,
+    val numericCaption: TextStyle,
+)
+
+internal fun irisTypeTokensFrom(t: IrisTypography): IrisTypeTokens = IrisTypeTokens(
+    display = t.largeTitle,
+    titleLarge = t.title,
+    titleMedium = t.dialogTitle,
+    headline = t.headline,
+    body = t.body,
+    bodySmall = t.bodySmall,
+    label = t.label,
+    caption = t.caption,
+    sectionHeader = t.sectionHeader,
+    numericDisplay = t.numeric.tabular(),
+    numericTitle = t.title.tabular(),
+    numericHeadline = t.headline.tabular(),
+    numericBody = t.body.tabular(),
+    numericBodySmall = t.bodySmall.tabular(),
+    numericCaption = t.caption.tabular(),
+)
+
+/** Physics-based spring tokens grouped by interaction intent. */
+@Immutable
+class IrisPhysicsTokens(
+    val snappyFloat: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 620f),
+    val snappyIntOffset: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.74f, stiffness = 620f),
+    val smoothFloat: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.86f, stiffness = 360f),
+    val smoothIntSize: FiniteAnimationSpec<IntSize> = spring(dampingRatio = 0.86f, stiffness = 360f),
+    val smoothIntOffset: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.86f, stiffness = 360f),
+    val bouncyFloat: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.56f, stiffness = 320f),
+) {
+    /** Crisp Aquamorphic state swap with fade + micro-scale settle. */
+    fun stateTransition(): ContentTransform =
+        (fadeIn(animationSpec = spring(stiffness = 380f)) +
+            scaleIn(initialScale = 0.985f, animationSpec = smoothFloat)) togetherWith
+            (fadeOut(animationSpec = spring(stiffness = 520f)) +
+                scaleOut(targetScale = 0.985f, animationSpec = smoothFloat))
+}
+
+internal val LocalIrisSurfaces = staticCompositionLocalOf<IrisSurfacePalette> {
+    error("IrisSurfacePalette not provided. Wrap content in AutoClickerIrisTheme.")
+}
+internal val LocalIrisShapes = staticCompositionLocalOf { IrisShapeTokens() }
+internal val LocalIrisSpacing = staticCompositionLocalOf { IrisSpacingTokens() }
+internal val LocalIrisType = staticCompositionLocalOf<IrisTypeTokens> {
+    error("IrisTypeTokens not provided. Wrap content in AutoClickerIrisTheme.")
+}
+internal val LocalIrisMotion = staticCompositionLocalOf { IrisPhysicsTokens() }
+
+/** Unified token accessor for the AutoClicker Iris design system. */
+object IrisDesign {
+    val surfaces: IrisSurfacePalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIrisSurfaces.current
+
+    val shapes: IrisShapeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIrisShapes.current
+
+    val spacing: IrisSpacingTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIrisSpacing.current
+
+    val type: IrisTypeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIrisType.current
+
+    val motion: IrisPhysicsTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalIrisMotion.current
+}

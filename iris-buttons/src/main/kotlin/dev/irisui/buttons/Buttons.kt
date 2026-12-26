@@ -82,7 +82,7 @@ fun IrisPrimaryButton(
             .background(accentGradient(color))
             .buttonRim(shape, 0.32f)
             .touchGlow(strength = 0.28f, enabled = enabled && glow)
-            .irisClickable(onClick, enabled)
+            .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
             .padding(horizontal = 28.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -114,7 +114,7 @@ fun IrisSecondaryButton(
             .background(containerColor)
             .buttonRim(shape, if (IrisTheme.colors.isDark) 0.14f else 0.8f)
             .touchGlow(strength = 0.14f, enabled = enabled)
-            .irisClickable(onClick, enabled)
+            .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
             .padding(horizontal = 28.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -192,7 +192,11 @@ fun IrisIconButton(
             .clip(shape)
     }
     Box(
-        decorated.irisClickable(onClick, enabled),
+        decorated.irisClickable(
+            onClick,
+            enabled,
+            haptic = if (style == IconButtonStyle.Filled) IrisHaptic.Tap else IrisHaptic.Tick,
+        ),
         contentAlignment = Alignment.Center,
     ) {
         // 24 dp glyph in the 40 dp toolbar disc

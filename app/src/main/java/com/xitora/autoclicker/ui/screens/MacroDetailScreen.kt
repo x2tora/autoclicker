@@ -3,13 +3,11 @@ package com.xitora.autoclicker.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -65,20 +62,24 @@ import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.components.QrShareDialog
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
+import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.buttons.IrisSecondaryButton
-import dev.irisui.content.IrisCard
-import dev.irisui.content.IrisGroupedList
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisListItem
 import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.inputs.IrisSwitch
 import dev.irisui.inputs.IrisTextField
 import dev.irisui.navigation.IrisBackButton
@@ -125,6 +126,9 @@ fun MacroDetailScreen(
 ) {
     val context = LocalContext.current
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
 
@@ -287,16 +291,17 @@ fun MacroDetailScreen(
 
             // 1) Boarding-Pass Hero Card
             item(key = "hero_card") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(IrisTheme.shapes.card)
-                            .background(colors.surface),
+                val isHeroRunning = runtime.isClicking && runtime.activePresetId == preset?.id
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisHeroCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(0.dp),
+                        glowColor = if (isHeroRunning) colors.accent else null,
+                        borderColor = if (isHeroRunning) colors.accent.copy(alpha = 0.45f) else null,
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -305,43 +310,45 @@ fun MacroDetailScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     IrisIconTile(
                                         icon = modeIcon,
                                         color = modeColor,
                                         size = 44.dp,
-                                        shape = IrisTheme.shapes.field,
+                                        shape = IrisDesign.shapes.xs,
                                     )
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                                         IrisText(
                                             text = effectiveName,
-                                            style = IrisTheme.typography.headline,
+                                            style = IrisDesign.type.headline,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
                                         ) {
                                             IrisText(
                                                 text = effectiveCode,
-                                                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                                                style = IrisDesign.type.numericCaption,
                                                 color = colors.contentTertiary,
                                             )
                                             Box(
                                                 modifier = Modifier
                                                     .size(24.dp)
-                                                    .clip(IrisTheme.shapes.small)
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null,
-                                                    ) {
-                                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                        cm.setPrimaryClip(ClipData.newPlainText("macro_code", effectiveCode))
-                                                        onFeedback("코드 $effectiveCode 복사됨")
-                                                    },
+                                                    .irisPressable(
+                                                        onClick = {
+                                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                            cm.setPrimaryClip(ClipData.newPlainText("macro_code", effectiveCode))
+                                                            onFeedback("코드 $effectiveCode 복사됨")
+                                                        },
+                                                        shape = IrisDesign.shapes.xs,
+                                                        pressedScale = 0.92f,
+                                                        haptic = IrisHaptic.Tap,
+                                                    )
+                                                    .clip(IrisDesign.shapes.xs),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 IrisIcon(
@@ -356,17 +363,17 @@ fun MacroDetailScreen(
                                 }
                                 IrisStatusPill(
                                     text = when {
-                                        runtime.isClicking && runtime.activePresetId == preset?.id -> "실행 중"
+                                        isHeroRunning -> "실행 중"
                                         issueText != null -> "주의"
                                         else -> "준비됨"
                                     },
                                     containerColor = when {
-                                        runtime.isClicking && runtime.activePresetId == preset?.id -> semantic.accentSoft
+                                        isHeroRunning -> semantic.accentSoft
                                         issueText != null -> semantic.warningSoft
                                         else -> semantic.successSoft
                                     },
                                     contentColor = when {
-                                        runtime.isClicking && runtime.activePresetId == preset?.id -> colors.accentText
+                                        isHeroRunning -> colors.accentText
                                         issueText != null -> semantic.warning
                                         else -> semantic.success
                                     },
@@ -375,8 +382,8 @@ fun MacroDetailScreen(
 
                             if (preset != null && preset.tags.isNotEmpty()) {
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
                                 ) {
                                     preset.tags.forEach { tag ->
                                         IrisStatusPill(
@@ -397,23 +404,23 @@ fun MacroDetailScreen(
                         ) {
                             val y = size.height / 2f
                             drawLine(
-                                color = colors.divider,
+                                color = surfaces.hairlineStrong,
                                 start = Offset(20.dp.toPx(), y),
                                 end = Offset(size.width - 20.dp.toPx(), y),
-                                strokeWidth = 1.2.dp.toPx(),
+                                strokeWidth = 1.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
                             )
-                            drawCircle(color = colors.background, radius = 8.dp.toPx(), center = Offset(0f, y))
-                            drawCircle(color = colors.background, radius = 8.dp.toPx(), center = Offset(size.width, y))
+                            drawCircle(color = surfaces.canvas, radius = 8.dp.toPx(), center = Offset(0f, y))
+                            drawCircle(color = surfaces.canvas, radius = 8.dp.toPx(), center = Offset(size.width, y))
                         }
 
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.padding(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.md),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             ) {
                                 SpecCell("클릭 간격", "${intervalMs}ms", Modifier.weight(1f))
                                 SpecCell("누름 시간", "${durationMs}ms", Modifier.weight(1f))
@@ -434,7 +441,7 @@ fun MacroDetailScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             ) {
                                 IrisCompactButton(
                                     text = "오버레이 실행",
@@ -444,13 +451,13 @@ fun MacroDetailScreen(
                                         if (preset != null) onApplyPreset(preset)
                                         onLaunchOverlay(effectiveMode, preset?.id)
                                     },
-                                    modifier = Modifier.weight(1.25f).height(46.dp),
+                                    modifier = Modifier.weight(1.25f).height(48.dp),
                                 )
                                 IrisCompactButton(
                                     text = "설정 편집",
                                     leadingIcon = SolarIcons.Edit,
                                     onClick = { showEditTimingSheet = true },
-                                    modifier = Modifier.weight(1f).height(46.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                 )
                             }
                         }
@@ -461,28 +468,29 @@ fun MacroDetailScreen(
             // 2) Attention / Issue Banner
             if (issueText != null) {
                 item(key = "issue_banner") {
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                        IrisCard(
+                    Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
+                        IrisContainerCard(
                             modifier = Modifier.fillMaxWidth(),
-                            color = semantic.warningSoft,
+                            containerColor = semantic.warningSoft,
+                            borderColor = semantic.warning.copy(alpha = 0.35f),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             ) {
                                 IrisIconTile(
                                     icon = SolarIcons.Warning,
                                     color = semantic.warning,
-                                    size = 38.dp,
-                                    shape = IrisTheme.shapes.small,
+                                    size = 40.dp,
+                                    shape = IrisDesign.shapes.xs,
                                 )
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    IrisText(text = issueText, style = IrisTheme.typography.headline)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                                    IrisText(text = issueText, style = IrisDesign.type.headline)
                                     IrisText(
                                         text = if (!runtime.isAccessibilityEnabled) "접근성 설정에서 권한을 활성화하세요."
                                         else "편집 또는 오버레이 실행으로 항목을 채워주세요.",
-                                        style = IrisTheme.typography.bodySmall,
+                                        style = IrisDesign.type.bodySmall,
                                         color = colors.contentSecondary,
                                     )
                                 }
@@ -503,10 +511,10 @@ fun MacroDetailScreen(
 
             // 3) Readiness Stage Track
             item(key = "stage_track") {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-                    IrisCard(modifier = Modifier.fillMaxWidth().animateContentSize()) {
-                        IrisText(text = "준비 단계 트랙", style = IrisTheme.typography.headline)
-                        Spacer(Modifier.height(14.dp))
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
+                    IrisContainerCard(modifier = Modifier.fillMaxWidth().animateContentSize(motion.smoothIntSize)) {
+                        IrisText(text = "준비 단계 트랙", style = IrisDesign.type.headline)
+                        Spacer(Modifier.height(spacing.md))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -517,16 +525,21 @@ fun MacroDetailScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(IrisTheme.shapes.small)
-                                        .clickable {
-                                            selectedStageIdx = if (isSelected) null else idx
-                                        }
-                                        .padding(vertical = 4.dp),
+                                        .irisPressable(
+                                            onClick = {
+                                                selectedStageIdx = if (isSelected) null else idx
+                                            },
+                                            shape = IrisDesign.shapes.xs,
+                                            pressedScale = 0.94f,
+                                            haptic = IrisHaptic.Selection,
+                                        )
+                                        .clip(IrisDesign.shapes.xs)
+                                        .padding(vertical = spacing.xxs),
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(28.dp)
-                                            .clip(CircleShape)
+                                            .clip(IrisDesign.shapes.pill)
                                             .background(
                                                 when {
                                                     isSelected -> colors.accent
@@ -541,7 +554,7 @@ fun MacroDetailScreen(
                                                     st.ok -> semantic.success.copy(alpha = 0.5f)
                                                     else -> semantic.warning.copy(alpha = 0.5f)
                                                 },
-                                                shape = CircleShape,
+                                                shape = IrisDesign.shapes.pill,
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -556,10 +569,10 @@ fun MacroDetailScreen(
                                             size = 14.dp,
                                         )
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(spacing.xs))
                                     IrisText(
                                         text = st.label,
-                                        style = IrisTheme.typography.caption.copy(
+                                        style = IrisDesign.type.caption.copy(
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         ),
                                         color = if (isSelected) colors.accentText else colors.contentSecondary,
@@ -571,26 +584,30 @@ fun MacroDetailScreen(
                                         modifier = Modifier
                                             .width(12.dp)
                                             .height(2.dp)
-                                            .background(if (st.ok) semantic.success.copy(alpha = 0.4f) else colors.divider),
+                                            .background(if (st.ok) semantic.success.copy(alpha = 0.4f) else surfaces.dividerSoft),
                                     )
                                 }
                             }
                         }
 
-                        AnimatedVisibility(visible = selectedStageIdx != null) {
-                            val stage = selectedStageIdx?.let { stages.getOrNull(it) }
+                        AnimatedContent(
+                            targetState = selectedStageIdx,
+                            transitionSpec = { motion.stateTransition() },
+                            label = "stageDetail",
+                        ) { activeIdx ->
+                            val stage = activeIdx?.let { stages.getOrNull(it) }
                             if (stage != null) {
                                 Box(
                                     modifier = Modifier
-                                        .padding(top = 12.dp)
+                                        .padding(top = spacing.sm)
                                         .fillMaxWidth()
-                                        .clip(IrisTheme.shapes.small)
+                                        .clip(IrisDesign.shapes.xs)
                                         .background(colors.surfaceVariant)
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = spacing.sm, vertical = spacing.sm),
                                 ) {
                                     IrisText(
                                         text = "${stage.label}: ${stage.detail}",
-                                        style = IrisTheme.typography.bodySmall,
+                                        style = IrisDesign.type.bodySmall,
                                         color = colors.contentSecondary,
                                     )
                                 }
@@ -605,8 +622,8 @@ fun MacroDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(start = spacing.md, end = spacing.md, top = spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     IrisCompactButton(
                         text = "PNG 카드",
@@ -706,11 +723,11 @@ fun MacroDetailScreen(
                 }
                 if (effectiveSteps.isEmpty()) {
                     item(key = "scenario_empty") {
-                        Box(Modifier.padding(horizontal = 16.dp)) {
-                            IrisCard(modifier = Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(horizontal = spacing.md)) {
+                            IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
                                 IrisText(
                                     text = "등록된 시나리오 단계가 없습니다. 오버레이 또는 '단계 추가'로 구성하세요.",
-                                    style = IrisTheme.typography.bodySmall,
+                                    style = IrisDesign.type.bodySmall,
                                     color = colors.contentSecondary,
                                 )
                             }
@@ -762,11 +779,11 @@ fun MacroDetailScreen(
             }
             if (relatedRuns.isEmpty()) {
                 item(key = "run_history_empty") {
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                        IrisCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.md)) {
+                        IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
                             IrisText(
                                 text = "아직 실행 기록이 없습니다. 오버레이에서 자동 클릭을 실행하면 자동으로 기록됩니다.",
-                                style = IrisTheme.typography.bodySmall,
+                                style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                             )
                         }
@@ -825,15 +842,15 @@ fun MacroDetailScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             IrisText(
                 text = "시나리오 단계 추가",
-                style = IrisTheme.typography.title,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                style = IrisDesign.type.titleLarge,
+                modifier = Modifier.padding(horizontal = spacing.xxs),
             )
-            IrisGroupedList(color = colors.surfaceElevated) {
+            IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
                 ScenarioStepType.entries.forEach { stepType ->
                     item {
                         IrisListItem(
@@ -848,7 +865,7 @@ fun MacroDetailScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(spacing.xs))
         }
     }
 
@@ -893,17 +910,18 @@ private fun SpecCell(
     modifier: Modifier = Modifier,
 ) {
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
     Column(
         modifier = modifier
-            .clip(IrisTheme.shapes.small)
+            .clip(IrisDesign.shapes.xs)
             .background(colors.surfaceVariant)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = spacing.sm, vertical = spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(spacing.xxs),
     ) {
-        IrisText(text = label, style = IrisTheme.typography.caption, color = colors.contentSecondary, maxLines = 1)
+        IrisText(text = label, style = IrisDesign.type.caption, color = colors.contentSecondary, maxLines = 1)
         IrisText(
             text = value,
-            style = IrisTheme.typography.headline.copy(fontFeatureSettings = "tnum"),
+            style = IrisDesign.type.numericHeadline,
             color = colors.content,
             maxLines = 1,
         )
@@ -921,6 +939,8 @@ private fun TimelineRowCard(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -931,27 +951,27 @@ private fun TimelineRowCard(
         ) {
             IrisText(
                 text = leftLabel,
-                style = IrisTheme.typography.caption.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                style = IrisDesign.type.numericCaption.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.content,
                 maxLines = 1,
             )
             IrisText(
                 text = leftSub,
-                style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                style = IrisDesign.type.numericCaption,
                 color = colors.contentTertiary,
                 maxLines = 1,
             )
         }
         Column(
             modifier = Modifier
-                .width(26.dp)
-                .padding(top = 4.dp),
+                .width(24.dp)
+                .padding(top = spacing.xxs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
                     .size(10.dp)
-                    .clip(CircleShape)
+                    .clip(IrisDesign.shapes.pill)
                     .background(accentColor),
             )
             if (!isLast) {
@@ -959,29 +979,29 @@ private fun TimelineRowCard(
                     modifier = Modifier
                         .width(2.dp)
                         .height(48.dp)
-                        .background(colors.divider),
+                        .background(surfaces.dividerSoft),
                 )
             }
         }
-        IrisCard(
+        IrisContainerCard(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = spacing.sm, vertical = spacing.sm),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                     IrisText(
                         text = title,
-                        style = IrisTheme.typography.body.copy(fontFeatureSettings = "tnum"),
+                        style = IrisDesign.type.numericBody,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     IrisText(
                         text = subtitle,
-                        style = IrisTheme.typography.caption.copy(fontFeatureSettings = "tnum"),
+                        style = IrisDesign.type.numericCaption,
                         color = colors.contentSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1003,6 +1023,9 @@ private fun EditTimingBottomSheet(
     onSave: (name: String?, tags: List<String>, timing: ClickTimingConfig) -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
     var name by remember { mutableStateOf(initialName ?: "") }
     var tagsRaw by remember { mutableStateOf(initialTags.joinToString(", ")) }
     var intervalStr by remember { mutableStateOf(initialTiming.intervalValue.toString()) }
@@ -1035,10 +1058,10 @@ private fun EditTimingBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = spacing.lg, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            IrisText(text = "매크로 설정 편집", style = IrisTheme.typography.title)
+            IrisText(text = "매크로 설정 편집", style = IrisDesign.type.titleLarge)
 
             if (initialName != null) {
                 IrisTextField(
@@ -1056,7 +1079,7 @@ private fun EditTimingBottomSheet(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 IrisTextField(
                     value = intervalStr,
                     onValueChange = { intervalStr = it.filter(Char::isDigit) },
@@ -1075,12 +1098,12 @@ private fun EditTimingBottomSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 IrisText(
                     text = "반복 규칙",
-                    style = IrisTheme.typography.sectionHeader,
+                    style = IrisDesign.type.sectionHeader,
                     color = colors.contentSecondary,
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = spacing.xxs),
                 )
                 IrisSegmentedTabs(
                     options = RepeatMode.entries.map { it.shortLabel },
@@ -1089,25 +1112,31 @@ private fun EditTimingBottomSheet(
                 )
             }
 
-            if (RepeatMode.entries[repeatIdx] == RepeatMode.COUNT) {
-                IrisTextField(
-                    value = repeatCountStr,
-                    onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
-                    label = "반복 횟수",
-                    placeholder = "예: 100",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            } else if (RepeatMode.entries[repeatIdx] == RepeatMode.DURATION) {
-                IrisTextField(
-                    value = repeatDurationStr,
-                    onValueChange = { repeatDurationStr = it.filter(Char::isDigit) },
-                    label = "실행 시간 (${initialTiming.repeatDurationUnit.symbol})",
-                    placeholder = "예: 5",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
+            AnimatedContent(
+                targetState = RepeatMode.entries[repeatIdx],
+                transitionSpec = { motion.stateTransition() },
+                label = "repeatModeField",
+            ) { mode ->
+                when (mode) {
+                    RepeatMode.COUNT -> IrisTextField(
+                        value = repeatCountStr,
+                        onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
+                        label = "반복 횟수",
+                        placeholder = "예: 100",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    RepeatMode.DURATION -> IrisTextField(
+                        value = repeatDurationStr,
+                        onValueChange = { repeatDurationStr = it.filter(Char::isDigit) },
+                        label = "실행 시간 (${initialTiming.repeatDurationUnit.symbol})",
+                        placeholder = "예: 5",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    RepeatMode.INFINITE -> Spacer(Modifier.height(0.dp))
+                }
             }
 
-            IrisGroupedList(color = colors.surfaceElevated) {
+            IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
                 item {
                     IrisListItem(
                         headline = "안티봇 랜덤 좌표",
@@ -1118,8 +1147,8 @@ private fun EditTimingBottomSheet(
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 IrisSecondaryButton(
                     text = "취소",
@@ -1146,7 +1175,7 @@ private fun EditTimingBottomSheet(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(spacing.xs))
         }
     }
 }

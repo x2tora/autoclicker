@@ -2,6 +2,11 @@ package com.xitora.autoclicker.ui.components
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +36,8 @@ import com.xitora.autoclicker.model.ClickPreset
 import com.xitora.autoclicker.model.ClickTimingConfig
 import com.xitora.autoclicker.model.TimeUnitOption
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.tabular
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
@@ -50,6 +57,7 @@ fun QuickRegisterBottomSheet(
 ) {
     val context = LocalContext.current
     val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
 
     var name by remember { mutableStateOf("") }
     var selectedModeIndex by remember { mutableIntStateOf(0) }
@@ -81,10 +89,10 @@ fun QuickRegisterBottomSheet(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = spacing.lg, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            IrisText(text = "빠른 매크로 등록", style = IrisTheme.typography.title)
+            IrisText(text = "빠른 매크로 등록", style = IrisDesign.type.titleLarge)
 
             IrisSecondaryButton(
                 text = "클립보드에서 JSON 자동 가져오기",
@@ -107,12 +115,16 @@ fun QuickRegisterBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (clipboardError != null) {
+            AnimatedVisibility(
+                visible = clipboardError != null,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
                 IrisText(
                     text = clipboardError.orEmpty(),
-                    style = IrisTheme.typography.caption,
+                    style = IrisDesign.type.caption,
                     color = colors.destructive,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    modifier = Modifier.padding(horizontal = spacing.xxs),
                 )
             }
 
@@ -123,12 +135,12 @@ fun QuickRegisterBottomSheet(
                 placeholder = "예: 출석 체크 자동 클릭",
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 IrisText(
                     text = "실행 모드",
-                    style = IrisTheme.typography.sectionHeader,
+                    style = IrisDesign.type.sectionHeader,
                     color = colors.contentSecondary,
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = spacing.xxs),
                 )
                 IrisSegmentedTabs(
                     options = modes.map { it.shortLabel },
@@ -137,12 +149,12 @@ fun QuickRegisterBottomSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 IrisText(
                     text = "클릭 간격 (${intervalMs}ms)",
-                    style = IrisTheme.typography.sectionHeader.copy(fontFeatureSettings = "tnum"),
+                    style = IrisDesign.type.sectionHeader.tabular(),
                     color = colors.contentSecondary,
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = spacing.xxs),
                 )
                 IrisChipRow(contentPadding = PaddingValues(horizontal = 0.dp)) {
                     quickIntervals.forEach { (ms, label) ->
@@ -166,11 +178,11 @@ fun QuickRegisterBottomSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(spacing.xxs))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 val parsedTags = tagsRaw.split(',', ' ')
                     .map { it.trim().removePrefix("#") }
@@ -187,7 +199,7 @@ fun QuickRegisterBottomSheet(
                         onCreatePreset(name, selectedMode, timing, parsedTags, false)
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 )
                 IrisCompactButton(
                     text = "저장 후 실행",
@@ -197,10 +209,10 @@ fun QuickRegisterBottomSheet(
                         onCreatePreset(name, selectedMode, timing, parsedTags, true)
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1.2f).height(46.dp),
+                    modifier = Modifier.weight(1.2f).height(48.dp),
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(spacing.xs))
         }
     }
 }
