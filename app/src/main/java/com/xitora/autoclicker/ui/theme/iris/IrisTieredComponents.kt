@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -13,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,6 +63,7 @@ fun Modifier.irisPressable(
     highlightAlpha: Float = IrisTheme.colors.pressOverlay.alpha,
     haptic: IrisHaptic? = IrisHaptic.Tap,
     longClickHaptic: IrisHaptic? = IrisHaptic.LongPress,
+    lightweight: Boolean = false,
 ): Modifier {
     val haptics = LocalColorOSHaptics.current
     val overlay = IrisTheme.colors.pressOverlay
@@ -89,6 +92,22 @@ fun Modifier.irisPressable(
                 onClick()
             },
         )
+    }
+    if (lightweight) {
+        val isPressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (isPressed && enabled) pressedScale else 1f,
+            animationSpec = IrisDesign.motion.snappyFloat,
+            label = "pressScale",
+        )
+        return this
+            .graphicsLayer {
+                if (scale != 1f) {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            }
+            .then(clickMod)
     }
     return this
         .touchMotion(
@@ -314,13 +333,16 @@ fun IrisStaggeredItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val shouldAnimate = index in 0 until maxAnimatedIndex
-    val progress = remember { Animatable(if (shouldAnimate) 0f else 1f) }
+    if (index !in 0 until maxAnimatedIndex) {
+        content()
+        return
+    }
+    val progress = remember { Animatable(0f) }
     val motion = IrisDesign.motion
     val slidePx = with(LocalDensity.current) { 12.dp.toPx() }
 
     LaunchedEffect(Unit) {
-        if (shouldAnimate && progress.value < 1f) {
+        if (progress.value < 1f) {
             delay(index * 28L)
             progress.animateTo(1f, animationSpec = motion.smoothFloat)
         }

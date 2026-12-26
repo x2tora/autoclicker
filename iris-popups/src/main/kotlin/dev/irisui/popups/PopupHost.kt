@@ -35,7 +35,12 @@ fun IrisPopupHost(
     val host = remember { OverlayHost() }
     val backdrop = rememberBackdrop()
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().backdropSource(backdrop).background(IrisTheme.colors.background)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .backdropSource(backdrop, enabled = { host.hasEntries })
+                .background(IrisTheme.colors.background),
+        ) {
             CompositionLocalProvider(LocalOverlayHost provides host) { content() }
         }
         CompositionLocalProvider(LocalBackdrop provides backdrop) {

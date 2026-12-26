@@ -614,6 +614,7 @@ private fun MonthlyCalendarDrilldownCard(
                                         shape = IrisDesign.shapes.xs,
                                         pressedScale = 0.92f,
                                         haptic = IrisHaptic.Selection,
+                                        lightweight = true,
                                     )
                                     .clip(IrisDesign.shapes.xs)
                                     .background(
@@ -802,6 +803,7 @@ private fun SixMonthBarChartCard(
                             shape = IrisDesign.shapes.xs,
                             pressedScale = 0.94f,
                             haptic = IrisHaptic.Selection,
+                            lightweight = true,
                         )
                         .clip(IrisDesign.shapes.xs)
                         .padding(vertical = spacing.xxs),

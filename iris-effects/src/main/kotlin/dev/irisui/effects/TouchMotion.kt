@@ -15,7 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -580,20 +580,24 @@ fun Modifier.touchMotion(
         }
         .then(
             if (highlightAlpha > 0f) {
-                Modifier.drawWithContent {
-                    drawContent()
-                    val level = state.highlight
-                    if (level > 0f) {
-                        drawOutline(
-                            outline = shape.createOutline(size, layoutDirection, this),
-                            color = highlight,
-                            alpha = (highlightAlpha * level).coerceIn(0f, 1f),
-                            blendMode = if (highlight == TouchMotionDefaults.AccentHighlight && Build.VERSION.SDK_INT >= 29) {
-                                BlendMode.Overlay
-                            } else {
-                                BlendMode.SrcOver
-                            },
-                        )
+                Modifier.drawWithCache {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val blendMode = if (highlight == TouchMotionDefaults.AccentHighlight && Build.VERSION.SDK_INT >= 29) {
+                        BlendMode.Overlay
+                    } else {
+                        BlendMode.SrcOver
+                    }
+                    onDrawWithContent {
+                        drawContent()
+                        val level = state.highlight
+                        if (level > 0f) {
+                            drawOutline(
+                                outline = outline,
+                                color = highlight,
+                                alpha = (highlightAlpha * level).coerceIn(0f, 1f),
+                                blendMode = blendMode,
+                            )
+                        }
                     }
                 }
             } else {

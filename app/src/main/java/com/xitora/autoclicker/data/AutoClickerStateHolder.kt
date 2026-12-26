@@ -577,6 +577,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        if (transform(_state.value.settings) == _state.value.settings) return
         commit { s -> s.copy(settings = transform(s.settings)) }
         AutoClickAccessibilityService.instance?.syncFromState()
     }

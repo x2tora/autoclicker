@@ -173,9 +173,10 @@ class SmoothPillShape(private val smoothing: Float = 1.0f) : Shape {
  */
 private class PillCap(val xs: DoubleArray, val ys: DoubleArray, val width: Double) {
     companion object {
-        const val STEPS = 72
+        const val STEPS = 24
         private const val TABLE = 33
         private const val MAX_RAMP = 1.6
+        private val capCache = java.util.concurrent.ConcurrentHashMap<Long, PillCap>()
 
         private class Solved(val k0: Double, val width: Double)
 
@@ -242,6 +243,8 @@ private class PillCap(val xs: DoubleArray, val ys: DoubleArray, val width: Doubl
                 val f = if (w1 > w0) ((halfLength - w0) / (w1 - w0)).coerceIn(0.0, 1.0) else 0.0
                 pos = minOf(pos, i + f)
             }
+            val cacheKey = (pos * 1000.0).toLong()
+            capCache[cacheKey]?.let { return it }
             val k0 = interp(t, pos).first
             val ramp = pos / (TABLE - 1) * MAX_RAMP
             val xs = DoubleArray(STEPS + 1)
@@ -249,7 +252,11 @@ private class PillCap(val xs: DoubleArray, val ys: DoubleArray, val width: Doubl
             val end = integrate(k0, ramp, STEPS, xs, ys)
             val fy = 1.0 / end[1]
             for (i in ys.indices) ys[i] = ys[i] * fy
-            return PillCap(xs, ys, end[0])
+            val built = PillCap(xs, ys, end[0])
+            if (capCache.size < 64) {
+                capCache.putIfAbsent(cacheKey, built)
+            }
+            return built
         }
     }
 }

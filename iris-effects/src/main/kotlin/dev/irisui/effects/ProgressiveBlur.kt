@@ -33,7 +33,7 @@ fun ProgressiveBlur(
     backdrop: Backdrop? = LocalBackdrop.current,
     /** Blur radius at the top edge (a Gaussian sigma; the stock value is 26 px at 480 dpi). */
     maxBlur: Dp = (26f / 3f).dp,
-    steps: Int = 5,
+    steps: Int = 3,
     tint: Color = IrisTheme.colors.background,
     tintAlpha: Float = 0.4f,
 ) {

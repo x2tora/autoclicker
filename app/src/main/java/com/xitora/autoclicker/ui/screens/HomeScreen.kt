@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.AutoClickerDataState
@@ -85,6 +86,7 @@ import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisMenuDivider
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -105,6 +107,7 @@ private enum class HomeQuickFilter {
 fun HomeScreen(
     state: AutoClickerDataState,
     runtime: OverlayRuntimeState,
+    liveRuntimeFlow: StateFlow<OverlayRuntimeState>,
     executionRuns: List<ExecutionRunRecord>,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -266,6 +269,7 @@ fun HomeScreen(
             Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
                 UrgentBriefingCard(
                     runtime = runtime,
+                    liveRuntimeFlow = liveRuntimeFlow,
                     attentionCount = attentionPresets.size,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
                     onLaunchActiveOverlay = { onLaunchOverlay(runtime.activeMode, runtime.activePresetId) },
@@ -646,6 +650,7 @@ private fun KpiMetricTile(
 @Composable
 private fun UrgentBriefingCard(
     runtime: OverlayRuntimeState,
+    liveRuntimeFlow: StateFlow<OverlayRuntimeState>,
     attentionCount: Int,
     onOpenAccessibilitySettings: () -> Unit,
     onLaunchActiveOverlay: () -> Unit,
@@ -691,8 +696,9 @@ private fun UrgentBriefingCard(
                                 contentColor = if (runtime.isClicking) colors.onAccent else colors.contentSecondary,
                                 dotColor = if (runtime.isClicking) colors.onAccent else colors.contentTertiary,
                             )
+                            val liveRuntime by liveRuntimeFlow.collectAsStateWithLifecycle()
                             IrisText(
-                                text = "${runtime.activeMode.shortLabel} · ${ReportCalculator.formatDuration(runtime.elapsedMs)} · ${runtime.clickCount}회",
+                                text = "${runtime.activeMode.shortLabel} · ${ReportCalculator.formatDuration(liveRuntime.elapsedMs)} · ${liveRuntime.clickCount}회",
                                 style = IrisDesign.type.numericBodySmall,
                                 color = colors.content,
                                 maxLines = 1,
@@ -1049,6 +1055,7 @@ private fun MacroPresetSwipeCard(
                                     shape = IrisDesign.shapes.xs,
                                     pressedScale = 0.92f,
                                     haptic = IrisHaptic.Tap,
+                                    lightweight = true,
                                 )
                                 .clip(IrisDesign.shapes.xs),
                             contentAlignment = Alignment.Center,

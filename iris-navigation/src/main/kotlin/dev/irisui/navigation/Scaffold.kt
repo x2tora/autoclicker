@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -80,13 +81,17 @@ fun IrisScaffold(
         }
 
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            // Progressive blur under the status bar and top bar (radius and page colour fade out towards the content).
-            ProgressiveBlur(
-                Modifier
-                    .fillMaxWidth()
-                    .height(statusTop + topBarHeight)
-                    .graphicsLayer { alpha = topBlurAlpha() },
-            )
+            val currentTopBlurAlpha by rememberUpdatedState(topBlurAlpha)
+            val showTopBlur by remember { derivedStateOf { currentTopBlurAlpha() > 0.004f } }
+            if (showTopBlur) {
+                // Progressive blur under the status bar and top bar (radius and page colour fade out towards the content).
+                ProgressiveBlur(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(statusTop + topBarHeight)
+                        .graphicsLayer { alpha = currentTopBlurAlpha() },
+                )
+            }
             if (topBar != null) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     topBar()

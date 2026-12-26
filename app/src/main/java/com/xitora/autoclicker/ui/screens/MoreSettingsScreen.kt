@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -168,6 +169,8 @@ fun MoreSettingsScreen(
             }
             item(key = "group_overlay") {
                 Box(Modifier.padding(horizontal = spacing.md)) {
+                    var targetSizeDraft by remember(settings.targetSizeDp) { mutableIntStateOf(settings.targetSizeDp) }
+                    var targetOpacityDraft by remember(settings.targetOpacityPercent) { mutableIntStateOf(settings.targetOpacityPercent) }
                     IrisHairlineGroup {
                         item {
                             Column(
@@ -183,14 +186,15 @@ fun MoreSettingsScreen(
                                 ) {
                                     IrisText("타겟 크기", style = IrisDesign.type.body)
                                     IrisText(
-                                        "${settings.targetSizeDp}dp",
+                                        "${targetSizeDraft}dp",
                                         style = IrisDesign.type.numericBodySmall,
                                         color = colors.accentText,
                                     )
                                 }
                                 IrisSlider(
-                                    value = settings.targetSizeDp.toFloat(),
-                                    onValueChange = { onUpdateTargetSize(it.roundToInt()) },
+                                    value = targetSizeDraft.toFloat(),
+                                    onValueChange = { targetSizeDraft = it.roundToInt() },
+                                    onValueChangeFinished = { onUpdateTargetSize(targetSizeDraft) },
                                     valueRange = 34f..72f,
                                 )
                             }
@@ -209,14 +213,15 @@ fun MoreSettingsScreen(
                                 ) {
                                     IrisText("타겟 투명도", style = IrisDesign.type.body)
                                     IrisText(
-                                        "${settings.targetOpacityPercent}%",
+                                        "${targetOpacityDraft}%",
                                         style = IrisDesign.type.numericBodySmall,
                                         color = colors.accentText,
                                     )
                                 }
                                 IrisSlider(
-                                    value = settings.targetOpacityPercent.toFloat(),
-                                    onValueChange = { onUpdateTargetOpacity(it.roundToInt()) },
+                                    value = targetOpacityDraft.toFloat(),
+                                    onValueChange = { targetOpacityDraft = it.roundToInt() },
+                                    onValueChangeFinished = { onUpdateTargetOpacity(targetOpacityDraft) },
                                     valueRange = 30f..100f,
                                 )
                             }

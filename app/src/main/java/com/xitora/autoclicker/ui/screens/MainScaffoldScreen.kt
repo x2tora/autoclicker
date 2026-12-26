@@ -52,6 +52,8 @@ import dev.irisui.popups.IrisMenuDivider
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
 import dev.irisui.popups.ToolbarAction
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 sealed interface DetailTarget {
     data class Preset(val presetId: String) : DetailTarget
@@ -71,7 +73,25 @@ fun MainScaffoldScreen(
     viewModel: AutoClickerViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val runtime by viewModel.runtime.collectAsStateWithLifecycle()
+    val runtime by remember(viewModel) {
+        viewModel.runtime.map {
+            it.copy(
+                elapsedMs = 0L,
+                clickCount = 0L,
+                lastDetectScore = null,
+                controlPanelX = 0,
+                controlPanelY = 0,
+            )
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.runtime.value.copy(
+            elapsedMs = 0L,
+            clickCount = 0L,
+            lastDetectScore = null,
+            controlPanelX = 0,
+            controlPanelY = 0,
+        ),
+    )
     val executionRuns by viewModel.executionRuns.collectAsStateWithLifecycle()
     val snapshots by viewModel.snapshots.collectAsStateWithLifecycle()
     val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
@@ -328,6 +348,7 @@ fun MainScaffoldScreen(
                                 HomeScreen(
                                     state = state,
                                     runtime = runtime,
+                                    liveRuntimeFlow = viewModel.runtime,
                                     executionRuns = executionRuns,
                                     listState = homeListState,
                                     contentPadding = padding,

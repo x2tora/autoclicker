@@ -347,6 +347,7 @@ fun MacroDetailScreen(
                                                         shape = IrisDesign.shapes.xs,
                                                         pressedScale = 0.92f,
                                                         haptic = IrisHaptic.Tap,
+                                                        lightweight = true,
                                                     )
                                                     .clip(IrisDesign.shapes.xs),
                                                 contentAlignment = Alignment.Center,
@@ -532,6 +533,7 @@ fun MacroDetailScreen(
                                             shape = IrisDesign.shapes.xs,
                                             pressedScale = 0.94f,
                                             haptic = IrisHaptic.Selection,
+                                            lightweight = true,
                                         )
                                         .clip(IrisDesign.shapes.xs)
                                         .padding(vertical = spacing.xxs),

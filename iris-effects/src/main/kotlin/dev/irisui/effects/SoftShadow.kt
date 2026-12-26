@@ -18,8 +18,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
@@ -44,6 +47,9 @@ fun Modifier.softShadow(
     spread: Dp = 0.dp,
     cutOut: Boolean = true,
 ): Modifier = this.drawWithCache {
+    if (size.width <= 0f || size.height <= 0f) {
+        return@drawWithCache onDrawBehind {}
+    }
     val outline = shape.createOutline(size, layoutDirection, this)
     val blurPx = blur.toPx().coerceAtLeast(1f)
     val spreadPx = spread.toPx()
@@ -56,14 +62,18 @@ fun Modifier.softShadow(
     val range = inner + blurPx
     val layers = ceil(range / 1.dp.toPx()).toInt().coerceIn(6, 56)
     val alphas = layerAlphas(color.alpha, layers)
-
-    onDrawBehind {
-        fun draw(grow: Float, alpha: Float) {
+    val pad = ceil(blurPx + spreadPx.coerceAtLeast(0f) + maxOf(abs(offset.x), abs(offset.y))).toInt() + 2
+    val cachedW = ceil(size.width).toInt() + 2 * pad
+    val cachedH = ceil(size.height).toInt() + 2 * pad
+    val cached = obtainGraphicsLayer()
+    val shadowSize = size
+    cached.record(size = IntSize(cachedW, cachedH)) {
+        fun drawLayerShape(grow: Float, alpha: Float) {
             if (alpha <= 0f) return
             val c = color.copy(alpha = alpha)
             when (outline) {
                 is Outline.Generic -> {
-                    translateAndDraw(outline.path, offset, c, grow, size)
+                    translateAndDraw(outline.path, offset, c, grow, shadowSize)
                 }
                 is Outline.Rounded -> {
                     val r = outline.roundRect
@@ -93,9 +103,18 @@ fun Modifier.softShadow(
 
         fun paintLayers() {
             // Outermost first: every layer lies over the bigger, fainter ones.
-            for (k in layers downTo 0) draw(spreadPx - inner + range * k / layers, alphas[k])
+            for (k in layers downTo 0) drawLayerShape(spreadPx - inner + range * k / layers, alphas[k])
         }
-        if (cutPath != null) clipPath(cutPath, ClipOp.Difference) { paintLayers() } else paintLayers()
+
+        withTransform({ translate(pad.toFloat(), pad.toFloat()) }) {
+            if (cutPath != null) clipPath(cutPath, ClipOp.Difference) { paintLayers() } else paintLayers()
+        }
+    }
+
+    onDrawBehind {
+        withTransform({ translate(-pad.toFloat(), -pad.toFloat()) }) {
+            drawLayer(cached)
+        }
     }
 }
 

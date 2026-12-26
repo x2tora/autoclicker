@@ -11,8 +11,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -25,6 +26,8 @@ import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.screens.MainScaffoldScreen
 import com.xitora.autoclicker.ui.theme.AutoClickerIrisTheme
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,9 +64,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel: AutoClickerViewModel = viewModel()
-            val state by viewModel.state.collectAsStateWithLifecycle()
+            val themeOption by remember(viewModel) {
+                viewModel.state.map { it.settings.themeOption }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.state.value.settings.themeOption)
             val systemDark = isSystemInDarkTheme()
-            val effectiveDark = when (state.settings.themeOption) {
+            val effectiveDark = when (themeOption) {
                 ThemeOption.SYSTEM -> systemDark
                 ThemeOption.LIGHT -> false
                 ThemeOption.DARK -> true
@@ -74,7 +79,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val view = LocalView.current
-            SideEffect {
+            LaunchedEffect(effectiveDark) {
                 enableEdgeToEdge(
                     statusBarStyle = if (effectiveDark) {
                         SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -93,7 +98,7 @@ class MainActivity : ComponentActivity() {
             }
 
             AutoClickerIrisTheme(
-                themeOption = state.settings.themeOption
+                themeOption = themeOption
             ) {
                 MainScaffoldScreen(viewModel = viewModel)
             }
