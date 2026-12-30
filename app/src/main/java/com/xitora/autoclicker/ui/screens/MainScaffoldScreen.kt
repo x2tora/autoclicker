@@ -169,9 +169,9 @@ fun MainScaffoldScreen(
     val navItems = remember {
         listOf(
             NavItem("홈", SolarIcons.Home, SolarIcons.HomeFilled),
-            NavItem("프리셋", SolarIcons.Presets, SolarIcons.Presets),
+            NavItem("프리셋", SolarIcons.PresetsOutline, SolarIcons.Presets),
             NavItem("기록", SolarIcons.History, SolarIcons.HistoryFilled),
-            NavItem("도구", SolarIcons.Tools, SolarIcons.Tools),
+            NavItem("도구", SolarIcons.ToolsOutline, SolarIcons.Tools),
         )
     }
 
@@ -216,6 +216,7 @@ fun MainScaffoldScreen(
                         title = title,
                         subtitle = subtitle,
                         scrollOffset = scrollOffset,
+                        dockedBottomBar = !isMultiSelectActive,
                         navigationIcon = if (isMultiSelectActive) {
                             {
                                 IrisIconButton(
@@ -299,7 +300,6 @@ fun MainScaffoldScreen(
                                 IrisBottomNavPill(
                                     items = navItems,
                                     selectedIndex = activeTab,
-                                    modifier = Modifier.widthIn(max = 344.dp),
                                     centerAction = NavCenterAction(
                                         onClick = { openQuickRegister(ClickMode.SINGLE) },
                                         contentDescription = "새 프리셋",
@@ -512,7 +512,7 @@ fun MainScaffoldScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (!pageStack.canPop) 84.dp else 20.dp),
+                .padding(bottom = if (!pageStack.canPop) 112.dp else 20.dp),
         )
     }
 

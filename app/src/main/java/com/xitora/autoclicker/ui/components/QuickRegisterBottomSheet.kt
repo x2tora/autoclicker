@@ -77,6 +77,7 @@ fun QuickRegisterBottomSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         showHandle = true,
+        floatingCard = true,
     ) {
         QuickRegisterSheetBody(
             visible = visible,
