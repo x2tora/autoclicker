@@ -1,0 +1,30 @@
+# Baseline Profile (ART HRF) for AutoClicker cold start & hot UI paths
+
+# Entry point
+Lcom/xitora/autoclicker/MainActivity;
+HSPLcom/xitora/autoclicker/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/xitora/autoclicker/MainActivity;->**(**)**
+
+# ViewModel & state persistence
+Lcom/xitora/autoclicker/viewmodel/**;
+HSPLcom/xitora/autoclicker/viewmodel/**;->**(**)**
+Lcom/xitora/autoclicker/data/**;
+HSPLcom/xitora/autoclicker/data/**;->**(**)**
+
+# Domain calculators & execution engine
+Lcom/xitora/autoclicker/domain/**;
+PLcom/xitora/autoclicker/domain/**;->**(**)**
+
+# Primary screens & theme layer
+Lcom/xitora/autoclicker/ui/screens/**;
+HSPLcom/xitora/autoclicker/ui/screens/**;->**(**)**
+Lcom/xitora/autoclicker/ui/theme/**;
+HSPLcom/xitora/autoclicker/ui/theme/**;->**(**)**
+
+# Iris UI Kit (ColorOS 17 Compose components)
+Ldev/irisui/**;
+HSPLdev/irisui/**;->**(**)**
+
+# kotlinx.serialization runtime & generated serializers
+Lkotlinx/serialization/**;
+SPLkotlinx/serialization/**;->**(**)**
