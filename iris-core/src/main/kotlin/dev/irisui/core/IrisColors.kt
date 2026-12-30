@@ -111,72 +111,78 @@ class IrisColors(
     )
 }
 
-/** ColorOS blue (dark variant). Settings uses a slightly different blue (#428AF7). */
+/** Brand violet accent (light variant, #6038FF). */
+val IrisVioletLight = Color(0xFF6038FF)
+
+/** Brand violet accent (dark variant, #7A5AF8). */
+val IrisVioletDark = Color(0xFF7A5AF8)
+
+/** Legacy ColorOS blue alias kept for source compatibility. */
 val IrisBlue = Color(0xFF1A8CFF)
 
-/** The blue of caret and underline in the text fields of the stock dialogs (measured: #428AF7). */
+/** Legacy Settings text field blue alias kept for source compatibility. */
 val IrisSettingsBlue = Color(0xFF428AF7)
 
-/** The dark palette of ColorOS 17. Pass it, or your own [IrisColors], to [IrisTheme]. */
+/** The dark palette of Iris UI Kit. Pass it, or your own [IrisColors], to [IrisTheme]. */
 fun irisDarkColors() = IrisColors(
     isDark = true,
-    background = Color(0xFF000000),
-    surface = Color(0x1AFFFFFF),
-    surfaceElevated = Color(0xFF2B2B2B),
-    surfaceVariant = Color(0xFF303030),
-    field = Color(0xFF1F1F1F),
-    glass = Color(0xFF1B1B1B),
-    sheet = Color(0xFF171717),
-    dialog = Color(0xFF232323),
+    background = Color(0xFF0B0A14),
+    surface = Color(0xFF141222),
+    surfaceElevated = Color(0xFF1C192E),
+    surfaceVariant = Color(0xFF25213B),
+    field = Color(0xFF191628),
+    glass = Color(0xFF161425),
+    sheet = Color(0xFF221E36),
+    dialog = Color(0xFF221E36),
     content = Color(0xE6FFFFFF),
     contentSecondary = Color(0x8AFFFFFF),
     contentTertiary = Color(0x4DFFFFFF),
-    divider = Color(0x33FFFFFF),
-    accent = IrisBlue,
+    divider = Color(0x12FFFFFF),
+    accent = IrisVioletDark,
     onAccent = Color.White,
     destructive = Color(0xFFFF6C61),
     switchTrackOff = Color(0x40FFFFFF),
     pressOverlay = Color(0x33FFFFFF),
     scrim = Color(0x99000000),
-    rimHighlight = Color(0x33FFFFFF),
-    rimShade = Color(0x26FFFFFF),
-    accentText = Color(0xFF5C9DFF),
+    rimHighlight = Color(0x24FFFFFF),
+    rimShade = Color(0x14FFFFFF),
+    accentText = Color(0xFFA892FF),
     contentVariant = Color(0xB8FFFFFF),
     contentSecondaryVariant = Color(0x66FFFFFF),
     contentQuaternary = Color(0x26FFFFFF),
-    trackEmpty = Color(0x33FFFFFF),
+    trackEmpty = Color(0x14FFFFFF),
     anchorHighlight = Color(0x26FFFFFF),
     destructiveContainer = Color(0xFFEB493D),
 )
 
-/** The light palette of ColorOS 17. Pass it, or your own [IrisColors], to [IrisTheme]. */
+/** The light palette of Iris UI Kit. Pass it, or your own [IrisColors], to [IrisTheme]. */
 fun irisLightColors() = IrisColors(
     isDark = false,
-    background = Color(0xFFF0F1F2),
+    background = Color(0xFFF4F3FA),
     surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE8E8EC),
-    field = Color(0xFFE6E6EA),
+    surfaceElevated = Color(0xFFF6F5FC),
+    surfaceVariant = Color(0xFFEAE7F5),
+    field = Color(0xFFECEAF6),
     glass = Color(0xFFFFFFFF),
-    sheet = Color(0xFFF5F5F8),
+    sheet = Color(0xFFFFFFFF),
     dialog = Color(0xFFFFFFFF),
     content = Color(0xE6000000),
     contentSecondary = Color(0x8A000000),
     contentTertiary = Color(0x42000000),
-    divider = Color(0x1F000000),
-    accent = Color(0xFF0080FF),
+    divider = Color(0x0D000000),
+    accent = IrisVioletLight,
     onAccent = Color.White,
     destructive = Color(0xFFDB382C),
     switchTrackOff = Color(0x29000000),
     pressOverlay = Color(0x1F000000),
     scrim = Color(0x66000000),
     rimHighlight = Color(0xCCFFFFFF),
-    rimShade = Color(0x14000000),
-    accentText = Color(0xFF0080FF),
+    rimShade = Color(0x0F000000),
+    accentText = Color(0xFF522CE8),
     contentVariant = Color(0xB8000000),
     contentSecondaryVariant = Color(0x66000000),
     contentQuaternary = Color(0x14000000),
-    trackEmpty = Color(0x1F000000),
+    trackEmpty = Color(0x0F000000),
     anchorHighlight = Color(0x14000000),
     destructiveContainer = Color(0xFFEB3B2F),
 )

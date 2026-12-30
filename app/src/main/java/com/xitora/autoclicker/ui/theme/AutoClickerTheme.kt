@@ -95,6 +95,7 @@ private fun autoClickerIrisTypography(): IrisTypography {
 @Composable
 fun AutoClickerIrisTheme(
     themeOption: ThemeOption = ThemeOption.SYSTEM,
+    amoledBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -106,29 +107,16 @@ fun AutoClickerIrisTheme(
     val shapes = remember { IrisShapeTokens() }
     val spacing = remember { IrisSpacingTokens() }
     val motion = remember { IrisPhysicsTokens() }
-    val irisColors = remember(useDark) {
-        if (useDark) {
-            irisDarkColors().copy(
-                background = Color(0xFF0A0D13),
-                surface = Color(0xFF131822),
-                surfaceElevated = Color(0xFF1B2230),
-                surfaceVariant = Color(0xFF232C3D),
-                field = Color(0xFF181F2C),
-                glass = Color(0xFF161C28),
-                sheet = Color(0xFF212939),
-                dialog = Color(0xFF212939),
-                divider = Color(0x12FFFFFF),
-                rimHighlight = Color(0x24FFFFFF),
-                rimShade = Color(0x14FFFFFF),
-                trackEmpty = Color(0x14FFFFFF),
-            )
-        } else {
-            irisLightColors().copy(
-                background = Color(0xFFF1F4F8),
+    val irisColors = remember(useDark, amoledBlack) {
+        when {
+            !useDark -> irisLightColors().copy(
+                accent = Color(0xFF6038FF),
+                accentText = Color(0xFF522CE8),
+                background = Color(0xFFF4F3FA),
                 surface = Color(0xFFFFFFFF),
-                surfaceElevated = Color(0xFFF4F7FB),
-                surfaceVariant = Color(0xFFE8EDF4),
-                field = Color(0xFFEAEFF5),
+                surfaceElevated = Color(0xFFF6F5FC),
+                surfaceVariant = Color(0xFFEAE7F5),
+                field = Color(0xFFECEAF6),
                 glass = Color(0xFFFFFFFF),
                 sheet = Color(0xFFFFFFFF),
                 dialog = Color(0xFFFFFFFF),
@@ -137,10 +125,42 @@ fun AutoClickerIrisTheme(
                 rimShade = Color(0x0F000000),
                 trackEmpty = Color(0x0F000000),
             )
+            amoledBlack -> irisDarkColors().copy(
+                accent = Color(0xFF7F61FF),
+                accentText = Color(0xFFAE99FF),
+                background = Color(0xFF000000),
+                surface = Color(0xFF0F0D18),
+                surfaceElevated = Color(0xFF171526),
+                surfaceVariant = Color(0xFF201D34),
+                field = Color(0xFF141221),
+                glass = Color(0xFF12101E),
+                sheet = Color(0xFF1D1A2E),
+                dialog = Color(0xFF1D1A2E),
+                divider = Color(0x14FFFFFF),
+                rimHighlight = Color(0x29FFFFFF),
+                rimShade = Color(0x1AFFFFFF),
+                trackEmpty = Color(0x1AFFFFFF),
+            )
+            else -> irisDarkColors().copy(
+                accent = Color(0xFF7A5AF8),
+                accentText = Color(0xFFA892FF),
+                background = Color(0xFF0B0A14),
+                surface = Color(0xFF141222),
+                surfaceElevated = Color(0xFF1C192E),
+                surfaceVariant = Color(0xFF25213B),
+                field = Color(0xFF191628),
+                glass = Color(0xFF161425),
+                sheet = Color(0xFF221E36),
+                dialog = Color(0xFF221E36),
+                divider = Color(0x12FFFFFF),
+                rimHighlight = Color(0x24FFFFFF),
+                rimShade = Color(0x14FFFFFF),
+                trackEmpty = Color(0x14FFFFFF),
+            )
         }
     }
     val irisTypography = remember { autoClickerIrisTypography() }
-    val surfaces = remember(irisColors) { irisSurfacePaletteFrom(irisColors) }
+    val surfaces = remember(irisColors, amoledBlack) { irisSurfacePaletteFrom(irisColors, amoledBlack) }
     val type = remember(irisTypography) { irisTypeTokensFrom(irisTypography) }
 
     // Provide IrisDesign locals ABOVE IrisApp so OverlayHostLayer (sheets, dialogs, menus)

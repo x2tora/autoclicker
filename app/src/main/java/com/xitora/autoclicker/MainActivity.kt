@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
             val themeOption by remember(viewModel) {
                 viewModel.state.map { it.settings.themeOption }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = viewModel.state.value.settings.themeOption)
+            val amoledBlackEnabled by remember(viewModel) {
+                viewModel.state.map { it.settings.amoledBlackEnabled }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.state.value.settings.amoledBlackEnabled)
             val systemDark = isSystemInDarkTheme()
             val effectiveDark = when (themeOption) {
                 ThemeOption.SYSTEM -> systemDark
@@ -98,7 +101,8 @@ class MainActivity : ComponentActivity() {
             }
 
             AutoClickerIrisTheme(
-                themeOption = themeOption
+                themeOption = themeOption,
+                amoledBlack = amoledBlackEnabled,
             ) {
                 MainScaffoldScreen(viewModel = viewModel)
             }

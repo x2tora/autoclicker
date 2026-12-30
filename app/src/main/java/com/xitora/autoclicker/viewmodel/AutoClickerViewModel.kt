@@ -168,6 +168,9 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun updateTheme(option: ThemeOption) = stateHolder.updateSettings { it.copy(themeOption = option) }
 
+    fun updateAmoledBlackEnabled(enabled: Boolean) =
+        stateHolder.updateSettings { it.copy(amoledBlackEnabled = enabled) }
+
     fun updateOverlayLocked(locked: Boolean) =
         stateHolder.updateSettings { it.copy(isOverlayLocked = locked) }
 

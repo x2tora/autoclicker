@@ -15,11 +15,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.domain.ReportCalculator
@@ -37,8 +40,10 @@ import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
+import dev.irisui.content.IrisTicketDivider
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.core.IrisTicketShape
 import dev.irisui.effects.rememberIrisFlingBehavior
 
 @Composable
@@ -74,16 +79,34 @@ fun RunHistoryScreen(
             largeTitle()
         }
 
-        // Hero summary card mirroring AlbaTora's gradient Hero overview
+        // Hero summary ticket card mirroring AlbaTora's boarding-pass style
         item(key = "history_summary_hero") {
+            val density = LocalDensity.current
+            var topSectionHeightPx by remember { mutableIntStateOf(0) }
+            val notchY = if (topSectionHeightPx > 0) {
+                topSectionHeightPx + with(density) { 10.dp.toPx() }
+            } else {
+                -1f
+            }
+            val ticketShape = remember(notchY) {
+                IrisTicketShape(
+                    cornerRadius = 24.dp,
+                    notchRadius = 10.dp,
+                    notchCenterYPx = notchY,
+                )
+            }
             Box(Modifier.padding(horizontal = spacing.md)) {
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = ticketShape,
                     glowColor = colors.accent,
-                    contentPadding = PaddingValues(spacing.lg),
+                    contentPadding = PaddingValues(0.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { topSectionHeightPx = it.height }
+                            .padding(spacing.lg),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -107,9 +130,11 @@ fun RunHistoryScreen(
                             onClick = onExportCsv,
                         )
                     }
-                    Spacer(Modifier.height(spacing.md))
+                    IrisTicketDivider(color = surfaces.hairlineStrong)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.lg, vertical = spacing.md),
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         SummaryMetricChip(

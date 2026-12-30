@@ -69,7 +69,7 @@ data class IrisSurfacePalette(
     val qrInk: Color = Color(0xFF000000),
 )
 
-internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
+internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = false): IrisSurfacePalette {
     val isDark = iris.isDark
     val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
     val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE68A00)
@@ -77,8 +77,8 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
     val actionWarning = if (isDark) Color(0xFFE58A00) else Color(0xFFD47A00)
     val modeSingle = iris.accent
     val modeMulti = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE07C00)
-    val modeScenario = if (isDark) Color(0xFF8B6EFF) else Color(0xFF6B4CE6)
-    val softAlpha = if (isDark) 0.18f else 0.12f
+    val modeScenario = if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
+    val softAlpha = if (isDark) 0.18f else 0.10f
     return IrisSurfacePalette(
         isDark = isDark,
         canvas = iris.background,
@@ -87,16 +87,56 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
         surfaceVariant = iris.surfaceVariant,
         surfaceGlassTint = iris.glass,
         surfaceOverlay = iris.scrim,
-        hairline = if (isDark) Color(0x14FFFFFF) else Color(0x0F000000),
-        hairlineStrong = if (isDark) Color(0x24FFFFFF) else Color(0x1A000000),
-        dividerSoft = if (isDark) Color(0x12FFFFFF) else Color(0x0D000000),
-        heroRimTop = if (isDark) Color(0x24FFFFFF) else Color(0xCCFFFFFF),
-        heroRimBottom = if (isDark) Color(0x14FFFFFF) else Color(0x0F000000),
-        heroGradientTop = if (isDark) Color(0xFF1C2434) else Color(0xFFFFFFFF),
-        heroGradientBottom = if (isDark) Color(0xFF121722) else Color(0xFFF5F8FD),
-        shadowAmbient = if (isDark) Color(0x52000000) else Color(0x140F172A),
-        shimmerBase = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f),
-        shimmerHighlight = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
+        hairline = when {
+            !isDark -> Color(0x0F000000)
+            amoledBlack -> Color(0x1AFFFFFF)
+            else -> Color(0x14FFFFFF)
+        },
+        hairlineStrong = when {
+            !isDark -> Color(0x1A000000)
+            amoledBlack -> Color(0x29FFFFFF)
+            else -> Color(0x24FFFFFF)
+        },
+        dividerSoft = when {
+            !isDark -> Color(0x0D000000)
+            amoledBlack -> Color(0x14FFFFFF)
+            else -> Color(0x12FFFFFF)
+        },
+        heroRimTop = when {
+            !isDark -> Color(0xCCFFFFFF)
+            amoledBlack -> Color(0x29FFFFFF)
+            else -> Color(0x24FFFFFF)
+        },
+        heroRimBottom = when {
+            !isDark -> Color(0x0F000000)
+            amoledBlack -> Color(0x1AFFFFFF)
+            else -> Color(0x14FFFFFF)
+        },
+        heroGradientTop = when {
+            !isDark -> Color(0xFFFFFFFF)
+            amoledBlack -> Color(0xFF1B172C)
+            else -> Color(0xFF1F1B33)
+        },
+        heroGradientBottom = when {
+            !isDark -> Color(0xFFF5F3FE)
+            amoledBlack -> Color(0xFF0C0A14)
+            else -> Color(0xFF131120)
+        },
+        shadowAmbient = when {
+            !isDark -> Color(0x140F172A)
+            amoledBlack -> Color(0x66000000)
+            else -> Color(0x52000000)
+        },
+        shimmerBase = when {
+            !isDark -> Color(0xFFEAE7F5)
+            amoledBlack -> Color(0xFF161324)
+            else -> Color(0xFF1B182C)
+        },
+        shimmerHighlight = when {
+            !isDark -> Color(0xFFF7F5FE)
+            amoledBlack -> Color(0xFF24203B)
+            else -> Color(0xFF2A2542)
+        },
         success = success,
         successSoft = success.copy(alpha = softAlpha),
         warning = warning,

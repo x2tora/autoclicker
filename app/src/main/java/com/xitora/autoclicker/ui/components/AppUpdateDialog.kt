@@ -24,6 +24,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisShimmerSkeleton
 import com.xitora.autoclicker.update.RemoteReleaseInfo
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.buttons.IrisSecondaryButton
+import dev.irisui.content.IrisMarkdownText
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.inputs.IrisProgressBar
@@ -90,9 +91,9 @@ fun AppUpdateDialog(
         is AppUpdatePhase.Error -> UpdatePhaseKey.ERROR
     }
     val title = when (val phase = uiState.phase) {
-        is AppUpdatePhase.Available -> "새 버전 v${phase.release.versionName}"
+        is AppUpdatePhase.Available -> "새 버전 업데이트 안내"
         is AppUpdatePhase.Downloading -> "업데이트 다운로드 중"
-        is AppUpdatePhase.ReadyToInstall -> "설치 준비 완료"
+        is AppUpdatePhase.ReadyToInstall -> if (phase.needsPermission) "설치 권한 허용 필요" else "설치 준비 완료"
         is AppUpdatePhase.Error -> "업데이트 오류"
         AppUpdatePhase.Idle -> "앱 업데이트"
     }
@@ -114,13 +115,15 @@ fun AppUpdateDialog(
                 style = IrisDesign.type.titleMedium,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(spacing.xxs))
-            IrisText(
-                text = "현재 버전 v${uiState.currentVersionName}",
-                style = IrisDesign.type.numericBodySmall,
-                color = colors.contentSecondary,
-                textAlign = TextAlign.Center,
-            )
+            if (uiState.phase !is AppUpdatePhase.Available) {
+                Spacer(Modifier.height(spacing.xxs))
+                IrisText(
+                    text = "현재 버전 v${uiState.currentVersionName}",
+                    style = IrisDesign.type.numericBodySmall,
+                    color = colors.contentSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(spacing.md))
 
             AnimatedContent(
@@ -131,32 +134,39 @@ fun AppUpdateDialog(
                 when (currentKey) {
                     UpdatePhaseKey.AVAILABLE -> {
                         val phase = uiState.phase as? AppUpdatePhase.Available ?: return@AnimatedContent
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            IrisText(
+                                text = "v${uiState.currentVersionName} → v${phase.release.versionName}",
+                                style = IrisDesign.type.numericTitle,
+                                color = colors.accentText,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            IrisText(
+                                text = "기기 맞춤 패키지: ${phase.release.matchedAbiLabel} (${formatMb(phase.release.selectedAsset.sizeBytes)})",
+                                style = IrisDesign.type.numericCaption,
+                                color = colors.contentSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             val notesShape = IrisDesign.shapes.sm
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 220.dp)
+                                    .heightIn(max = 240.dp)
                                     .clip(notesShape)
                                     .background(surfaces.surfaceElevated)
                                     .border(0.5.dp, surfaces.hairline, notesShape)
                                     .verticalScroll(rememberScrollState())
                                     .padding(spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
                             ) {
-                                val notes = phase.release.releaseNotes.ifBlank { "릴리즈 노트가 없습니다." }
-                                IrisText(
-                                    text = notes,
-                                    style = IrisDesign.type.bodySmall,
-                                    color = colors.content,
-                                )
+                                val notes = phase.release.releaseNotes.ifBlank { "성능 개선 및 오류 수정이 포함된 최신 버전입니다." }
+                                IrisMarkdownText(markdown = notes)
                             }
-                            Spacer(Modifier.height(spacing.xs))
-                            IrisText(
-                                text = "APK 크기 ${formatMb(phase.release.selectedAsset.sizeBytes)}",
-                                style = IrisDesign.type.numericCaption,
-                                color = colors.contentSecondary,
-                            )
                         }
                     }
                     UpdatePhaseKey.DOWNLOADING -> {
@@ -234,7 +244,7 @@ fun AppUpdateDialog(
                             modifier = Modifier.weight(1f),
                         )
                         IrisPrimaryButton(
-                            text = "다운로드",
+                            text = "업데이트",
                             onClick = onDownload,
                             modifier = Modifier.weight(1f),
                         )

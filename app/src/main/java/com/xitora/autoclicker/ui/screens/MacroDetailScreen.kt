@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,10 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,9 +76,11 @@ import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisListItem
 import dev.irisui.content.IrisSectionHeader
+import dev.irisui.content.IrisTicketDivider
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.core.IrisTicketShape
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.inputs.IrisSwitch
 import dev.irisui.inputs.IrisTextField
@@ -290,18 +291,36 @@ fun MacroDetailScreen(
                 LargeTitle()
             }
 
-            // 1) Boarding-Pass Hero Card
+            // 1) Boarding-Pass Hero Ticket Card
             item(key = "hero_card") {
                 val isHeroRunning = runtime.isClicking && runtime.activePresetId == preset?.id
+                val density = LocalDensity.current
+                var topSectionHeightPx by remember { mutableIntStateOf(0) }
+                val notchY = if (topSectionHeightPx > 0) {
+                    topSectionHeightPx + with(density) { 10.dp.toPx() }
+                } else {
+                    -1f
+                }
+                val ticketShape = remember(notchY) {
+                    IrisTicketShape(
+                        cornerRadius = 24.dp,
+                        notchRadius = 10.dp,
+                        notchCenterYPx = notchY,
+                    )
+                }
                 Box(Modifier.padding(horizontal = spacing.md)) {
                     IrisHeroCard(
                         modifier = Modifier.fillMaxWidth(),
+                        shape = ticketShape,
                         contentPadding = PaddingValues(0.dp),
                         glowColor = if (isHeroRunning) surfaces.actionStart else null,
                         borderColor = if (isHeroRunning) surfaces.actionStart.copy(alpha = 0.45f) else null,
                     ) {
                         Column(
-                            modifier = Modifier.padding(spacing.md),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { topSectionHeightPx = it.height }
+                                .padding(spacing.md),
                             verticalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
                             Row(
@@ -398,23 +417,8 @@ fun MacroDetailScreen(
                             }
                         }
 
-                        // Perforated boarding-pass dashed line with side cutouts
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(16.dp),
-                        ) {
-                            val y = size.height / 2f
-                            drawLine(
-                                color = surfaces.hairlineStrong,
-                                start = Offset(20.dp.toPx(), y),
-                                end = Offset(size.width - 20.dp.toPx(), y),
-                                strokeWidth = 1.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
-                            )
-                            drawCircle(color = surfaces.canvas, radius = 8.dp.toPx(), center = Offset(0f, y))
-                            drawCircle(color = surfaces.canvas, radius = 8.dp.toPx(), center = Offset(size.width, y))
-                        }
+                        // Perforated boarding-pass dashed line aligned with semicircular edge cutouts
+                        IrisTicketDivider(color = surfaces.hairlineStrong)
 
                         Column(
                             modifier = Modifier.padding(spacing.md),

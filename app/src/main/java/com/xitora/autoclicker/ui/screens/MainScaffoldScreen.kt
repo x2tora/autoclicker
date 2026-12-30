@@ -463,6 +463,7 @@ fun MainScaffoldScreen(
                         updateUiState = updateUiState,
                         onBack = { pageStack.pop() },
                         onUpdateTheme = { viewModel.updateTheme(it) },
+                        onUpdateAmoledBlack = { viewModel.updateAmoledBlackEnabled(it) },
                         onUpdateTargetSize = { viewModel.updateTargetSizeDp(it) },
                         onUpdateTargetOpacity = { viewModel.updateTargetOpacity(it) },
                         onUpdateAntiBotGuide = { viewModel.updateShowAntiBotZoneGuide(it) },

@@ -3,6 +3,7 @@ package dev.irisui.core
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -273,3 +274,75 @@ class IrisShapes(
     /** Fully rounded with smooth ends (bottom nav pill, buttons, tabs, search bar); round buttons are circles. */
     val pill: Shape = SmoothPillShape(),
 )
+
+private class CachedTicketOutline(
+    val width: Float,
+    val height: Float,
+    val density: Float,
+    val outline: Outline,
+)
+
+/**
+ * Boarding-pass ticket shape with semicircular edge cutouts aligned at [notchCenterYPx].
+ * Caches the most recent [Outline] per (width, height, density) so repeated draw/layout
+ * passes allocate zero Path objects.
+ */
+@Immutable
+class IrisTicketShape(
+    val cornerRadius: Dp = 24.dp,
+    val notchRadius: Dp = 10.dp,
+    val notchCenterYPx: Float = -1f,
+) : Shape {
+    @Volatile
+    private var cachedOutline: CachedTicketOutline? = null
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val w = size.width
+        val h = size.height
+        val d = density.density
+        val cached = cachedOutline
+        if (cached != null && cached.width == w && cached.height == h && cached.density == d) {
+            return cached.outline
+        }
+
+        val r = with(density) { cornerRadius.toPx() }.coerceAtMost(min(w, h) / 2f)
+        val nr = with(density) { notchRadius.toPx() }.coerceAtMost(min(w, h) / 4f)
+        val ny = notchCenterYPx
+        val outline = if (ny <= r + nr || ny >= h - r - nr) {
+            Outline.Rounded(RoundRect(0f, 0f, w, h, CornerRadius(r, r)))
+        } else {
+            val path = Path().apply {
+                moveTo(r, 0f)
+                lineTo(w - r, 0f)
+                arcTo(Rect(w - 2f * r, 0f, w, 2f * r), -90f, 90f, false)
+                lineTo(w, ny - nr)
+                arcTo(Rect(w - nr, ny - nr, w + nr, ny + nr), -90f, -180f, false)
+                lineTo(w, h - r)
+                arcTo(Rect(w - 2f * r, h - 2f * r, w, h), 0f, 90f, false)
+                lineTo(r, h)
+                arcTo(Rect(0f, h - 2f * r, 2f * r, h), 90f, 90f, false)
+                lineTo(0f, ny + nr)
+                arcTo(Rect(-nr, ny - nr, nr, ny + nr), 90f, -180f, false)
+                lineTo(0f, r)
+                arcTo(Rect(0f, 0f, 2f * r, 2f * r), 180f, 90f, false)
+                close()
+            }
+            Outline.Generic(path)
+        }
+        cachedOutline = CachedTicketOutline(w, h, d, outline)
+        return outline
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is IrisTicketShape &&
+            cornerRadius == other.cornerRadius &&
+            notchRadius == other.notchRadius &&
+            notchCenterYPx == other.notchCenterYPx
+
+    override fun hashCode(): Int {
+        var result = cornerRadius.hashCode()
+        result = 31 * result + notchRadius.hashCode()
+        result = 31 * result + notchCenterYPx.hashCode()
+        return result
+    }
+}

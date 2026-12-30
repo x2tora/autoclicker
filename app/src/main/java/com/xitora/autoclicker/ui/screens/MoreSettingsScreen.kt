@@ -63,6 +63,7 @@ fun MoreSettingsScreen(
     updateUiState: AppUpdateUiState,
     onBack: () -> Unit,
     onUpdateTheme: (ThemeOption) -> Unit,
+    onUpdateAmoledBlack: (Boolean) -> Unit,
     onUpdateTargetSize: (Int) -> Unit,
     onUpdateTargetOpacity: (Int) -> Unit,
     onUpdateAntiBotGuide: (Boolean) -> Unit,
@@ -154,9 +155,21 @@ fun MoreSettingsScreen(
                                 onSelectedChange = { onUpdateTheme(ThemeOption.entries[it]) },
                             )
                             IrisText(
-                                text = "다크 모드는 미드나잇 네이비 팔레트를 사용합니다.",
+                                text = "라이트·다크·AMOLED 순수 블랙 테마를 #6038FF 브랜드 팔레트로 최적화합니다.",
                                 style = IrisDesign.type.caption,
                                 color = colors.contentSecondary,
+                            )
+                            IrisHairlineDivider()
+                            IrisListItem(
+                                headline = "AMOLED 순수 블랙",
+                                supporting = "다크 모드에서 #000000 순수 블랙 배경 사용",
+                                trailing = {
+                                    IrisSwitch(
+                                        checked = settings.amoledBlackEnabled,
+                                        onCheckedChange = onUpdateAmoledBlack,
+                                    )
+                                },
+                                onClick = { onUpdateAmoledBlack(!settings.amoledBlackEnabled) },
                             )
                         }
                     }

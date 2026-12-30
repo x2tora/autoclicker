@@ -146,6 +146,13 @@ private fun buildDockedCradleTopPath(
     }
 }
 
+private class CachedCradleOutline(
+    val width: Float,
+    val height: Float,
+    val density: Float,
+    val outline: Outline,
+)
+
 @Immutable
 private class DockedCradleNavShape(
     private val fabRadius: Dp,
@@ -153,7 +160,15 @@ private class DockedCradleNavShape(
     private val notchGap: Dp,
     private val shoulderRadius: Dp,
 ) : Shape {
+    @Volatile
+    private var cachedOutline: CachedCradleOutline? = null
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val d = density.density
+        val cached = cachedOutline
+        if (cached != null && cached.width == size.width && cached.height == size.height && cached.density == d) {
+            return cached.outline
+        }
         val path = buildDockedCradleTopPath(
             widthPx = size.width,
             density = density,
@@ -165,7 +180,9 @@ private class DockedCradleNavShape(
         path.lineTo(size.width, size.height)
         path.lineTo(0f, size.height)
         path.close()
-        return Outline.Generic(path)
+        val outline = Outline.Generic(path)
+        cachedOutline = CachedCradleOutline(size.width, size.height, d, outline)
+        return outline
     }
 
     override fun equals(other: Any?): Boolean =
