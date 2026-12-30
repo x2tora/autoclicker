@@ -42,6 +42,7 @@ class OverlayController(
     private var activeModalView: View? = null
     private var panelXF = 24f
     private var panelYF = 240f
+    private var overlayHideDepth = 0
 
     private data class TargetWindowHolder(
         val targetId: String,
@@ -77,12 +78,14 @@ class OverlayController(
     }
 
     fun showOverlays(mode: ClickMode) {
+        overlayHideDepth = 0
         ensureControlPanelShown()
         rebuildTargets(mode)
         updateStatusReadout(completedCycles = 0L)
     }
 
     fun hideAllOverlays() {
+        overlayHideDepth = 0
         dismissModal()
         targetHolders.forEach { holder ->
             runCatching { windowManager.removeView(holder.view) }
@@ -168,9 +171,11 @@ class OverlayController(
             }
         }
 
-        windowManager.addView(panel, lp)
-        controlPanelView = panel
-        controlPanelParams = lp
+        runCatching {
+            windowManager.addView(panel, lp)
+            controlPanelView = panel
+            controlPanelParams = lp
+        }
     }
 
     private data class RenderedReticleSpec(
@@ -236,11 +241,15 @@ class OverlayController(
                     val (sw, sh) = screenDimensions()
                     val winSize = holder.view.requiredWindowSizePx()
                     val half = winSize / 2f
-                    holder.centerXF = (holder.centerXF + dx).coerceIn(24f, (sw - 24).toFloat())
-                    holder.centerYF = (holder.centerYF + dy).coerceIn(24f, (sh - 24).toFloat())
+                    holder.centerXF = (holder.centerXF + dx).coerceIn(24f, (sw - 24).coerceAtLeast(24).toFloat())
+                    holder.centerYF = (holder.centerYF + dy).coerceIn(24f, (sh - 24).coerceAtLeast(24).toFloat())
                     holder.params.x = (holder.centerXF - half).roundToInt()
                     holder.params.y = (holder.centerYF - half).roundToInt()
+                    holder.view.target = holder.view.target.copy(xPx = holder.centerXF, yPx = holder.centerYF)
                     runCatching { windowManager.updateViewLayout(holder.view, holder.params) }
+                },
+                onMoveFinished = { pt ->
+                    val holder = targetHolders.firstOrNull { it.targetId == pt.id } ?: return@TargetReticleView
                     when (stateHolder.runtime.value.activeMode) {
                         ClickMode.SINGLE -> stateHolder.updateSingleTargetPosition(holder.centerXF, holder.centerYF)
                         ClickMode.MULTI -> stateHolder.updateMultiTargetPosition(pt.id, holder.centerXF, holder.centerYF)
@@ -275,8 +284,10 @@ class OverlayController(
                 }
             }
 
-            windowManager.addView(reticleView, lp)
-            targetHolders.add(TargetWindowHolder(target.id, reticleView, lp, clampedX, clampedY))
+            runCatching {
+                windowManager.addView(reticleView, lp)
+                targetHolders.add(TargetWindowHolder(target.id, reticleView, lp, clampedX, clampedY))
+            }
         }
     }
 
@@ -300,11 +311,42 @@ class OverlayController(
     }
 
     fun setAllOverlaysTemporarilyHidden(hidden: Boolean) {
-        val alphaVal = if (hidden) 0f else 1f
+        if (hidden) {
+            overlayHideDepth++
+        } else {
+            overlayHideDepth = (overlayHideDepth - 1).coerceAtLeast(0)
+        }
+        val alphaVal = if (overlayHideDepth > 0) 0f else 1f
         controlPanelView?.alpha = alphaVal
         targetHolders.forEach { holder ->
             holder.view.alpha = alphaVal
         }
+    }
+
+    fun onConfigurationChanged(completedCycles: Long) {
+        val (sw, sh) = screenDimensions()
+        controlPanelView?.let { panel ->
+            val lp = controlPanelParams ?: return@let
+            val panelW = panel.width.takeIf { it > 0 } ?: 140
+            val panelH = panel.height.takeIf { it > 0 } ?: 420
+            panelXF = panelXF.coerceIn(0f, (sw - panelW).coerceAtLeast(0).toFloat())
+            panelYF = panelYF.coerceIn(0f, (sh - panelH).coerceAtLeast(0).toFloat())
+            lp.x = panelXF.roundToInt()
+            lp.y = panelYF.roundToInt()
+            runCatching { windowManager.updateViewLayout(panel, lp) }
+            stateHolder.updateRuntime { it.copy(controlPanelX = lp.x, controlPanelY = lp.y) }
+        }
+        targetHolders.forEach { holder ->
+            val winSize = holder.view.requiredWindowSizePx()
+            val half = winSize / 2f
+            holder.centerXF = holder.centerXF.coerceIn(24f, (sw - 24).coerceAtLeast(24).toFloat())
+            holder.centerYF = holder.centerYF.coerceIn(24f, (sh - 24).coerceAtLeast(24).toFloat())
+            holder.params.x = (holder.centerXF - half).roundToInt()
+            holder.params.y = (holder.centerYF - half).roundToInt()
+            holder.view.target = holder.view.target.copy(xPx = holder.centerXF, yPx = holder.centerYF)
+            runCatching { windowManager.updateViewLayout(holder.view, holder.params) }
+        }
+        updateStatusReadout(completedCycles)
     }
 
     /**
@@ -347,7 +389,8 @@ class OverlayController(
             isLocked = data.settings.isOverlayLocked,
             currentScenarioStepOrder = rt.currentScenarioStepOrder,
             totalScenarioSteps = data.scenarioSteps.size,
-            lastDetectScore = rt.lastDetectScore
+            lastDetectScore = rt.lastDetectScore,
+            isAmoledBlack = data.settings.amoledBlackEnabled
         )
     }
 
@@ -415,6 +458,11 @@ class OverlayController(
                     stateHolder.updateScenarioStep(draftStep)
                     dismissModal()
                     AutoClickAccessibilityService.instance?.testScenarioStepDetection(draftStep)
+                },
+                onSampleColor = { draftStep ->
+                    stateHolder.updateScenarioStep(draftStep)
+                    dismissModal()
+                    AutoClickAccessibilityService.instance?.sampleColorForScenarioStep(draftStep)
                 },
                 onDelete = {
                     stateHolder.removeScenarioStepById(step.id)
@@ -521,7 +569,11 @@ class OverlayController(
             onFinish = { recorded ->
                 dismissModal()
                 val startOrder = stateHolder.state.value.scenarioSteps.size + 1
-                val steps = ClickEngineCalculator.mergeRecordedTapsToSteps(recorded, startOrder = startOrder)
+                val steps = ClickEngineCalculator.mergeRecordedTapsToSteps(
+                    events = recorded,
+                    startOrder = startOrder,
+                    density = serviceContext.resources.displayMetrics.density
+                )
                 stateHolder.appendRecordedScenarioSteps(steps)
             },
             onCancel = { dismissModal() }
@@ -540,6 +592,9 @@ class OverlayController(
             gravity = Gravity.CENTER
             @Suppress("DEPRECATION")
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         runCatching {
             windowManager.addView(view, lp)

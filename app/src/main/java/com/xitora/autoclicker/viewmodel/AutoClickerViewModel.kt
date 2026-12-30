@@ -66,8 +66,15 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
             stateHolder.refreshAccessibilityStatus()
             return false
         }
-        stateHolder.updateRuntime { it.copy(activePresetId = presetId) }
-        service.showOverlay(mode)
+        val preset = presetId?.let { id -> stateHolder.state.value.presets.firstOrNull { it.id == id } }
+        val effectiveMode = if (preset != null) {
+            stateHolder.applyPreset(preset)
+            preset.mode
+        } else {
+            stateHolder.updateRuntime { it.copy(activePresetId = null) }
+            mode
+        }
+        service.showOverlay(effectiveMode)
         return true
     }
 

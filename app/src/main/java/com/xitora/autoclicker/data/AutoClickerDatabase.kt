@@ -114,6 +114,15 @@ class AutoClickerDatabase(context: Context) : SQLiteOpenHelper(
         db.insertWithOnConflict("app_kv", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    fun upsertKv(key: String, valueJson: String, nowMs: Long = System.currentTimeMillis()) {
+        val cv = ContentValues().apply {
+            put("key", key)
+            put("value_json", valueJson)
+            put("updated_at", nowMs)
+        }
+        writableDatabase.insertWithOnConflict("app_kv", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
     fun readAllKv(): Map<String, String> {
         val map = mutableMapOf<String, String>()
         readableDatabase.rawQuery("SELECT key, value_json FROM app_kv", null).use { c ->
@@ -142,6 +151,18 @@ class AutoClickerDatabase(context: Context) : SQLiteOpenHelper(
             }
             db.insert("presets", null, cv)
         }
+    }
+
+    fun updatePresetRow(row: PresetRow): Int {
+        val cv = ContentValues().apply {
+            put("is_pinned", if (row.isPinned) 1 else 0)
+            put("is_archived", if (row.isArchived) 1 else 0)
+            put("mode", row.mode.name)
+            put("created_at", row.createdAtMs)
+            if (row.lastRunAtMs != null) put("last_run_at", row.lastRunAtMs) else putNull("last_run_at")
+            put("payload_json", row.payloadJson)
+        }
+        return writableDatabase.update("presets", cv, "id = ?", arrayOf(row.id))
     }
 
     fun readAllPresetPayloads(): List<String> {

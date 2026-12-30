@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 import android.widget.*
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.model.*
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -41,6 +42,7 @@ class TargetReticleView(
     var customBadgeText: String? = null,
     var scrollDirection: ScrollDirection? = null,
     private val onMoved: (TargetPoint, Float, Float) -> Unit,
+    private val onMoveFinished: (TargetPoint) -> Unit = {},
     private val onTap: (TargetPoint) -> Unit
 ) : View(context) {
 
@@ -217,11 +219,16 @@ class TargetReticleView(
             MotionEvent.ACTION_UP -> {
                 if (!isDragging) {
                     onTap(target)
+                } else {
+                    onMoveFinished(target)
                 }
                 isDragging = false
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                if (isDragging) {
+                    onMoveFinished(target)
+                }
                 isDragging = false
                 return true
             }
@@ -410,7 +417,8 @@ class FloatingControlPanelView(
         isLocked: Boolean = false,
         currentScenarioStepOrder: Int = 1,
         totalScenarioSteps: Int = 0,
-        lastDetectScore: Int? = null
+        lastDetectScore: Int? = null,
+        isAmoledBlack: Boolean = false
     ) {
         lastMode = mode
         val editBlocked = isRunning || isLocked
@@ -446,7 +454,7 @@ class FloatingControlPanelView(
 
         val bg = background as? GradientDrawable
         if (isDarkSurface) {
-            bg?.setColor(Color.parseColor("#F01B1B1B"))
+            bg?.setColor(Color.parseColor(if (isAmoledBlack) "#F5000000" else "#F01B1B1B"))
             bg?.setStroke(context.dpToPxInt(1f), Color.parseColor("#33FFFFFF"))
             val labelCol = Color.parseColor("#E6FFFFFF")
             elapsedLabel.setTextColor(labelCol)
@@ -772,27 +780,39 @@ object OverlayModalFactory {
             setPadding(0, context.dpToPxInt(2f), 0, context.dpToPxInt(12f))
         })
 
-        var selectedIntervalUnit = TimeUnitOption.MS
-        val intervalMsInit = ClickEngineCalculator.toMillis(initialConfig.intervalValue, initialConfig.intervalUnit)
-        val intervalInput = createNumericEditText(context, intervalMsInit.toString(), cardSurface, textPrimary)
-        card.addView(makeSectionLabel(context, "클릭 간격 (ms)", textPrimary))
+        var selectedIntervalUnit = initialConfig.intervalUnit
+        val intervalInput = createNumericEditText(
+            context,
+            initialConfig.intervalValue.coerceAtLeast(1L).toString(),
+            cardSurface,
+            textPrimary
+        )
+        card.addView(makeSectionLabel(context, "클릭 간격", textPrimary))
         card.addView(buildValueWithUnitSelector(context, intervalInput, selectedIntervalUnit, cardSurface, textPrimary, primaryBlue) {
             selectedIntervalUnit = it
         })
 
-        var selectedDurationUnit = TimeUnitOption.MS
-        val durationMsInit = ClickEngineCalculator.toMillis(initialConfig.durationValue, initialConfig.durationUnit)
-        val durationInput = createNumericEditText(context, durationMsInit.toString(), cardSurface, textPrimary)
-        card.addView(makeSectionLabel(context, "클릭 지속시간 (ms)", textPrimary))
+        var selectedDurationUnit = initialConfig.durationUnit
+        val durationInput = createNumericEditText(
+            context,
+            initialConfig.durationValue.coerceAtLeast(1L).toString(),
+            cardSurface,
+            textPrimary
+        )
+        card.addView(makeSectionLabel(context, "클릭 지속시간", textPrimary))
         card.addView(buildValueWithUnitSelector(context, durationInput, selectedDurationUnit, cardSurface, textPrimary, primaryBlue) {
             selectedDurationUnit = it
         })
 
         var selectedRepeatMode = initialConfig.repeatMode
-        var selectedRepeatDurationUnit = TimeUnitOption.MS
-        val repeatDurationMsInit = ClickEngineCalculator.toMillis(initialConfig.repeatDurationValue, initialConfig.repeatDurationUnit)
+        var selectedRepeatDurationUnit = initialConfig.repeatDurationUnit
         val repeatCountInput = createNumericEditText(context, initialConfig.repeatCount.toString(), cardSurface, textPrimary)
-        val repeatDurationInput = createNumericEditText(context, repeatDurationMsInit.toString(), cardSurface, textPrimary)
+        val repeatDurationInput = createNumericEditText(
+            context,
+            initialConfig.repeatDurationValue.coerceAtLeast(1L).toString(),
+            cardSurface,
+            textPrimary
+        )
 
         if (showRepeatOptions) {
             card.addView(makeSectionLabel(context, "반복 조건", textPrimary))
@@ -972,20 +992,35 @@ object OverlayModalFactory {
                 marginStart = context.dpToPxInt(10f)
             }
             setOnClickListener {
-                val intervalVal = intervalInput.text.toString().toLongOrNull()?.coerceAtLeast(1L) ?: initialConfig.intervalValue
-                val durationVal = durationInput.text.toString().toLongOrNull()?.coerceAtLeast(1L) ?: initialConfig.durationValue
-                val countVal = repeatCountInput.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: initialConfig.repeatCount
-                val repDurVal = repeatDurationInput.text.toString().toLongOrNull()?.coerceAtLeast(1L) ?: initialConfig.repeatDurationValue
+                val (intervalVal, intervalUnit) = ClickEngineCalculator.parseTimingValuePreservingUnit(
+                    rawText = intervalInput.text.toString(),
+                    selectedUnit = selectedIntervalUnit,
+                    originalValue = initialConfig.intervalValue,
+                    originalUnit = initialConfig.intervalUnit
+                )
+                val (durationVal, durationUnit) = ClickEngineCalculator.parseTimingValuePreservingUnit(
+                    rawText = durationInput.text.toString(),
+                    selectedUnit = selectedDurationUnit,
+                    originalValue = initialConfig.durationValue,
+                    originalUnit = initialConfig.durationUnit
+                )
+                val countVal = repeatCountInput.text.toString().trim().toIntOrNull()?.coerceAtLeast(1) ?: initialConfig.repeatCount
+                val (repDurVal, repDurUnit) = ClickEngineCalculator.parseTimingValuePreservingUnit(
+                    rawText = repeatDurationInput.text.toString(),
+                    selectedUnit = selectedRepeatDurationUnit,
+                    originalValue = initialConfig.repeatDurationValue,
+                    originalUnit = initialConfig.repeatDurationUnit
+                )
                 onSave(
                     initialConfig.copy(
                         intervalValue = intervalVal,
-                        intervalUnit = selectedIntervalUnit,
+                        intervalUnit = intervalUnit,
                         durationValue = durationVal,
-                        durationUnit = selectedDurationUnit,
+                        durationUnit = durationUnit,
                         repeatMode = selectedRepeatMode,
                         repeatCount = countVal,
                         repeatDurationValue = repDurVal,
-                        repeatDurationUnit = selectedRepeatDurationUnit,
+                        repeatDurationUnit = repDurUnit,
                         antiBotRandomEnabled = antiBotEnabled,
                         randomRadiusDp = randomRadius
                     )
@@ -1049,13 +1084,25 @@ object OverlayModalFactory {
             layoutParams = LinearLayout.LayoutParams(0, context.dpToPxInt(40f), 1f)
         })
 
-        onUnitSelected(TimeUnitOption.MS)
-        val msBadge = createPillChip(context, "ms", false, chipBg, textColor, activeColor).apply {
-            layoutParams = LinearLayout.LayoutParams(context.dpToPxInt(52f), context.dpToPxInt(38f)).apply {
+        var currentUnit = initialUnit
+        val unitChip = createPillChip(
+            context,
+            "${ClickEngineCalculator.timeUnitDisplayLabel(currentUnit)} ▾",
+            true,
+            chipBg,
+            textColor,
+            activeColor
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(context.dpToPxInt(64f), context.dpToPxInt(38f)).apply {
                 marginStart = context.dpToPxInt(8f)
             }
+            setOnClickListener {
+                currentUnit = ClickEngineCalculator.nextTimeUnit(currentUnit)
+                text = "${ClickEngineCalculator.timeUnitDisplayLabel(currentUnit)} ▾"
+                onUnitSelected(currentUnit)
+            }
         }
-        wrapper.addView(msBadge)
+        wrapper.addView(unitChip)
         return wrapper
     }
 
@@ -1142,6 +1189,7 @@ object OverlayModalFactory {
         canDelete: Boolean,
         onPickOnScreen: (ScenarioStep) -> Unit,
         onTestDetection: (ScenarioStep) -> Unit = {},
+        onSampleColor: (ScenarioStep) -> Unit = {},
         onDelete: () -> Unit,
         onCancel: () -> Unit,
         onSave: (ScenarioStep) -> Unit
@@ -1198,6 +1246,9 @@ object OverlayModalFactory {
         var selectedScrollDir = step.scrollDirection
         val repeatIntervalInput = createNumericEditText(context, step.repeatIntervalMs.toString(), cardSurface, textPrimary)
         val tapDurationInput = createNumericEditText(context, step.tapDurationMs.toString(), cardSurface, textPrimary)
+        val delayMinInput = createNumericEditText(context, step.delayMinMs.toString(), cardSurface, textPrimary)
+        val delayMaxInput = createNumericEditText(context, step.delayMaxMs.toString(), cardSurface, textPrimary)
+        val colorToleranceInput = createNumericEditText(context, step.colorTolerance.toString(), cardSurface, textPrimary)
         val scrollDistInput = createNumericEditText(context, step.scrollDistanceDp.toString(), cardSurface, textPrimary)
         val scrollDurInput = createNumericEditText(context, step.scrollDurationMs.toString(), cardSurface, textPrimary)
         val postDelayInput = createNumericEditText(context, step.postDelayMs.toString(), cardSurface, textPrimary)
@@ -1279,8 +1330,85 @@ object OverlayModalFactory {
                     ).apply { bottomMargin = context.dpToPxInt(8f) }
                 })
             }
-            ScenarioStepType.DELAY_RANDOM,
-            ScenarioStepType.COLOR_MATCH -> Unit
+            ScenarioStepType.DELAY_RANDOM -> {
+                body.addView(makeSectionLabel(context, "최소 대기 시간 (ms)", textPrimary))
+                body.addView(delayMinInput.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        context.dpToPxInt(40f)
+                    ).apply { bottomMargin = context.dpToPxInt(8f) }
+                })
+                body.addView(makeSectionLabel(context, "최대 대기 시간 (ms)", textPrimary))
+                body.addView(delayMaxInput.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        context.dpToPxInt(40f)
+                    ).apply { bottomMargin = context.dpToPxInt(8f) }
+                })
+            }
+            ScenarioStepType.COLOR_MATCH -> {
+                body.addView(makeSectionLabel(context, "감지할 픽셀 색상", textPrimary))
+                val colorRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = context.dpToPxInt(8f) }
+                }
+                val swatchView = View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(context.dpToPxInt(28f), context.dpToPxInt(28f)).apply {
+                        marginEnd = context.dpToPxInt(10f)
+                    }
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = context.dpToPx(8f)
+                        val hex = step.targetColorHex
+                        setColor(if (hex != null) (hex and 0xFFFFFFFFL).toInt() else cardSurface)
+                        setStroke(
+                            context.dpToPxInt(1f),
+                            if (isDark) Color.parseColor("#44FFFFFF") else Color.parseColor("#28000000")
+                        )
+                    }
+                }
+                colorRow.addView(swatchView)
+                colorRow.addView(TextView(context).apply {
+                    text = step.targetColorHex?.let { hex ->
+                        String.format(Locale.US, "#%06X (허용 오차 ±%d)", (hex and 0xFFFFFFL).toInt(), step.colorTolerance)
+                    } ?: "아직 감지 색상이 지정되지 않았습니다"
+                    setTextColor(textSecondary)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                })
+                body.addView(colorRow)
+
+                val sampleBtn = createActionButton(
+                    context = context,
+                    label = "현재 좌표 색상 추출 (스포이드)",
+                    bgColor = primaryBlue,
+                    textColor = Color.WHITE
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        context.dpToPxInt(40f)
+                    ).apply { bottomMargin = context.dpToPxInt(10f) }
+                    setOnClickListener {
+                        val draft = step.copy(
+                            colorTolerance = (colorToleranceInput.text.toString().trim().toIntOrNull() ?: step.colorTolerance).coerceIn(2, 100),
+                            postDelayMs = (postDelayInput.text.toString().trim().toLongOrNull() ?: step.postDelayMs).coerceAtLeast(20L)
+                        )
+                        onSampleColor(draft)
+                    }
+                }
+                body.addView(sampleBtn)
+
+                body.addView(makeSectionLabel(context, "색상 허용 오차 (2~100)", textPrimary))
+                body.addView(colorToleranceInput.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        context.dpToPxInt(40f)
+                    ).apply { bottomMargin = context.dpToPxInt(8f) }
+                })
+            }
             ScenarioStepType.SCROLL -> {
                 body.addView(makeSectionLabel(context, "스크롤 방향", textPrimary))
                 val dirRow = LinearLayout(context).apply {
@@ -1339,13 +1467,15 @@ object OverlayModalFactory {
             }
         }
 
-        body.addView(makeSectionLabel(context, "실행 후 다음 단계 대기 시간 (ms)", textPrimary))
-        body.addView(postDelayInput.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                context.dpToPxInt(40f)
-            ).apply { bottomMargin = context.dpToPxInt(10f) }
-        })
+        if (step.type != ScenarioStepType.DELAY_RANDOM) {
+            body.addView(makeSectionLabel(context, "실행 후 다음 단계 대기 시간 (ms)", textPrimary))
+            body.addView(postDelayInput.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    context.dpToPxInt(40f)
+                ).apply { bottomMargin = context.dpToPxInt(10f) }
+            })
+        }
 
         if (canDelete) {
             val delBtn = createActionButton(context, "이 단계 삭제", Color.argb(36, 224, 82, 99), dangerRed).apply {
@@ -1379,9 +1509,14 @@ object OverlayModalFactory {
                 marginStart = context.dpToPxInt(6f)
             }
             setOnClickListener {
+                val parsedMinDelay = (delayMinInput.text.toString().trim().toLongOrNull() ?: step.delayMinMs).coerceAtLeast(50L)
+                val parsedMaxDelay = (delayMaxInput.text.toString().trim().toLongOrNull() ?: step.delayMaxMs).coerceAtLeast(parsedMinDelay)
                 val updated = step.copy(
                     repeatIntervalMs = (repeatIntervalInput.text.toString().toLongOrNull() ?: step.repeatIntervalMs).coerceAtLeast(20L),
                     tapDurationMs = (tapDurationInput.text.toString().toLongOrNull() ?: step.tapDurationMs).coerceIn(10L, 60_000L),
+                    delayMinMs = parsedMinDelay,
+                    delayMaxMs = parsedMaxDelay,
+                    colorTolerance = (colorToleranceInput.text.toString().trim().toIntOrNull() ?: step.colorTolerance).coerceIn(2, 100),
                     scrollDirection = selectedScrollDir,
                     scrollDistanceDp = (scrollDistInput.text.toString().toIntOrNull() ?: step.scrollDistanceDp).coerceIn(80, 1200),
                     scrollDurationMs = (scrollDurInput.text.toString().toLongOrNull() ?: step.scrollDurationMs).coerceIn(80L, 5_000L),
@@ -1645,9 +1780,18 @@ object OverlayModalFactory {
             if (isDark) Color.parseColor("#FF9F0A") else Color.parseColor("#E68A00")
         }
 
-        val root = FrameLayout(context).apply {
-            setOnClickListener { onDismiss() }
+        val root = FrameLayout(context)
+        var dismissed = false
+        lateinit var dismissRunnable: Runnable
+        val dismissOnce = {
+            if (!dismissed) {
+                dismissed = true
+                root.removeCallbacks(dismissRunnable)
+                onDismiss()
+            }
         }
+        dismissRunnable = Runnable { dismissOnce() }
+        root.setOnClickListener { dismissOnce() }
 
         val boxView = object : View(context) {
             private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1693,7 +1837,7 @@ object OverlayModalFactory {
                 setStroke(context.dpToPxInt(1.5f), accent)
             }
             elevation = context.dpToPx(10f)
-            setOnClickListener { onDismiss() }
+            setOnClickListener { dismissOnce() }
         }
         card.addView(TextView(context).apply {
             text = when {
@@ -1722,7 +1866,14 @@ object OverlayModalFactory {
                 setMargins(m, m, m, context.dpToPxInt(36f))
             }
         )
-        root.postDelayed({ onDismiss() }, 2800L)
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) {
+                dismissed = true
+                root.removeCallbacks(dismissRunnable)
+            }
+        })
+        root.postDelayed(dismissRunnable, 2800L)
         return root
     }
 

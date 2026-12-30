@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.util.LruCache
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -16,12 +18,16 @@ import com.xitora.autoclicker.model.NormalizedRect
 import com.xitora.autoclicker.model.ScenarioStep
 import com.xitora.autoclicker.model.ScenarioStepType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
-import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.max
@@ -36,7 +42,11 @@ object ScreenDetector {
     private const val MAX_TRAVERSED_NODES = 1500
     private const val MAX_SAVED_IMAGE_DIM = 1080
     private const val MATCH_SCALE = 0.35f
-    private val MULTI_SCALES = floatArrayOf(1.0f, 0.85f, 1.15f, 0.72f, 1.32f)
+    private const val MAX_TEMPLATE_CACHE_ENTRIES = 12
+    const val MIN_API30_SCREENSHOT_COOLDOWN_MS = 1050L
+    private const val MAX_COOLDOWN_BACKOFF_MS = 2500L
+    private const val PRIMARY_SCALE = 1.0f
+    private val FALLBACK_SCALES = floatArrayOf(0.85f, 1.15f, 0.72f, 1.32f)
 
     data class TemplatePatch(
         val width: Int,
@@ -44,13 +54,31 @@ object ScreenDetector {
         val pixels: IntArray
     )
 
-    private data class CachedTemplateSet(
-        val key: String,
-        val variants: List<TemplatePatch>
+    private class CachedTemplateEntry(
+        val primary: TemplatePatch?,
+        @Volatile var fallbacks: List<TemplatePatch>? = null
     )
 
-    @Volatile
-    private var cachedTemplateSet: CachedTemplateSet? = null
+    private val templateCache: LruCache<String, CachedTemplateEntry> by lazy {
+        LruCache(MAX_TEMPLATE_CACHE_ENTRIES)
+    }
+    private val lastScreenshotAttemptMs = AtomicLong(0L)
+    private val consecutiveCooldownErrors = AtomicInteger(0)
+
+    fun computeScreenshotCooldownMs(
+        sdkInt: Int,
+        requestedIntervalMs: Long,
+        consecutiveMissesOrErrors: Int = 0
+    ): Long {
+        val safeRequested = requestedIntervalMs.coerceAtLeast(250L)
+        val base = if (sdkInt in Build.VERSION_CODES.R..Build.VERSION_CODES.TIRAMISU) {
+            max(MIN_API30_SCREENSHOT_COOLDOWN_MS, safeRequested)
+        } else {
+            safeRequested
+        }
+        val extra = consecutiveMissesOrErrors.coerceIn(0, 4) * 250L
+        return min(MAX_COOLDOWN_BACKOFF_MS, base + extra)
+    }
 
     fun hasValidDetectionTarget(step: ScenarioStep): Boolean {
         return when (step.type) {
@@ -144,7 +172,8 @@ object ScreenDetector {
         service: AccessibilityService,
         imagePath: String?,
         similarityPercent: Int,
-        roiNorm: NormalizedRect? = null
+        roiNorm: NormalizedRect? = null,
+        requestedIntervalMs: Long = 0L
     ): ImageMatchResult? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || imagePath.isNullOrBlank()) {
             return ImageMatchResult(matched = false, bestScore = 0)
@@ -153,7 +182,7 @@ object ScreenDetector {
         if (!file.exists()) return ImageMatchResult(matched = false, bestScore = 0)
 
         val threshold = similarityPercent.coerceIn(50, 99)
-        val screenBmp = captureSoftwareScreenBitmap(service) ?: return null
+        val screenBmp = captureSoftwareScreenBitmap(service, requestedIntervalMs) ?: return null
         return withContext(Dispatchers.Default) {
             var searchBmp: Bitmap = screenBmp
             try {
@@ -177,44 +206,27 @@ object ScreenDetector {
                 scaledScreen.getPixels(screenPixels, 0, sw, 0, 0, sw, sh)
                 if (scaledScreen !== searchBmp) scaledScreen.recycle()
 
-                val variants = loadScaledTemplateVariants(file, sw, sh)
-                if (variants.isEmpty()) return@withContext ImageMatchResult(matched = false, bestScore = 0)
+                val match = matchTemplatePrimaryThenFallback(
+                    file = file,
+                    screenPixels = screenPixels,
+                    screenW = sw,
+                    screenH = sh,
+                    threshold = threshold
+                ) ?: return@withContext ImageMatchResult(matched = false, bestScore = 0)
 
-                var bestScore = 0
-                var bestPlacement: MatchPlacement? = null
-                var bestTpl: TemplatePatch? = null
-                for (tpl in variants) {
-                    val adaptiveStride = if (min(tpl.width, tpl.height) >= 28) 2 else 1
-                    val placement = computeTemplateMatchWithLocation(
-                        screenPixels = screenPixels,
-                        screenW = sw,
-                        screenH = sh,
-                        tplPixels = tpl.pixels,
-                        tplW = tpl.width,
-                        tplH = tpl.height,
-                        stride = adaptiveStride
-                    )
-                    if (placement.score > bestScore) {
-                        bestScore = placement.score
-                        bestPlacement = placement
-                        bestTpl = tpl
-                    }
-                    if (bestScore >= threshold) break
-                }
-
-                val matchedRect = if (bestPlacement != null && bestTpl != null && bestScore > 0) {
+                val matchedRect = if (match.placement != null && match.tpl != null && match.bestScore > 0) {
                     val invScale = 1f / MATCH_SCALE
-                    val left = originX + (bestPlacement.x * invScale).roundToInt()
-                    val top = originY + (bestPlacement.y * invScale).roundToInt()
-                    val right = left + (bestTpl.width * invScale).roundToInt()
-                    val bottom = top + (bestTpl.height * invScale).roundToInt()
+                    val left = originX + (match.placement.x * invScale).roundToInt()
+                    val top = originY + (match.placement.y * invScale).roundToInt()
+                    val right = left + (match.tpl.width * invScale).roundToInt()
+                    val bottom = top + (match.tpl.height * invScale).roundToInt()
                     Rect(left, top, right, bottom)
                 } else {
                     null
                 }
                 ImageMatchResult(
-                    matched = bestScore >= threshold,
-                    bestScore = bestScore,
+                    matched = match.bestScore >= threshold,
+                    bestScore = match.bestScore,
                     matchedRect = matchedRect
                 )
             } finally {
@@ -233,18 +245,19 @@ object ScreenDetector {
         extraPaths: List<String>,
         matchLogic: MultiImageLogic,
         similarityPercent: Int,
-        roiNorm: NormalizedRect? = null
+        roiNorm: NormalizedRect? = null,
+        requestedIntervalMs: Long = 0L
     ): ImageMatchResult? {
         val paths = (listOfNotNull(primaryPath?.takeIf { it.isNotBlank() }) + extraPaths.filter { it.isNotBlank() }).distinct()
         if (paths.isEmpty()) return ImageMatchResult(matched = false, bestScore = 0)
         if (paths.size == 1) {
-            return detectImageWithScoreInService(service, paths.first(), similarityPercent, roiNorm)
+            return detectImageWithScoreInService(service, paths.first(), similarityPercent, roiNorm, requestedIntervalMs)
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return ImageMatchResult(matched = false, bestScore = 0)
         }
         val threshold = similarityPercent.coerceIn(50, 99)
-        val screenBmp = captureSoftwareScreenBitmap(service) ?: return null
+        val screenBmp = captureSoftwareScreenBitmap(service, requestedIntervalMs) ?: return null
         return withContext(Dispatchers.Default) {
             var searchBmp: Bitmap = screenBmp
             try {
@@ -278,35 +291,27 @@ object ScreenDetector {
                         minScoreOverall = 0
                         continue
                     }
-                    val variants = loadScaledTemplateVariants(file, sw, sh)
-                    var bestForPath = 0
-                    var bestPlacement: MatchPlacement? = null
-                    var bestTpl: TemplatePatch? = null
-                    for (tpl in variants) {
-                        val adaptiveStride = if (min(tpl.width, tpl.height) >= 28) 2 else 1
-                        val placement = computeTemplateMatchWithLocation(
-                            screenPixels, sw, sh, tpl.pixels, tpl.width, tpl.height, adaptiveStride
-                        )
-                        if (placement.score > bestForPath) {
-                            bestForPath = placement.score
-                            bestPlacement = placement
-                            bestTpl = tpl
-                        }
-                        if (bestForPath >= threshold) break
-                    }
+                    val match = matchTemplatePrimaryThenFallback(
+                        file = file,
+                        screenPixels = screenPixels,
+                        screenW = sw,
+                        screenH = sh,
+                        threshold = threshold
+                    )
+                    val bestForPath = match?.bestScore ?: 0
                     if (bestForPath > bestScoreOverall) bestScoreOverall = bestForPath
                     if (bestForPath < minScoreOverall) minScoreOverall = bestForPath
                     if (bestForPath >= threshold) {
                         matchedCount++
-                        if (firstMatchedRect == null && bestPlacement != null && bestTpl != null) {
+                        if (firstMatchedRect == null && match?.placement != null && match.tpl != null) {
                             val inv = 1f / MATCH_SCALE
-                            val left = originX + (bestPlacement.x * inv).roundToInt()
-                            val top = originY + (bestPlacement.y * inv).roundToInt()
+                            val left = originX + (match.placement.x * inv).roundToInt()
+                            val top = originY + (match.placement.y * inv).roundToInt()
                             firstMatchedRect = Rect(
                                 left,
                                 top,
-                                left + (bestTpl.width * inv).roundToInt(),
-                                top + (bestTpl.height * inv).roundToInt()
+                                left + (match.tpl.width * inv).roundToInt(),
+                                top + (match.tpl.height * inv).roundToInt()
                             )
                         }
                         if (matchLogic == MultiImageLogic.ANY) break
@@ -339,12 +344,13 @@ object ScreenDetector {
         xPx: Float,
         yPx: Float,
         targetColorHex: Long?,
-        tolerance: Int
+        tolerance: Int,
+        requestedIntervalMs: Long = 0L
     ): ImageMatchResult? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || targetColorHex == null) {
             return ImageMatchResult(matched = false, bestScore = 0)
         }
-        val screenBmp = captureSoftwareScreenBitmap(service) ?: return null
+        val screenBmp = captureSoftwareScreenBitmap(service, requestedIntervalMs) ?: return null
         return try {
             val sx = xPx.roundToInt().coerceIn(0, screenBmp.width - 1)
             val sy = yPx.roundToInt().coerceIn(0, screenBmp.height - 1)
@@ -368,7 +374,7 @@ object ScreenDetector {
         yPx: Float
     ): Long? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val screenBmp = captureSoftwareScreenBitmap(service) ?: return null
+        val screenBmp = captureSoftwareScreenBitmap(service, enforceCooldown = false) ?: return null
         return try {
             val sx = xPx.roundToInt().coerceIn(0, screenBmp.width - 1)
             val sy = yPx.roundToInt().coerceIn(0, screenBmp.height - 1)
@@ -381,15 +387,19 @@ object ScreenDetector {
     /**
      * Crops out the outer margin of a rectangular user screenshot (where animated backgrounds
      * around circular buttons or pill banners live) so matching focuses on the invariant inner icon/text core.
+     * Conservative on small/thin templates: skips <24px and trims at most 30% per axis (15% each side).
      */
     fun extractInnerCorePatch(pixels: IntArray, width: Int, height: Int): TemplatePatch {
-        if (width < 20 || height < 20) {
+        if (width < 24 || height < 24) {
             return TemplatePatch(width, height, pixels)
         }
-        val trimX = (width * 0.17f).roundToInt().coerceAtLeast(2)
-        val trimY = (height * 0.20f).roundToInt().coerceAtLeast(2)
-        val newW = (width - trimX * 2).coerceAtLeast(8)
-        val newH = (height - trimY * 2).coerceAtLeast(8)
+        val trimX = (width * 0.15f).toInt().coerceAtLeast(2)
+        val trimY = (height * 0.15f).toInt().coerceAtLeast(2)
+        val newW = width - trimX * 2
+        val newH = height - trimY * 2
+        if (newW < 10 || newH < 10) {
+            return TemplatePatch(width, height, pixels)
+        }
         val out = IntArray(newW * newH)
         for (y in 0 until newH) {
             System.arraycopy(pixels, (y + trimY) * width + trimX, out, y * newW, newW)
@@ -397,62 +407,189 @@ object ScreenDetector {
         return TemplatePatch(newW, newH, out)
     }
 
-    private fun loadScaledTemplateVariants(file: File, maxW: Int, maxH: Int): List<TemplatePatch> {
+    private data class BestTemplateMatch(
+        val bestScore: Int,
+        val placement: MatchPlacement?,
+        val tpl: TemplatePatch?
+    )
+
+    private fun buildScaledTemplatePatch(raw: Bitmap, scaleFactor: Float, maxW: Int, maxH: Int): TemplatePatch? {
+        val desiredW = (raw.width * MATCH_SCALE * scaleFactor).roundToInt().coerceAtLeast(8)
+        val desiredH = (raw.height * MATCH_SCALE * scaleFactor).roundToInt().coerceAtLeast(8)
+        if (desiredW > maxW || desiredH > maxH) return null
+
+        val scaled = Bitmap.createScaledBitmap(raw, desiredW, desiredH, true)
+        val pixels = IntArray(desiredW * desiredH)
+        scaled.getPixels(pixels, 0, desiredW, 0, 0, desiredW, desiredH)
+        if (scaled !== raw) scaled.recycle()
+        return extractInnerCorePatch(pixels, desiredW, desiredH)
+    }
+
+    private fun getOrLoadTemplateEntry(file: File, maxW: Int, maxH: Int): CachedTemplateEntry? {
         val key = "${file.absolutePath}:${file.lastModified()}:${maxW}x$maxH"
-        cachedTemplateSet?.takeIf { it.key == key }?.let { return it.variants }
+        templateCache.get(key)?.let { return it }
 
+        val raw = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+        val primary = try {
+            buildScaledTemplatePatch(raw, PRIMARY_SCALE, maxW, maxH)
+        } finally {
+            raw.recycle()
+        }
+        val entry = CachedTemplateEntry(primary = primary)
+        templateCache.put(key, entry)
+        return entry
+    }
+
+    private fun getOrLoadFallbackVariants(file: File, maxW: Int, maxH: Int, entry: CachedTemplateEntry): List<TemplatePatch> {
+        entry.fallbacks?.let { return it }
         val raw = BitmapFactory.decodeFile(file.absolutePath) ?: return emptyList()
-        val variants = mutableListOf<TemplatePatch>()
+        val list = mutableListOf<TemplatePatch>()
         try {
-            for (scaleFactor in MULTI_SCALES) {
-                val desiredW = (raw.width * MATCH_SCALE * scaleFactor).roundToInt().coerceAtLeast(8)
-                val desiredH = (raw.height * MATCH_SCALE * scaleFactor).roundToInt().coerceAtLeast(8)
-                if (desiredW > maxW || desiredH > maxH) continue
-
-                val scaled = Bitmap.createScaledBitmap(raw, desiredW, desiredH, true)
-                val pixels = IntArray(desiredW * desiredH)
-                scaled.getPixels(pixels, 0, desiredW, 0, 0, desiredW, desiredH)
-                if (scaled !== raw) scaled.recycle()
-
-                // Add inner core patch (ignores outer background corners around circles/pills)
-                val core = extractInnerCorePatch(pixels, desiredW, desiredH)
-                variants.add(core)
+            for (scaleFactor in FALLBACK_SCALES) {
+                buildScaledTemplatePatch(raw, scaleFactor, maxW, maxH)?.let { list.add(it) }
             }
         } finally {
             raw.recycle()
         }
-
-        cachedTemplateSet = CachedTemplateSet(key = key, variants = variants)
-        return variants
+        entry.fallbacks = list
+        return list
     }
 
-    private suspend fun captureSoftwareScreenBitmap(service: AccessibilityService): Bitmap? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        return withTimeoutOrNull(1500L) {
-            suspendCancellableCoroutine { cont ->
-                service.takeScreenshot(
-                    Display.DEFAULT_DISPLAY,
-                    service.mainExecutor,
-                    object : AccessibilityService.TakeScreenshotCallback {
-                        override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                            val bmp = try {
-                                val buffer = screenshot.hardwareBuffer
-                                val wrapped = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
-                                val copy = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
-                                wrapped?.recycle()
-                                copy
-                            } finally {
-                                runCatching { screenshot.hardwareBuffer.close() }
-                            }
-                            if (cont.isActive) cont.resume(bmp)
-                        }
+    private fun matchTemplatePrimaryThenFallback(
+        file: File,
+        screenPixels: IntArray,
+        screenW: Int,
+        screenH: Int,
+        threshold: Int
+    ): BestTemplateMatch? {
+        val entry = getOrLoadTemplateEntry(file, screenW, screenH) ?: return null
+        var bestScore = 0
+        var bestPlacement: MatchPlacement? = null
+        var bestTpl: TemplatePatch? = null
 
-                        override fun onFailure(errorCode: Int) {
-                            if (cont.isActive) cont.resume(null)
-                        }
-                    }
-                )
+        // Try 1.0f same-device template scale first before decoding multi-scale fallbacks
+        entry.primary?.let { primary ->
+            val stride = if (min(primary.width, primary.height) >= 28) 2 else 1
+            val placement = computeTemplateMatchWithLocation(
+                screenPixels, screenW, screenH, primary.pixels, primary.width, primary.height, stride
+            )
+            bestScore = placement.score
+            bestPlacement = placement
+            bestTpl = primary
+            if (bestScore >= threshold) {
+                return BestTemplateMatch(bestScore, bestPlacement, bestTpl)
             }
+        }
+
+        val fallbacks = getOrLoadFallbackVariants(file, screenW, screenH, entry)
+        for (tpl in fallbacks) {
+            val adaptiveStride = if (min(tpl.width, tpl.height) >= 28) 2 else 1
+            val placement = computeTemplateMatchWithLocation(
+                screenPixels, screenW, screenH, tpl.pixels, tpl.width, tpl.height, adaptiveStride
+            )
+            if (placement.score > bestScore) {
+                bestScore = placement.score
+                bestPlacement = placement
+                bestTpl = tpl
+            }
+            if (bestScore >= threshold) break
+        }
+        return if (bestTpl == null) null else BestTemplateMatch(bestScore, bestPlacement, bestTpl)
+    }
+
+    private suspend fun captureSoftwareScreenBitmap(
+        service: AccessibilityService,
+        requestedIntervalMs: Long = 0L,
+        enforceCooldown: Boolean = true
+    ): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+
+        val now = SystemClock.elapsedRealtime()
+        if (enforceCooldown) {
+            val minCooldownMs = computeScreenshotCooldownMs(
+                sdkInt = Build.VERSION.SDK_INT,
+                requestedIntervalMs = requestedIntervalMs,
+                consecutiveMissesOrErrors = consecutiveCooldownErrors.get()
+            )
+            val lastAttempt = lastScreenshotAttemptMs.get()
+            if (lastAttempt > 0L && now - lastAttempt < minCooldownMs) {
+                return null
+            }
+        }
+        lastScreenshotAttemptMs.set(now)
+
+        val returned = AtomicBoolean(false)
+        val cancelled = AtomicBoolean(false)
+        val delivered = AtomicReference<Bitmap?>(null)
+
+        val bmp = withTimeoutOrNull(1500L) {
+            suspendCancellableCoroutine<Bitmap?> { cont ->
+                cont.invokeOnCancellation {
+                    cancelled.set(true)
+                    val orphan = delivered.getAndSet(null)
+                    if (orphan != null && !returned.get() && !orphan.isRecycled) {
+                        orphan.recycle()
+                    }
+                }
+                runCatching {
+                    service.takeScreenshot(
+                        Display.DEFAULT_DISPLAY,
+                        Dispatchers.Default.asExecutor(),
+                        object : AccessibilityService.TakeScreenshotCallback {
+                            override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                                consecutiveCooldownErrors.set(0)
+                                val copy = try {
+                                    val buffer = screenshot.hardwareBuffer
+                                    val wrapped = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                                    try {
+                                        wrapped?.copy(Bitmap.Config.ARGB_8888, false)
+                                    } finally {
+                                        wrapped?.recycle()
+                                    }
+                                } catch (_: Throwable) {
+                                    null
+                                } finally {
+                                    runCatching { screenshot.hardwareBuffer.close() }
+                                }
+
+                                if (copy != null) {
+                                    if (cancelled.get() || !cont.isActive) {
+                                        if (!copy.isRecycled) copy.recycle()
+                                        return
+                                    }
+                                    delivered.set(copy)
+                                    cont.resume(copy)
+                                    if (cancelled.get() && !returned.get() && delivered.compareAndSet(copy, null)) {
+                                        if (!copy.isRecycled) copy.recycle()
+                                    }
+                                } else if (cont.isActive) {
+                                    cont.resume(null)
+                                }
+                            }
+
+                            override fun onFailure(errorCode: Int) {
+                                if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                                    consecutiveCooldownErrors.updateAndGet { (it + 1).coerceAtMost(4) }
+                                }
+                                if (cont.isActive) cont.resume(null)
+                            }
+                        }
+                    )
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+        return if (bmp != null) {
+            returned.set(true)
+            delivered.compareAndSet(bmp, null)
+            if (bmp.isRecycled) null else bmp
+        } else {
+            cancelled.set(true)
+            delivered.getAndSet(null)?.let { orphan ->
+                if (!orphan.isRecycled) orphan.recycle()
+            }
+            null
         }
     }
 

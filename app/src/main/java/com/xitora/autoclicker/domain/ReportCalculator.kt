@@ -116,6 +116,9 @@ object ReportCalculator {
             ClickMode.MULTI -> if (preset.targets.isEmpty()) "타겟 0개" else null
             ClickMode.SCENARIO -> {
                 if (preset.scenarioSteps.isEmpty()) return "시나리오 단계 없음"
+                if (!ClickEngineCalculator.hasRunnableScenarioSteps(preset.scenarioSteps)) {
+                    return "활성화된 시나리오 단계 없음"
+                }
                 val missingImg = preset.scenarioSteps.any { step ->
                     step.enabled &&
                         (step.type == ScenarioStepType.REPEAT_UNTIL_DETECT ||
@@ -123,7 +126,13 @@ object ReportCalculator {
                             step.type == ScenarioStepType.TAP_DETECTED_IMAGE) &&
                         (step.targetImagePath.isNullOrBlank() || !File(step.targetImagePath).exists())
                 }
-                if (missingImg) "감지 이미지 미등록" else null
+                if (missingImg) return "감지 이미지 미등록"
+                val missingColor = preset.scenarioSteps.any { step ->
+                    step.enabled &&
+                        step.type == ScenarioStepType.COLOR_MATCH &&
+                        step.targetColorHex == null
+                }
+                if (missingColor) "감지 색상 미지정" else null
             }
         }
     }

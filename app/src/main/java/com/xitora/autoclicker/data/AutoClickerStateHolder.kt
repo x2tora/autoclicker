@@ -7,10 +7,15 @@ import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.*
 import com.xitora.autoclicker.service.AutoClickAccessibilityService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -20,6 +25,21 @@ import java.util.UUID
 class AutoClickerStateHolder private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val repository = AutoClickerRepository(appContext)
+    private val stateCommitLock = Any()
+    private val dbWriteQueue = Channel<() -> Unit>(Channel.UNLIMITED)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        ioScope.launch {
+            for (task in dbWriteQueue) {
+                runCatching(task)
+            }
+        }
+    }
+
+    private fun enqueueDbWrite(task: () -> Unit) {
+        dbWriteQueue.trySend(task)
+    }
 
     private val _state = MutableStateFlow(repository.loadState())
     val state: StateFlow<AutoClickerDataState> = _state.asStateFlow()
@@ -76,20 +96,30 @@ class AutoClickerStateHolder private constructor(context: Context) {
         return false
     }
 
-    private fun commit(snapshotReason: String? = null, transform: (AutoClickerDataState) -> AutoClickerDataState) {
-        _state.update { current ->
-            val next = transform(current)
-            repository.saveState(next)
-            if (snapshotReason != null) {
-                repository.createSnapshot(next, snapshotReason)
-                _snapshots.value = repository.listSnapshots()
+    private fun commit(
+        snapshotReason: String? = null,
+        persist: (AutoClickerDataState) -> Unit = { repository.saveState(it) },
+        cleanupTemplates: Boolean = false,
+        transform: (AutoClickerDataState) -> AutoClickerDataState
+    ) {
+        synchronized(stateCommitLock) {
+            val next = transform(_state.value)
+            _state.value = next
+            enqueueDbWrite {
+                persist(next)
+                if (snapshotReason != null) {
+                    repository.createSnapshot(next, snapshotReason)
+                    _snapshots.value = repository.listSnapshots()
+                }
+                if (cleanupTemplates) {
+                    repository.cleanupOrphanedTemplateFiles(next)
+                }
             }
-            next
         }
     }
 
     fun updateSingleConfig(config: ClickTimingConfig) {
-        commit { s ->
+        commit(persist = { repository.saveSingleConfigAndTarget(it.singleConfig, it.singleTarget) }) { s ->
             s.copy(
                 singleConfig = config,
                 singleTarget = s.singleTarget.copy(
@@ -106,11 +136,13 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateSingleTargetPosition(xPx: Float, yPx: Float) {
-        commit { s -> s.copy(singleTarget = s.singleTarget.copy(xPx = xPx, yPx = yPx)) }
+        commit(persist = { repository.saveSingleTarget(it.singleTarget) }) { s ->
+            s.copy(singleTarget = s.singleTarget.copy(xPx = xPx, yPx = yPx))
+        }
     }
 
     fun updateMultiConfig(config: ClickTimingConfig, syncToTargets: Boolean = true) {
-        commit { s ->
+        commit(persist = { repository.saveMultiConfigAndTargets(it.multiConfig, it.multiTargets) }) { s ->
             val updatedTargets = if (syncToTargets) {
                 s.multiTargets.map { pt ->
                     pt.copy(
@@ -132,7 +164,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun addMultiTarget(xPx: Float? = null, yPx: Float? = null): TargetPoint {
         var added: TargetPoint? = null
-        commit { s ->
+        commit(persist = { repository.saveMultiTargets(it.multiTargets) }) { s ->
             val cfg = s.multiConfig
             val prev = s.multiTargets.lastOrNull()
             val defaultX = xPx ?: ((prev?.xPx ?: 420f) + 90f).coerceAtMost(960f)
@@ -158,7 +190,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun removeLastMultiTarget(): Boolean {
         var removed = false
-        commit { s ->
+        commit(persist = { repository.saveMultiTargets(it.multiTargets) }) { s ->
             if (s.multiTargets.size <= 1) return@commit s
             removed = true
             s.copy(multiTargets = ClickEngineCalculator.reindexTargets(s.multiTargets.dropLast(1)))
@@ -169,7 +201,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun removeMultiTargetById(targetId: String): Boolean {
         var removed = false
-        commit { s ->
+        commit(persist = { repository.saveMultiTargets(it.multiTargets) }) { s ->
             if (s.multiTargets.size <= 1) return@commit s
             val filtered = s.multiTargets.filterNot { it.id == targetId }
             if (filtered.size == s.multiTargets.size) return@commit s
@@ -181,7 +213,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateMultiTarget(target: TargetPoint) {
-        commit { s ->
+        commit(persist = { repository.saveMultiTargets(it.multiTargets) }) { s ->
             val updated = s.multiTargets.map { if (it.id == target.id) target else it }
             s.copy(multiTargets = ClickEngineCalculator.reindexTargets(updated))
         }
@@ -189,7 +221,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateMultiTargetPosition(targetId: String, xPx: Float, yPx: Float) {
-        commit { s ->
+        commit(persist = { repository.saveMultiTargets(it.multiTargets) }) { s ->
             val updated = s.multiTargets.map {
                 if (it.id == targetId) it.copy(xPx = xPx, yPx = yPx) else it
             }
@@ -244,7 +276,13 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun updatePreset(preset: ClickPreset) {
         val normalized = AutoClickerRepository.ensureShortCode(preset)
-        commit { s ->
+        val prev = _state.value.presets.firstOrNull { it.id == normalized.id }
+        val imagesChanged = prev != null && prev.scenarioSteps.map { it.targetImagePath to it.extraImagePaths } !=
+            normalized.scenarioSteps.map { it.targetImagePath to it.extraImagePaths }
+        commit(
+            persist = { repository.savePresetUpdate(normalized) },
+            cleanupTemplates = imagesChanged
+        ) { s ->
             s.copy(presets = s.presets.map { if (it.id == normalized.id) normalized else it })
         }
     }
@@ -252,13 +290,17 @@ class AutoClickerStateHolder private constructor(context: Context) {
     fun renamePreset(presetId: String, newName: String) {
         val clean = newName.trim()
         if (clean.isEmpty()) return
-        commit { s ->
+        commit(
+            persist = { s -> s.presets.firstOrNull { it.id == presetId }?.let(repository::savePresetUpdate) }
+        ) { s ->
             s.copy(presets = s.presets.map { if (it.id == presetId) it.copy(name = clean) else it })
         }
     }
 
     fun togglePresetPinned(presetId: String) {
-        commit { s ->
+        commit(
+            persist = { s -> s.presets.firstOrNull { it.id == presetId }?.let(repository::savePresetUpdate) }
+        ) { s ->
             s.copy(presets = s.presets.map { if (it.id == presetId) it.copy(isPinned = !it.isPinned) else it })
         }
     }
@@ -275,7 +317,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun updatePresetTags(presetId: String, tags: List<String>) {
         val cleaned = tags.map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct()
-        commit { s ->
+        commit(
+            persist = { s -> s.presets.firstOrNull { it.id == presetId }?.let(repository::savePresetUpdate) }
+        ) { s ->
             s.copy(presets = s.presets.map { if (it.id == presetId) it.copy(tags = cleaned) else it })
         }
     }
@@ -300,13 +344,13 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun batchDeletePresets(ids: Set<String>) {
         if (ids.isEmpty()) return
-        commit(snapshotReason = "프리셋 ${ids.size}개 일괄 삭제") { s ->
+        commit(snapshotReason = "프리셋 ${ids.size}개 일괄 삭제", cleanupTemplates = true) { s ->
             s.copy(presets = s.presets.filterNot { it.id in ids })
         }
     }
 
     fun deletePreset(presetId: String) {
-        commit(snapshotReason = "프리셋 삭제") { s ->
+        commit(snapshotReason = "프리셋 삭제", cleanupTemplates = true) { s ->
             s.copy(presets = s.presets.filterNot { it.id == presetId })
         }
     }
@@ -326,7 +370,18 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun applyPreset(preset: ClickPreset) {
-        commit { s ->
+        commit(
+            persist = { s ->
+                when (preset.mode) {
+                    ClickMode.SINGLE -> repository.saveSingleConfigAndTarget(s.singleConfig, s.singleTarget)
+                    ClickMode.MULTI -> repository.saveMultiConfigAndTargets(s.multiConfig, s.multiTargets)
+                    ClickMode.SCENARIO -> {
+                        repository.saveScenarioConfig(s.scenarioConfig)
+                        repository.saveScenarioSteps(s.scenarioSteps)
+                    }
+                }
+            }
+        ) { s ->
             when (preset.mode) {
                 ClickMode.SINGLE -> {
                     val target = preset.targets.firstOrNull() ?: s.singleTarget
@@ -379,11 +434,15 @@ class AutoClickerStateHolder private constructor(context: Context) {
             stopReason = stopReason,
             dateKey = ReportCalculator.formatDateKey(startedAtMs)
         )
-        repository.recordExecutionRun(record)
-        _executionRuns.value = repository.loadExecutionRuns()
+        enqueueDbWrite {
+            repository.recordExecutionRun(record)
+            _executionRuns.value = repository.loadExecutionRuns()
+        }
 
         if (matchedPreset != null) {
-            commit { s ->
+            commit(
+                persist = { s -> s.presets.firstOrNull { it.id == matchedPreset.id }?.let(repository::savePresetUpdate) }
+            ) { s ->
                 s.copy(
                     presets = s.presets.map {
                         if (it.id == matchedPreset.id) {
@@ -400,24 +459,33 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun deleteExecutionRun(runId: String) {
-        repository.deleteExecutionRun(runId)
-        _executionRuns.value = repository.loadExecutionRuns()
+        enqueueDbWrite {
+            repository.deleteExecutionRun(runId)
+            _executionRuns.value = repository.loadExecutionRuns()
+        }
     }
 
     fun clearExecutionRuns() {
-        repository.clearExecutionRuns()
-        _executionRuns.value = emptyList()
+        enqueueDbWrite {
+            repository.clearExecutionRuns()
+            _executionRuns.value = emptyList()
+        }
     }
 
     fun createManualSnapshot(reason: String = "수동 스냅샷 백업") {
-        repository.createSnapshot(_state.value, reason)
-        _snapshots.value = repository.listSnapshots()
+        val current = _state.value
+        enqueueDbWrite {
+            repository.createSnapshot(current, reason)
+            _snapshots.value = repository.listSnapshots()
+        }
     }
 
     fun restoreSnapshot(snapshotId: Long): Result<Unit> {
         return repository.restoreSnapshot(snapshotId).map { restored ->
-            _state.value = restored
-            _snapshots.value = repository.listSnapshots()
+            synchronized(stateCommitLock) {
+                _state.value = restored
+                _snapshots.value = repository.listSnapshots()
+            }
             AutoClickAccessibilityService.instance?.syncFromState()
         }
     }
@@ -425,7 +493,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
     fun buildExecutionHistoryCsv(): String = repository.buildExecutionHistoryCsv(_executionRuns.value)
 
     fun updateScenarioConfig(config: ClickTimingConfig) {
-        commit { s -> s.copy(scenarioConfig = config) }
+        commit(persist = { repository.saveScenarioConfig(it.scenarioConfig) }) { s ->
+            s.copy(scenarioConfig = config)
+        }
         AutoClickAccessibilityService.instance?.syncFromState()
     }
 
@@ -435,7 +505,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
         yPx: Float? = null
     ): ScenarioStep {
         var added: ScenarioStep? = null
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             val order = s.scenarioSteps.size + 1
             val prev = s.scenarioSteps.lastOrNull()
             val defaultX = xPx ?: ((prev?.xPx ?: 420f) + 60f).coerceAtMost(960f)
@@ -467,7 +537,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun duplicateScenarioStep(stepId: String) {
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             val idx = s.scenarioSteps.indexOfFirst { it.id == stepId }
             if (idx < 0) return@commit s
             val orig = s.scenarioSteps[idx]
@@ -483,7 +553,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun toggleScenarioStepEnabled(stepId: String) {
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             val updated = s.scenarioSteps.map {
                 if (it.id == stepId) it.copy(enabled = !it.enabled) else it
             }
@@ -494,7 +564,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun appendRecordedScenarioSteps(steps: List<ScenarioStep>) {
         if (steps.isEmpty()) return
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             s.copy(scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(s.scenarioSteps + steps))
         }
         AutoClickAccessibilityService.instance?.syncFromState()
@@ -502,7 +572,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun updatePresetBoundPackage(presetId: String, packageName: String?) {
         val cleanPkg = packageName?.trim()?.takeIf { it.isNotEmpty() }
-        commit { s ->
+        commit(
+            persist = { s -> s.presets.firstOrNull { it.id == presetId }?.let(repository::savePresetUpdate) }
+        ) { s ->
             s.copy(
                 presets = s.presets.map {
                     if (it.id == presetId) it.copy(boundPackageName = cleanPkg) else it
@@ -512,7 +584,15 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateScenarioStep(step: ScenarioStep) {
-        commit { s ->
+        val prev = _state.value.scenarioSteps.firstOrNull { it.id == step.id }
+        val imagesChanged = prev != null && (
+            prev.targetImagePath != step.targetImagePath ||
+                prev.extraImagePaths != step.extraImagePaths
+            )
+        commit(
+            persist = { repository.saveScenarioSteps(it.scenarioSteps) },
+            cleanupTemplates = imagesChanged
+        ) { s ->
             val updated = s.scenarioSteps.map { if (it.id == step.id) step else it }
             s.copy(scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(updated))
         }
@@ -520,7 +600,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun updateScenarioStepPosition(stepId: String, xPx: Float, yPx: Float) {
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             val updated = s.scenarioSteps.map {
                 if (it.id == stepId) it.copy(xPx = xPx, yPx = yPx) else it
             }
@@ -530,7 +610,10 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun removeScenarioStepById(stepId: String): Boolean {
         var removed = false
-        commit { s ->
+        commit(
+            persist = { repository.saveScenarioSteps(it.scenarioSteps) },
+            cleanupTemplates = true
+        ) { s ->
             if (s.scenarioSteps.size <= 1) return@commit s
             val filtered = s.scenarioSteps.filterNot { it.id == stepId }
             if (filtered.size == s.scenarioSteps.size) return@commit s
@@ -543,7 +626,10 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun removeLastScenarioStep(): Boolean {
         var removed = false
-        commit { s ->
+        commit(
+            persist = { repository.saveScenarioSteps(it.scenarioSteps) },
+            cleanupTemplates = true
+        ) { s ->
             if (s.scenarioSteps.size <= 1) return@commit s
             removed = true
             s.copy(scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(s.scenarioSteps.dropLast(1)))
@@ -553,7 +639,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun moveScenarioStep(stepId: String, moveUp: Boolean) {
-        commit { s ->
+        commit(persist = { repository.saveScenarioSteps(it.scenarioSteps) }) { s ->
             val list = s.scenarioSteps.toMutableList()
             val idx = list.indexOfFirst { it.id == stepId }
             if (idx < 0) return@commit s
@@ -567,7 +653,13 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun clearScenarioSteps() {
-        commit { s ->
+        commit(
+            persist = { s ->
+                repository.saveScenarioConfig(s.scenarioConfig)
+                repository.saveScenarioSteps(s.scenarioSteps)
+            },
+            cleanupTemplates = true
+        ) { s ->
             s.copy(
                 scenarioConfig = ClickTimingConfig(),
                 scenarioSteps = emptyList()
@@ -578,7 +670,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         if (transform(_state.value.settings) == _state.value.settings) return
-        commit { s -> s.copy(settings = transform(s.settings)) }
+        commit(persist = { repository.saveSettings(it.settings) }) { s ->
+            s.copy(settings = transform(s.settings))
+        }
         AutoClickAccessibilityService.instance?.syncFromState()
     }
 
@@ -598,7 +692,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun resetAllData() {
         val preservedSettings = _state.value.settings
-        commit(snapshotReason = "초기화 전 자동 백업") {
+        commit(snapshotReason = "초기화 전 자동 백업", cleanupTemplates = true) {
             AutoClickerDataState(settings = preservedSettings)
         }
         AutoClickAccessibilityService.instance?.syncFromState()

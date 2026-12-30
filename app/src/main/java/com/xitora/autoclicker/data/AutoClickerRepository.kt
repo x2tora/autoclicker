@@ -143,6 +143,105 @@ class AutoClickerRepository(context: Context) {
         }
     }
 
+    fun saveSingleConfigAndTarget(config: ClickTimingConfig, target: TargetPoint) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            db.inTransaction { sqlite ->
+                db.putKv(sqlite, KEY_SINGLE_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), config), now)
+                db.putKv(sqlite, KEY_SINGLE_TARGET, json.encodeToString(TargetPoint.serializer(), target), now)
+            }
+        }
+    }
+
+    fun saveSingleTarget(target: TargetPoint) {
+        runCatching {
+            db.upsertKv(KEY_SINGLE_TARGET, json.encodeToString(TargetPoint.serializer(), target))
+        }
+    }
+
+    fun saveMultiConfigAndTargets(config: ClickTimingConfig, targets: List<TargetPoint>) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            db.inTransaction { sqlite ->
+                db.putKv(sqlite, KEY_MULTI_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), config), now)
+                db.putKv(sqlite, KEY_MULTI_TARGETS, json.encodeToString(ListSerializer(TargetPoint.serializer()), targets), now)
+            }
+        }
+    }
+
+    fun saveMultiTargets(targets: List<TargetPoint>) {
+        runCatching {
+            db.upsertKv(KEY_MULTI_TARGETS, json.encodeToString(ListSerializer(TargetPoint.serializer()), targets))
+        }
+    }
+
+    fun saveScenarioConfig(config: ClickTimingConfig) {
+        runCatching {
+            db.upsertKv(KEY_SCENARIO_CONFIG, json.encodeToString(ClickTimingConfig.serializer(), config))
+        }
+    }
+
+    fun saveScenarioSteps(steps: List<ScenarioStep>) {
+        runCatching {
+            db.upsertKv(KEY_SCENARIO_STEPS, json.encodeToString(ListSerializer(ScenarioStep.serializer()), steps))
+        }
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        runCatching {
+            db.upsertKv(KEY_SETTINGS, json.encodeToString(AppSettings.serializer(), settings))
+        }
+    }
+
+    fun savePresetUpdate(preset: ClickPreset) {
+        runCatching {
+            val normalized = ensureShortCode(preset)
+            db.updatePresetRow(
+                AutoClickerDatabase.PresetRow(
+                    id = normalized.id,
+                    isPinned = normalized.isPinned,
+                    isArchived = normalized.isArchived,
+                    mode = normalized.mode,
+                    createdAtMs = normalized.createdAtMs,
+                    lastRunAtMs = normalized.lastRunAtMs,
+                    payloadJson = json.encodeToString(ClickPreset.serializer(), normalized)
+                )
+            )
+        }
+    }
+
+    fun cleanupOrphanedTemplateFiles(state: AutoClickerDataState) {
+        runCatching {
+            val dir = File(appContext.filesDir, "scenario_templates")
+            if (!dir.exists() || !dir.isDirectory) return
+            val referenced = HashSet<String>()
+            fun collectStep(step: ScenarioStep) {
+                step.targetImagePath?.takeIf { it.isNotBlank() }?.let { path ->
+                    referenced.add(path)
+                    runCatching { File(path).canonicalPath }.getOrNull()?.let { referenced.add(it) }
+                }
+                step.extraImagePaths.forEach { path ->
+                    if (path.isNotBlank()) {
+                        referenced.add(path)
+                        runCatching { File(path).canonicalPath }.getOrNull()?.let { referenced.add(it) }
+                    }
+                }
+            }
+            state.scenarioSteps.forEach(::collectStep)
+            state.presets.forEach { preset -> preset.scenarioSteps.forEach(::collectStep) }
+
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.startsWith("tpl_") && file.name.endsWith(".png")) {
+                    val abs = file.absolutePath
+                    val canon = runCatching { file.canonicalPath }.getOrNull()
+                    if (abs !in referenced && (canon == null || canon !in referenced)) {
+                        runCatching { file.delete() }
+                    }
+                }
+            }
+        }
+    }
+
     fun recordExecutionRun(record: ExecutionRunRecord) {
         runCatching { db.insertExecutionRun(record) }
     }

@@ -51,6 +51,38 @@ object ClickEngineCalculator {
     }
 
     /**
+     * Parses a numeric timing field while preserving [originalValue] and [originalUnit]
+     * whenever the text input is blank or invalid (never silently converting e.g. 5 min to 5 ms).
+     */
+    fun parseTimingValuePreservingUnit(
+        rawText: String,
+        selectedUnit: TimeUnitOption,
+        originalValue: Long,
+        originalUnit: TimeUnitOption
+    ): Pair<Long, TimeUnitOption> {
+        val parsed = rawText.trim().toLongOrNull()
+        return if (parsed != null && parsed >= 1L) {
+            parsed.coerceAtMost(MAX_TIME_VALUE) to selectedUnit
+        } else {
+            originalValue.coerceAtLeast(1L) to originalUnit
+        }
+    }
+
+    fun timeUnitDisplayLabel(unit: TimeUnitOption): String = when (unit) {
+        TimeUnitOption.MS -> "ms"
+        TimeUnitOption.SEC -> "초"
+        TimeUnitOption.MIN -> "분"
+        TimeUnitOption.HOUR -> "시간"
+    }
+
+    fun nextTimeUnit(unit: TimeUnitOption): TimeUnitOption {
+        val all = TimeUnitOption.entries
+        return all[(unit.ordinal + 1) % all.size]
+    }
+
+    fun hasRunnableScenarioSteps(steps: List<ScenarioStep>): Boolean = steps.any { it.enabled }
+
+    /**
      * Computes the actual screen coordinate to tap.
      * When [antiBotEnabled] is true, samples uniformly inside a disk of radius [radiusPx]
      * around ([xPx], [yPx]) using polar sqrt(u) sampling, then clamps inside the screen bounds.
@@ -165,8 +197,10 @@ object ClickEngineCalculator {
     fun mergeRecordedTapsToSteps(
         events: List<RecordedTouchEvent>,
         startOrder: Int = 1,
-        swipeThresholdPx: Float = 36f
+        swipeThresholdPx: Float = 36f,
+        density: Float = 2.5f
     ): List<ScenarioStep> {
+        val safeDensity = density.coerceAtLeast(0.5f)
         return events.mapIndexed { idx, ev ->
             val order = startOrder + idx
             val dx = ev.endX - ev.startX
@@ -187,7 +221,7 @@ object ClickEngineCalculator {
                         xPx = (ev.startX + ev.endX) / 2f,
                         yPx = (ev.startY + ev.endY) / 2f,
                         scrollDirection = dir,
-                        scrollDistanceDp = (dist / 2.5f).toInt().coerceIn(80, 1200),
+                        scrollDistanceDp = (dist / safeDensity).toInt().coerceIn(80, 1200),
                         scrollDurationMs = ev.durationMs.coerceIn(80L, 5000L),
                         postDelayMs = postDelay
                     )
