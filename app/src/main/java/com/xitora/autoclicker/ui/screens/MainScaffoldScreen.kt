@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -22,8 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xitora.autoclicker.MainActivity
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.ui.components.AppUpdateDialog
@@ -32,7 +36,7 @@ import com.xitora.autoclicker.ui.components.QuickRegisterBottomSheet
 import com.xitora.autoclicker.ui.components.rememberIrisToastState
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
-import com.xitora.autoclicker.ui.theme.iris.uiTitle
+import com.xitora.autoclicker.ui.theme.iris.titleRes
 import com.xitora.autoclicker.util.ShareCardGenerator
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import dev.irisui.buttons.IconButtonStyle
@@ -71,6 +75,8 @@ sealed interface AppScreenRoute {
 @Composable
 fun MainScaffoldScreen(
     viewModel: AutoClickerViewModel,
+    shortcutAction: String? = null,
+    onShortcutHandled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val existingTemplatePaths by viewModel.existingTemplatePaths.collectAsStateWithLifecycle()
@@ -134,13 +140,31 @@ fun MainScaffoldScreen(
         if (!ok) {
             showAccessibilityDialog = true
         } else {
-            toastState.show("${mode.uiTitle()} 오버레이를 실행했습니다.")
+            toastState.show(context.getString(R.string.toast_overlay_started, context.getString(mode.titleRes())))
+        }
+    }
+
+    LaunchedEffect(shortcutAction) {
+        when (shortcutAction) {
+            MainActivity.ACTION_SINGLE_OVERLAY -> {
+                launchOverlaySafely(ClickMode.SINGLE)
+                onShortcutHandled()
+            }
+            MainActivity.ACTION_MULTI_OVERLAY -> {
+                launchOverlaySafely(ClickMode.MULTI)
+                onShortcutHandled()
+            }
+            MainActivity.ACTION_OPEN_PRESETS -> {
+                while (pageStack.canPop) pageStack.pop()
+                activeTab = 1
+                onShortcutHandled()
+            }
         }
     }
 
     fun exportExecutionCsv() {
         if (executionRuns.isEmpty()) {
-            toastState.show("내보낼 실행 기록이 없습니다.")
+            toastState.show(context.getString(R.string.toast_no_history_export))
             return
         }
         coroutineScope.launch {
@@ -149,7 +173,7 @@ fun MainScaffoldScreen(
                 val fname = "autoclicker_history_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.csv"
                 ShareCardGenerator.writeCsvFile(context, csv, fname)
             }
-            ShareCardGenerator.shareFile(context, file, "text/csv", "CSV 내보내기")
+            ShareCardGenerator.shareFile(context, file, "text/csv", context.getString(R.string.share_csv_title))
         }
     }
 
@@ -167,18 +191,22 @@ fun MainScaffoldScreen(
                     (context as? Activity)?.finish()
                 } else {
                     lastBackPressMs = now
-                    toastState.show("한 번 더 누르면 종료됩니다.")
+                    toastState.show(context.getString(R.string.toast_press_back_again))
                 }
             }
         }
     }
 
-    val navItems = remember {
+    val navHome = stringResource(R.string.nav_home)
+    val navPresets = stringResource(R.string.nav_presets)
+    val navHistory = stringResource(R.string.nav_history)
+    val navTools = stringResource(R.string.nav_tools)
+    val navItems = remember(navHome, navPresets, navHistory, navTools) {
         listOf(
-            NavItem("홈", SolarIcons.Home, SolarIcons.HomeFilled),
-            NavItem("프리셋", SolarIcons.PresetsOutline, SolarIcons.Presets),
-            NavItem("기록", SolarIcons.History, SolarIcons.HistoryFilled),
-            NavItem("도구", SolarIcons.ToolsOutline, SolarIcons.Tools),
+            NavItem(navHome, SolarIcons.Home, SolarIcons.HomeFilled),
+            NavItem(navPresets, SolarIcons.PresetsOutline, SolarIcons.Presets),
+            NavItem(navHistory, SolarIcons.History, SolarIcons.HistoryFilled),
+            NavItem(navTools, SolarIcons.ToolsOutline, SolarIcons.Tools),
         )
     }
 
@@ -199,18 +227,22 @@ fun MainScaffoldScreen(
                     val scenarioCount = remember(activePresets) { activePresets.count { it.mode == ClickMode.SCENARIO } }
 
                     val title = when {
-                        isMultiSelectActive -> "${selectedIds.size}개 선택"
-                        activeTab == 0 -> "홈"
-                        activeTab == 1 -> "프리셋"
-                        activeTab == 2 -> "기록"
-                        else -> "도구"
+                        isMultiSelectActive -> stringResource(R.string.main_selected_count, selectedIds.size)
+                        activeTab == 0 -> navHome
+                        activeTab == 1 -> navPresets
+                        activeTab == 2 -> navHistory
+                        else -> navTools
                     }
                     val subtitle = when {
                         isMultiSelectActive -> null
-                        activeTab == 0 -> if (runtime.isAccessibilityEnabled) "접근성 켜짐" else "접근성 권한 필요"
-                        activeTab == 1 -> "단일 $singleCount · 다중 $multiCount · 시나리오 $scenarioCount"
-                        activeTab == 2 -> "최근 실행 ${executionRuns.size}건"
-                        else -> "테스트 · 권한 · 빠른 도구"
+                        activeTab == 0 -> if (runtime.isAccessibilityEnabled) {
+                            stringResource(R.string.main_subtitle_accessibility_on)
+                        } else {
+                            stringResource(R.string.main_subtitle_accessibility_off)
+                        }
+                        activeTab == 1 -> stringResource(R.string.main_subtitle_presets, singleCount, multiCount, scenarioCount)
+                        activeTab == 2 -> stringResource(R.string.main_subtitle_history, executionRuns.size)
+                        else -> stringResource(R.string.main_subtitle_tools)
                     }
                     val scrollOffset = when (activeTab) {
                         0 -> homeListState.titleScrollOffset()
@@ -229,7 +261,7 @@ fun MainScaffoldScreen(
                                 IrisIconButton(
                                     icon = SolarIcons.Close,
                                     onClick = { selectedIds = emptySet() },
-                                    contentDescription = "선택 취소",
+                                    contentDescription = stringResource(R.string.action_deselect),
                                     style = IconButtonStyle.Glass,
                                 )
                             }
@@ -237,7 +269,11 @@ fun MainScaffoldScreen(
                         actions = {
                             if (isMultiSelectActive) {
                                 IrisTextButton(
-                                    text = if (allSelected) "해제" else "전체",
+                                    text = if (allSelected) {
+                                        stringResource(R.string.action_release_all)
+                                    } else {
+                                        stringResource(R.string.action_select_all)
+                                    },
                                     onClick = {
                                         selectedIds = if (allSelected) emptySet() else activeIds
                                     },
@@ -252,7 +288,7 @@ fun MainScaffoldScreen(
                                             if (!homeSearchExpanded) homeSearchQuery = ""
                                         },
                                         tint = if (homeSearchExpanded) colors.accent else colors.content,
-                                        contentDescription = "검색",
+                                        contentDescription = stringResource(R.string.action_search),
                                     )
                                 } else if (activeTab == 1) {
                                     IrisIconButton(
@@ -262,13 +298,13 @@ fun MainScaffoldScreen(
                                             if (!presetsSearchExpanded) presetsSearchQuery = ""
                                         },
                                         tint = if (presetsSearchExpanded) colors.accent else colors.content,
-                                        contentDescription = "검색",
+                                        contentDescription = stringResource(R.string.action_search),
                                     )
                                 }
                                 IrisIconButton(
                                     icon = SolarIcons.Settings,
                                     onClick = { navigateTo(AppScreenRoute.Settings) },
-                                    contentDescription = "설정",
+                                    contentDescription = stringResource(R.string.action_settings),
                                 )
                             }
                         },
@@ -277,25 +313,27 @@ fun MainScaffoldScreen(
                                 IrisFloatingToolbar(
                                     actions = listOf(
                                         ToolbarAction(
-                                            label = "고정",
+                                            label = stringResource(R.string.action_pin),
                                             icon = SolarIcons.Pin,
                                             onClick = {
+                                                val count = selectedIds.size
                                                 viewModel.batchPinPresets(selectedIds, true)
-                                                toastState.show("${selectedIds.size}개 항목을 고정했습니다.")
+                                                toastState.show(context.getString(R.string.toast_pinned_count, count))
                                                 selectedIds = emptySet()
                                             },
                                         ),
                                         ToolbarAction(
-                                            label = "보관",
+                                            label = stringResource(R.string.action_archive),
                                             icon = SolarIcons.Archive,
                                             onClick = {
+                                                val count = selectedIds.size
                                                 viewModel.batchArchivePresets(selectedIds, true)
-                                                toastState.show("${selectedIds.size}개 항목을 보관함으로 이동했습니다.")
+                                                toastState.show(context.getString(R.string.toast_archived_count, count))
                                                 selectedIds = emptySet()
                                             },
                                         ),
                                         ToolbarAction(
-                                            label = "삭제",
+                                            label = stringResource(R.string.action_delete),
                                             icon = SolarIcons.Trash,
                                             destructive = true,
                                             onClick = { showBatchDeleteConfirm = true },
@@ -309,7 +347,7 @@ fun MainScaffoldScreen(
                                     selectedIndex = activeTab,
                                     centerAction = NavCenterAction(
                                         onClick = { openQuickRegister(ClickMode.SINGLE) },
-                                        contentDescription = "새 프리셋",
+                                        contentDescription = stringResource(R.string.action_new_preset),
                                     ),
                                     onSelectedChange = { nextTab ->
                                         selectedIds = emptySet()
@@ -395,11 +433,47 @@ fun MainScaffoldScreen(
                                     onToggleArchive = { viewModel.togglePresetArchived(it) },
                                     onRestoreArchived = { presetId ->
                                         viewModel.togglePresetArchived(presetId)
-                                        toastState.show("프리셋을 목록으로 복원했습니다.")
+                                        toastState.show(context.getString(R.string.toast_preset_restored))
                                     },
                                     onDeletePreset = { viewModel.deletePreset(it) },
                                     onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
                                     onFeedback = { toastState.show(it) },
+                                    detailPane = { presetId, embeddedPadding, onDeleted ->
+                                        MacroDetailScreen(
+                                            target = DetailTarget.Preset(presetId),
+                                            state = state,
+                                            existingTemplatePaths = existingTemplatePaths,
+                                            runtime = runtime,
+                                            executionRuns = executionRuns,
+                                            onBack = {},
+                                            onLaunchOverlay = { mode, id -> launchOverlaySafely(mode, id) },
+                                            onApplyPreset = { viewModel.applyPreset(it) },
+                                            onUpdateSingleConfig = { viewModel.updateSingleConfig(it) },
+                                            onUpdateMultiConfig = { cfg -> viewModel.updateMultiConfig(cfg, true) },
+                                            onAddMultiTarget = { viewModel.addMultiTarget() },
+                                            onRemoveMultiTarget = { viewModel.removeMultiTargetById(it) },
+                                            onUpdateScenarioConfig = { viewModel.updateScenarioConfig(it) },
+                                            onAddScenarioStep = { viewModel.addScenarioStep(it) },
+                                            onRemoveScenarioStep = { viewModel.removeScenarioStepById(it) },
+                                            onToggleScenarioStepEnabled = { viewModel.toggleScenarioStepEnabled(it) },
+                                            onUpdatePreset = { viewModel.updatePreset(it) },
+                                            onTogglePin = { viewModel.togglePresetPinned(it) },
+                                            onToggleArchive = {
+                                                viewModel.togglePresetArchived(it)
+                                                toastState.show(context.getString(R.string.toast_archive_changed))
+                                            },
+                                            onDeletePreset = {
+                                                viewModel.deletePreset(it)
+                                                onDeleted()
+                                                toastState.show(context.getString(R.string.toast_preset_deleted))
+                                            },
+                                            onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
+                                            onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                                            onFeedback = { toastState.show(it) },
+                                            embedded = true,
+                                            embeddedContentPadding = embeddedPadding,
+                                        )
+                                    },
                                 )
                                 2 -> RunHistoryScreen(
                                     executionRuns = executionRuns,
@@ -409,7 +483,7 @@ fun MainScaffoldScreen(
                                     onExportCsv = { exportExecutionCsv() },
                                     onDeleteRun = { runId ->
                                         viewModel.deleteExecutionRun(runId)
-                                        toastState.show("실행 기록을 삭제했습니다.")
+                                        toastState.show(context.getString(R.string.toast_run_deleted))
                                     },
                                 )
                                 else -> ToolsScreen(
@@ -424,7 +498,7 @@ fun MainScaffoldScreen(
                                     onImportJson = { raw -> viewModel.importSinglePresetJson(raw) },
                                     onRefresh = {
                                         viewModel.refreshAll()
-                                        toastState.show("상태를 새로고침했습니다.")
+                                        toastState.show(context.getString(R.string.toast_status_refreshed))
                                     },
                                     onFeedback = { toastState.show(it) },
                                 )
@@ -454,12 +528,12 @@ fun MainScaffoldScreen(
                         onTogglePin = { viewModel.togglePresetPinned(it) },
                         onToggleArchive = {
                             viewModel.togglePresetArchived(it)
-                            toastState.show("보관 상태가 변경되었습니다.")
+                            toastState.show(context.getString(R.string.toast_archive_changed))
                         },
                         onDeletePreset = {
                             viewModel.deletePreset(it)
                             pageStack.pop()
-                            toastState.show("프리셋을 삭제했습니다.")
+                            toastState.show(context.getString(R.string.toast_preset_deleted))
                         },
                         onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
                         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
@@ -474,6 +548,8 @@ fun MainScaffoldScreen(
                         onBack = { pageStack.pop() },
                         onUpdateTheme = { viewModel.updateTheme(it) },
                         onUpdateAmoledBlack = { viewModel.updateAmoledBlackEnabled(it) },
+                        onUpdateAppLanguage = { tag -> viewModel.updateAppLanguage(tag) },
+                        onUpdateWideDualLayout = { viewModel.updateWideDualLayoutEnabled(it) },
                         onUpdateTargetSize = { viewModel.updateTargetSizeDp(it) },
                         onUpdateTargetOpacity = { viewModel.updateTargetOpacity(it) },
                         onUpdateAntiBotGuide = { viewModel.updateShowAntiBotZoneGuide(it) },
@@ -483,20 +559,24 @@ fun MainScaffoldScreen(
                         onUpdateBatteryStop = { viewModel.updateBatteryStopPercent(it) },
                         onUpdateVolumeKey = { viewModel.updateVolumeKeyControlEnabled(it) },
                         onUpdateAutoSwitchApp = { viewModel.updateAutoSwitchPresetByApp(it) },
+                        onSetAutoBackupTreeUri = { viewModel.setAutoBackupTreeUri(it) },
+                        onTriggerAutoBackupNow = { viewModel.triggerAutoBackupNow() },
+                        onReadLatestAutoBackup = { viewModel.readLatestAutoBackupJson() },
+                        onComputeRestoreDiff = { viewModel.computeRestoreDiff(it) },
+                        onRestoreBackupJson = { raw, mode -> viewModel.restoreBackupJson(raw, mode) },
                         onCreateSnapshot = {
                             viewModel.createManualSnapshot("수동 백업")
-                            toastState.show("현재 상태를 백업했습니다.")
+                            toastState.show(context.getString(R.string.toast_backup_created))
                         },
                         onRestoreSnapshot = { id ->
                             viewModel.restoreSnapshot(id)
-                                .onSuccess { toastState.show("선택한 백업으로 복원했습니다.") }
-                                .onFailure { toastState.show(it.message ?: "복원에 실패했습니다.") }
+                                .onSuccess { toastState.show(context.getString(R.string.toast_backup_restored)) }
+                                .onFailure { toastState.show(it.message ?: context.getString(R.string.toast_restore_failed)) }
                         },
                         onExportAllJson = { viewModel.exportBackupJson() },
-                        onImportAllJson = { viewModel.importBackupJson(it) },
                         onResetAllData = {
                             viewModel.resetAllData()
-                            toastState.show("모든 데이터를 초기화했습니다.")
+                            toastState.show(context.getString(R.string.toast_all_data_reset))
                         },
                         onCheckUpdate = {
                             viewModel.checkForUpdate(manual = true, onFeedback = { toastState.show(it) })
@@ -537,7 +617,7 @@ fun MainScaffoldScreen(
                 viewModel.applyPreset(created)
                 launchOverlaySafely(created.mode, created.id)
             } else {
-                toastState.show("'${created.name}' 프리셋을 저장했습니다.")
+                toastState.show(context.getString(R.string.toast_preset_saved, created.name))
             }
         },
         onImportJson = { raw -> viewModel.importSinglePresetJson(raw) },
@@ -547,10 +627,10 @@ fun MainScaffoldScreen(
     IrisDialog(
         visible = showAccessibilityDialog,
         onDismissRequest = { showAccessibilityDialog = false },
-        title = "접근성 권한 필요",
-        message = "자동 클릭 오버레이를 표시하고 터치 제스처를 실행하려면 접근성 서비스 활성화가 필요합니다.\n\n설정 > 접근성 > 설치된 앱 > AutoClicker 항목을 켜주세요.",
-        confirmText = "설정 열기",
-        dismissText = "취소",
+        title = stringResource(R.string.dialog_accessibility_title),
+        message = stringResource(R.string.dialog_accessibility_message),
+        confirmText = stringResource(R.string.action_open_settings),
+        dismissText = stringResource(R.string.action_cancel),
         onConfirm = {
             showAccessibilityDialog = false
             viewModel.openAccessibilitySettings()
@@ -560,17 +640,17 @@ fun MainScaffoldScreen(
     IrisDialog(
         visible = showBatchDeleteConfirm,
         onDismissRequest = { showBatchDeleteConfirm = false },
-        title = "선택 항목 삭제",
-        message = "선택한 ${selectedIds.size}개 프리셋을 삭제합니다. 삭제 전 자동 백업이 저장됩니다.",
-        confirmText = "삭제",
-        dismissText = "취소",
+        title = stringResource(R.string.dialog_batch_delete_title),
+        message = stringResource(R.string.dialog_batch_delete_message, selectedIds.size),
+        confirmText = stringResource(R.string.action_delete),
+        dismissText = stringResource(R.string.action_cancel),
         destructive = true,
         onConfirm = {
             val count = selectedIds.size
             viewModel.batchDeletePresets(selectedIds)
             selectedIds = emptySet()
             showBatchDeleteConfirm = false
-            toastState.show("${count}개 프리셋을 삭제했습니다.")
+            toastState.show(context.getString(R.string.toast_deleted_count, count))
         },
     )
 

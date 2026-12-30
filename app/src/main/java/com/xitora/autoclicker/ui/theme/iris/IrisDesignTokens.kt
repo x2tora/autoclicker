@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import com.xitora.autoclicker.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -155,6 +157,28 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = fal
         modeScenarioSoft = modeScenario.copy(alpha = softAlpha),
     )
 }
+
+/** Localized string resource ID for [ClickMode] title. */
+fun ClickMode.titleRes(): Int = when (this) {
+    ClickMode.SINGLE -> R.string.mode_single_title
+    ClickMode.MULTI -> R.string.mode_multi_title
+    ClickMode.SCENARIO -> R.string.mode_scenario_title
+}
+
+/** Localized string resource ID for [ClickMode] description. */
+fun ClickMode.descriptionRes(): Int = when (this) {
+    ClickMode.SINGLE -> R.string.mode_single_desc
+    ClickMode.MULTI -> R.string.mode_multi_desc
+    ClickMode.SCENARIO -> R.string.mode_scenario_desc
+}
+
+@Composable
+@ReadOnlyComposable
+fun ClickMode.localizedTitle(): String = stringResource(titleRes())
+
+@Composable
+@ReadOnlyComposable
+fun ClickMode.localizedDescription(): String = stringResource(descriptionRes())
 
 /** Korean display titles kept in UI layer so serializable domain models remain untouched. */
 fun ClickMode.uiTitle(): String = when (this) {

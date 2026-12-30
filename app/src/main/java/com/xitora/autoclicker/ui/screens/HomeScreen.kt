@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,13 +42,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.AutoClickerDataState
@@ -66,7 +70,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
-import com.xitora.autoclicker.ui.theme.iris.uiTitle
+import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
@@ -88,10 +92,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class PresetSortMode(val label: String) {
-    LATEST("최신순"),
-    MOST_RUN("자주 실행한 순"),
-    NAME("이름순"),
+enum class PresetSortMode(val label: String, val labelRes: Int) {
+    LATEST("최신순", R.string.home_sort_latest),
+    MOST_RUN("자주 실행한 순", R.string.home_sort_most_run),
+    NAME("이름순", R.string.home_sort_name),
 }
 
 private enum class HomeQuickFilter {
@@ -130,12 +134,13 @@ fun HomeScreen(
     onExportPresetJson: (String, Boolean) -> String?,
     onFeedback: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = IrisTheme.colors
     val actions = rememberPresetActionController(
         onExportPresetJson = onExportPresetJson,
         onDeletePreset = onDeletePreset,
         onFeedback = onFeedback,
-        deleteDialogMessage = { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업에서 복원할 수 있습니다." },
+        deleteDialogMessage = { context.getString(R.string.home_delete_dialog_message, it.name) },
     )
 
     var sortMenuOpen by remember { mutableStateOf(false) }
@@ -200,149 +205,187 @@ fun HomeScreen(
     val semantic = rememberAppSemanticColors()
     val spacing = IrisDesign.spacing
     val motion = IrisDesign.motion
+    val readyStatusText = stringResource(R.string.home_status_ready)
+    val collapsedText = stringResource(R.string.home_state_collapsed)
+    val expandedText = stringResource(R.string.home_state_expanded)
+    val pinnedToast = stringResource(R.string.toast_pinned)
+    val unpinnedToast = stringResource(R.string.toast_unpinned)
+    val movedArchiveToast = stringResource(R.string.toast_moved_archive)
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-    ) {
-        item(key = "large_title") {
-            largeTitle()
+    @Composable
+    fun renderPresetCard(preset: ClickPreset, modifier: Modifier = Modifier) {
+        Box(modifier = modifier) {
+            MacroPresetSwipeCard(
+                preset = preset,
+                isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
+                issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
+                readyText = readyStatusText,
+                isSelected = preset.id in selectedIds,
+                isMultiSelectActive = isMultiSelectActive,
+                onCardClick = {
+                    if (isMultiSelectActive) onToggleSelect(preset.id)
+                    else onOpenDetailPreset(preset.id)
+                },
+                onLongClick = { onEnterMultiSelect(preset.id) },
+                onCopyCode = { actions.copyCode(preset) },
+                onCopyJson = { actions.copyPresetJson(preset.id, true) },
+                onTogglePin = {
+                    onTogglePin(preset.id)
+                    onFeedback(if (preset.isPinned) unpinnedToast else pinnedToast)
+                },
+                onToggleArchive = {
+                    onToggleArchive(preset.id)
+                    onFeedback(movedArchiveToast)
+                },
+                onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
+                onShareQr = { actions.requestQrShare(preset) },
+                onDelete = { actions.requestDelete(preset) },
+            )
         }
+    }
 
-        // Expandable Search Bar
-        item(key = "search_bar") {
-            AnimatedVisibility(
-                visible = searchExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.sm)) {
-                    IrisSearchBar(
-                        query = searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        placeholder = "이름, 코드(SG-1234), #태그 검색",
-                    )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isDualColumn = maxWidth >= 600.dp && state.settings.wideDualLayoutEnabled
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            item(key = "large_title") {
+                largeTitle()
+            }
+
+            // Expandable Search Bar
+            item(key = "search_bar") {
+                AnimatedVisibility(
+                    visible = searchExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.sm)) {
+                        IrisSearchBar(
+                            query = searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            placeholder = stringResource(R.string.home_search_placeholder),
+                        )
+                    }
                 }
             }
-        }
 
-        // 1) 3-column KPI strip
-        item(key = "kpi_strip") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                KpiMetricTile(
-                    label = "활성 프리셋",
-                    value = activePresets.size.toString(),
-                    accentColor = colors.accentText,
-                    modifier = Modifier.weight(1f),
-                    onClick = { quickFilter = HomeQuickFilter.ALL },
-                )
-                KpiMetricTile(
-                    label = "점검 필요",
-                    value = attentionPresets.size.toString(),
-                    accentColor = if (attentionPresets.isNotEmpty()) semantic.warning else colors.contentTertiary,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
-                            HomeQuickFilter.ALL
-                        } else {
-                            HomeQuickFilter.ATTENTION
-                        }
-                    },
-                )
-                KpiMetricTile(
-                    label = "오늘 실행",
-                    value = todayRunsCount.toString(),
-                    accentColor = semantic.success,
-                    modifier = Modifier.weight(1f),
-                    onClick = null,
-                )
-            }
-        }
-
-        // 2) Urgent Briefing Card
-        item(key = "briefing_card") {
-            Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
-                UrgentBriefingCard(
-                    runtime = runtime,
-                    liveRuntimeFlow = liveRuntimeFlow,
-                    attentionCount = attentionPresets.size,
-                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                    onLaunchActiveOverlay = { onLaunchOverlay(runtime.activeMode, runtime.activePresetId) },
-                    onToggleClicking = onToggleClicking,
-                    onHideOverlay = onHideOverlay,
-                    onFilterAttention = { quickFilter = HomeQuickFilter.ATTENTION },
-                )
-            }
-        }
-
-        // 3) Quick Start Strip
-        item(key = "section_workspaces") {
-            IrisSectionHeader("빠른 시작", topPadding = spacing.lg)
-        }
-        item(key = "workspace_strip") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                WorkspaceQuickTile(
-                    mode = ClickMode.SINGLE,
-                    subtitle = "${ClickEngineCalculator.resolveIntervalMs(state.singleConfig.intervalValue, state.singleConfig.intervalUnit)}ms",
-                    onClick = { onOpenDetailWorkspace(ClickMode.SINGLE) },
-                    modifier = Modifier.weight(1f),
-                )
-                WorkspaceQuickTile(
-                    mode = ClickMode.MULTI,
-                    subtitle = "${state.multiTargets.size}개 위치",
-                    onClick = { onOpenDetailWorkspace(ClickMode.MULTI) },
-                    modifier = Modifier.weight(1f),
-                )
-                WorkspaceQuickTile(
-                    mode = ClickMode.SCENARIO,
-                    subtitle = "${state.scenarioSteps.size}단계",
-                    onClick = { onOpenDetailWorkspace(ClickMode.SCENARIO) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        // 4) Filter Chip Row
-        item(key = "filter_chips") {
-            Box(Modifier.padding(top = spacing.md, bottom = spacing.sm)) {
-                IrisChipRow(contentPadding = PaddingValues(horizontal = spacing.md)) {
-                    item(key = "sort_chip") {
-                        IrisPopupMenuBox(
-                            expanded = sortMenuOpen,
-                            onDismissRequest = { sortMenuOpen = false },
-                            menu = {
-                                PresetSortMode.entries.forEach { mode ->
-                                    IrisMenuItem(
-                                        text = mode.label,
-                                        checked = sortMode == mode,
-                                        onClick = { sortMode = mode },
-                                    )
-                                }
-                            },
+            if (isDualColumn) {
+                item(key = "dual_dashboard_top") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
-                            IrisChip(
-                                text = sortMode.label,
-                                selected = false,
-                                onClick = { sortMenuOpen = true },
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            ) {
+                                KpiMetricTile(
+                                    label = stringResource(R.string.home_kpi_active_presets),
+                                    value = activePresets.size.toString(),
+                                    accentColor = colors.accentText,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { quickFilter = HomeQuickFilter.ALL },
+                                )
+                                KpiMetricTile(
+                                    label = stringResource(R.string.home_kpi_attention),
+                                    value = attentionPresets.size.toString(),
+                                    accentColor = if (attentionPresets.isNotEmpty()) semantic.warning else colors.contentTertiary,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
+                                            HomeQuickFilter.ALL
+                                        } else {
+                                            HomeQuickFilter.ATTENTION
+                                        }
+                                    },
+                                )
+                                KpiMetricTile(
+                                    label = stringResource(R.string.home_kpi_today_runs),
+                                    value = todayRunsCount.toString(),
+                                    accentColor = semantic.success,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = null,
+                                )
+                            }
+                            UrgentBriefingCard(
+                                runtime = runtime,
+                                liveRuntimeFlow = liveRuntimeFlow,
+                                attentionCount = attentionPresets.size,
+                                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                                onLaunchActiveOverlay = { onLaunchOverlay(runtime.activeMode, runtime.activePresetId) },
+                                onToggleClicking = onToggleClicking,
+                                onHideOverlay = onHideOverlay,
+                                onFilterAttention = { quickFilter = HomeQuickFilter.ATTENTION },
                             )
                         }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            IrisText(
+                                text = stringResource(R.string.home_section_quick_start),
+                                style = IrisDesign.type.sectionHeader,
+                                color = colors.contentSecondary,
+                                modifier = Modifier.padding(start = spacing.xxs, top = spacing.xxs),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            ) {
+                                WorkspaceQuickTile(
+                                    mode = ClickMode.SINGLE,
+                                    subtitle = "${ClickEngineCalculator.resolveIntervalMs(state.singleConfig.intervalValue, state.singleConfig.intervalUnit)}ms",
+                                    onClick = { onOpenDetailWorkspace(ClickMode.SINGLE) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                WorkspaceQuickTile(
+                                    mode = ClickMode.MULTI,
+                                    subtitle = stringResource(R.string.home_workspace_multi_sub, state.multiTargets.size),
+                                    onClick = { onOpenDetailWorkspace(ClickMode.MULTI) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                WorkspaceQuickTile(
+                                    mode = ClickMode.SCENARIO,
+                                    subtitle = stringResource(R.string.home_workspace_scenario_sub, state.scenarioSteps.size),
+                                    onClick = { onOpenDetailWorkspace(ClickMode.SCENARIO) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
-                    item(key = "attention_chip") {
-                        val cnt = attentionPresets.size
-                        IrisChip(
-                            text = if (cnt > 0) "점검 $cnt" else "점검",
-                            selected = quickFilter == HomeQuickFilter.ATTENTION,
+                }
+            } else {
+                // 1) 3-column KPI strip
+                item(key = "kpi_strip") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        KpiMetricTile(
+                            label = stringResource(R.string.home_kpi_active_presets),
+                            value = activePresets.size.toString(),
+                            accentColor = colors.accentText,
+                            modifier = Modifier.weight(1f),
+                            onClick = { quickFilter = HomeQuickFilter.ALL },
+                        )
+                        KpiMetricTile(
+                            label = stringResource(R.string.home_kpi_attention),
+                            value = attentionPresets.size.toString(),
+                            accentColor = if (attentionPresets.isNotEmpty()) semantic.warning else colors.contentTertiary,
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
                                     HomeQuickFilter.ALL
@@ -351,200 +394,315 @@ fun HomeScreen(
                                 }
                             },
                         )
-                    }
-                    item(key = "pinned_chip") {
-                        val cnt = activePresets.count { it.isPinned }
-                        IrisChip(
-                            text = if (cnt > 0) "고정 $cnt" else "고정",
-                            selected = quickFilter == HomeQuickFilter.PINNED,
-                            onClick = {
-                                quickFilter = if (quickFilter == HomeQuickFilter.PINNED) {
-                                    HomeQuickFilter.ALL
-                                } else {
-                                    HomeQuickFilter.PINNED
-                                }
-                            },
+                        KpiMetricTile(
+                            label = stringResource(R.string.home_kpi_today_runs),
+                            value = todayRunsCount.toString(),
+                            accentColor = semantic.success,
+                            modifier = Modifier.weight(1f),
+                            onClick = null,
                         )
                     }
-                    item(key = "group_chip") {
-                        IrisChip(
-                            text = "상태별 보기",
-                            selected = groupByStatus,
-                            onClick = { groupByStatus = !groupByStatus },
+                }
+
+                // 2) Urgent Briefing Card
+                item(key = "briefing_card") {
+                    Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
+                        UrgentBriefingCard(
+                            runtime = runtime,
+                            liveRuntimeFlow = liveRuntimeFlow,
+                            attentionCount = attentionPresets.size,
+                            onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                            onLaunchActiveOverlay = { onLaunchOverlay(runtime.activeMode, runtime.activePresetId) },
+                            onToggleClicking = onToggleClicking,
+                            onHideOverlay = onHideOverlay,
+                            onFilterAttention = { quickFilter = HomeQuickFilter.ATTENTION },
                         )
                     }
-                    allTags.forEach { tag ->
-                        item(key = "tag_$tag") {
-                            IrisChip(
-                                text = "#$tag",
-                                selected = selectedTag == tag,
-                                onClick = { selectedTag = if (selectedTag == tag) null else tag },
-                            )
-                        }
-                    }
                 }
-            }
-        }
 
-        // 5) Preset Inbox List
-        if (filteredPresets.isEmpty()) {
-            item(key = "empty_presets") {
-                Box(Modifier.padding(horizontal = 16.dp)) {
-                    IrisEmptyStateCard(
-                        icon = SolarIcons.Presets,
-                        title = if (activePresets.isEmpty()) "저장된 프리셋이 없습니다" else "조건에 맞는 프리셋이 없습니다",
-                        description = if (activePresets.isEmpty()) {
-                            "하단 중앙 + 버튼으로 새 프리셋을 추가하거나 위 빠른 시작으로 바로 실행하세요."
-                        } else {
-                            "필터나 검색어를 초기화하면 전체 목록이 표시됩니다."
-                        },
-                        actionLabel = if (activePresets.isEmpty()) "새 프리셋 추가" else "필터 초기화",
-                        onAction = {
-                            if (activePresets.isEmpty()) {
-                                onOpenQuickRegister()
-                            } else {
-                                onSearchQueryChange("")
-                                quickFilter = HomeQuickFilter.ALL
-                                selectedTag = null
-                            }
-                        },
-                    )
+                // 3) Quick Start Strip
+                item(key = "section_workspaces") {
+                    IrisSectionHeader(stringResource(R.string.home_section_quick_start), topPadding = spacing.lg)
                 }
-            }
-        } else if (groupByStatus) {
-            val groups = listOf(
-                "실행 중" to filteredPresets.filter { runtime.isClicking && runtime.activePresetId == it.id },
-                "점검 필요" to filteredPresets.filter {
-                    !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
-                },
-                "고정됨" to filteredPresets.filter {
-                    !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
-                        it.isPinned
-                },
-                "대기 중" to filteredPresets.filter {
-                    !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
-                        !it.isPinned
-                },
-            ).filter { it.second.isNotEmpty() }
-
-            groups.forEach { (groupTitle, itemsInGroup) ->
-                val isCollapsed = collapsedGroups[groupTitle] == true
-                item(key = "group_hdr_$groupTitle") {
-                    val chevronRotation by animateFloatAsState(
-                        targetValue = if (isCollapsed) 0f else 90f,
-                        animationSpec = motion.snappyFloat,
-                        label = "groupChevron_$groupTitle",
-                    )
+                item(key = "workspace_strip") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = spacing.lg, vertical = spacing.xxs)
-                            .semantics { stateDescription = if (isCollapsed) "접힘" else "펼쳐짐" }
-                            .irisPressable(
-                                onClick = { collapsedGroups[groupTitle] = !isCollapsed },
-                                shape = IrisDesign.shapes.sm,
-                                pressedScale = 0.98f,
-                                haptic = IrisHaptic.Tick,
-                            )
-                            .clip(IrisDesign.shapes.sm)
-                            .padding(horizontal = spacing.xxs, vertical = spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(horizontal = spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        ) {
-                            IrisText(text = groupTitle, style = IrisDesign.type.headline)
-                            IrisStatusPill(
-                                text = itemsInGroup.size.toString(),
-                                containerColor = colors.surfaceVariant,
-                                contentColor = colors.contentSecondary,
-                            )
-                        }
-                        IrisIcon(
-                            imageVector = SolarIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.contentTertiary,
-                            size = 18.dp,
-                            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                        WorkspaceQuickTile(
+                            mode = ClickMode.SINGLE,
+                            subtitle = "${ClickEngineCalculator.resolveIntervalMs(state.singleConfig.intervalValue, state.singleConfig.intervalUnit)}ms",
+                            onClick = { onOpenDetailWorkspace(ClickMode.SINGLE) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WorkspaceQuickTile(
+                            mode = ClickMode.MULTI,
+                            subtitle = stringResource(R.string.home_workspace_multi_sub, state.multiTargets.size),
+                            onClick = { onOpenDetailWorkspace(ClickMode.MULTI) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WorkspaceQuickTile(
+                            mode = ClickMode.SCENARIO,
+                            subtitle = stringResource(R.string.home_workspace_scenario_sub, state.scenarioSteps.size),
+                            onClick = { onOpenDetailWorkspace(ClickMode.SCENARIO) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                if (!isCollapsed) {
-                    itemsIndexed(itemsInGroup, key = { _, it -> it.id }) { idx, preset ->
-                        Box(
-                            Modifier
-                                .animateItem(placementSpec = motion.smoothIntOffset)
-                                .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
-                        ) {
-                            IrisStaggeredItem(index = idx) {
-                                MacroPresetSwipeCard(
-                                    preset = preset,
-                                    isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
-                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
-                                    isSelected = preset.id in selectedIds,
-                                    isMultiSelectActive = isMultiSelectActive,
-                                    onCardClick = {
-                                        if (isMultiSelectActive) onToggleSelect(preset.id)
-                                        else onOpenDetailPreset(preset.id)
-                                    },
-                                    onLongClick = { onEnterMultiSelect(preset.id) },
-                                    onCopyCode = { actions.copyCode(preset) },
-                                    onCopyJson = { actions.copyPresetJson(preset.id, true) },
-                                    onTogglePin = {
-                                        onTogglePin(preset.id)
-                                        onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
-                                    },
-                                    onToggleArchive = {
-                                        onToggleArchive(preset.id)
-                                        onFeedback("보관함으로 이동했습니다.")
-                                    },
-                                    onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
-                                    onShareQr = { actions.requestQrShare(preset) },
-                                    onDelete = { actions.requestDelete(preset) },
+            }
+
+            // 4) Filter Chip Row
+            item(key = "filter_chips") {
+                Box(Modifier.padding(top = spacing.md, bottom = spacing.sm)) {
+                    IrisChipRow(contentPadding = PaddingValues(horizontal = spacing.md)) {
+                        item(key = "sort_chip") {
+                            IrisPopupMenuBox(
+                                expanded = sortMenuOpen,
+                                onDismissRequest = { sortMenuOpen = false },
+                                menu = {
+                                    PresetSortMode.entries.forEach { mode ->
+                                        IrisMenuItem(
+                                            text = stringResource(mode.labelRes),
+                                            checked = sortMode == mode,
+                                            onClick = { sortMode = mode },
+                                        )
+                                    }
+                                },
+                            ) {
+                                IrisChip(
+                                    text = stringResource(sortMode.labelRes),
+                                    selected = false,
+                                    onClick = { sortMenuOpen = true },
+                                )
+                            }
+                        }
+                        item(key = "attention_chip") {
+                            val cnt = attentionPresets.size
+                            IrisChip(
+                                text = if (cnt > 0) stringResource(R.string.home_chip_attention_count, cnt)
+                                else stringResource(R.string.home_chip_attention),
+                                selected = quickFilter == HomeQuickFilter.ATTENTION,
+                                onClick = {
+                                    quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
+                                        HomeQuickFilter.ALL
+                                    } else {
+                                        HomeQuickFilter.ATTENTION
+                                    }
+                                },
+                            )
+                        }
+                        item(key = "pinned_chip") {
+                            val cnt = activePresets.count { it.isPinned }
+                            IrisChip(
+                                text = if (cnt > 0) stringResource(R.string.home_chip_pinned_count, cnt)
+                                else stringResource(R.string.home_chip_pinned),
+                                selected = quickFilter == HomeQuickFilter.PINNED,
+                                onClick = {
+                                    quickFilter = if (quickFilter == HomeQuickFilter.PINNED) {
+                                        HomeQuickFilter.ALL
+                                    } else {
+                                        HomeQuickFilter.PINNED
+                                    }
+                                },
+                            )
+                        }
+                        item(key = "group_chip") {
+                            IrisChip(
+                                text = stringResource(R.string.home_chip_group_status),
+                                selected = groupByStatus,
+                                onClick = { groupByStatus = !groupByStatus },
+                            )
+                        }
+                        allTags.forEach { tag ->
+                            item(key = "tag_$tag") {
+                                IrisChip(
+                                    text = "#$tag",
+                                    selected = selectedTag == tag,
+                                    onClick = { selectedTag = if (selectedTag == tag) null else tag },
                                 )
                             }
                         }
                     }
                 }
             }
-        } else {
-            itemsIndexed(filteredPresets, key = { _, it -> it.id }) { idx, preset ->
-                Box(
-                    Modifier
-                        .animateItem(placementSpec = motion.smoothIntOffset)
-                        .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
-                ) {
-                    IrisStaggeredItem(index = idx) {
-                        MacroPresetSwipeCard(
-                            preset = preset,
-                            isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
-                            issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
-                            isSelected = preset.id in selectedIds,
-                            isMultiSelectActive = isMultiSelectActive,
-                            onCardClick = {
-                                if (isMultiSelectActive) onToggleSelect(preset.id)
-                                else onOpenDetailPreset(preset.id)
+
+            // 5) Preset Inbox List
+            if (filteredPresets.isEmpty()) {
+                item(key = "empty_presets") {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        IrisEmptyStateCard(
+                            icon = SolarIcons.Presets,
+                            title = if (activePresets.isEmpty()) {
+                                stringResource(R.string.home_empty_title)
+                            } else {
+                                stringResource(R.string.home_empty_filtered_title)
                             },
-                            onLongClick = { onEnterMultiSelect(preset.id) },
-                            onCopyCode = { actions.copyCode(preset) },
-                            onCopyJson = { actions.copyPresetJson(preset.id, true) },
-                            onTogglePin = {
-                                onTogglePin(preset.id)
-                                onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
+                            description = if (activePresets.isEmpty()) {
+                                stringResource(R.string.home_empty_desc)
+                            } else {
+                                stringResource(R.string.home_empty_filtered_desc)
                             },
-                            onToggleArchive = {
-                                onToggleArchive(preset.id)
-                                onFeedback("보관함으로 이동했습니다.")
+                            actionLabel = if (activePresets.isEmpty()) {
+                                stringResource(R.string.home_empty_action_add)
+                            } else {
+                                stringResource(R.string.action_reset_filters)
                             },
-                            onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
-                            onShareQr = { actions.requestQrShare(preset) },
-                            onDelete = { actions.requestDelete(preset) },
+                            onAction = {
+                                if (activePresets.isEmpty()) {
+                                    onOpenQuickRegister()
+                                } else {
+                                    onSearchQueryChange("")
+                                    quickFilter = HomeQuickFilter.ALL
+                                    selectedTag = null
+                                }
+                            },
                         )
+                    }
+                }
+            } else if (groupByStatus) {
+                val groups = listOf(
+                    "running" to (R.string.home_group_running to filteredPresets.filter { runtime.isClicking && runtime.activePresetId == it.id }),
+                    "attention" to (R.string.home_group_attention to filteredPresets.filter {
+                        !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                            ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
+                    }),
+                    "pinned" to (R.string.home_group_pinned to filteredPresets.filter {
+                        !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                            ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
+                            it.isPinned
+                    }),
+                    "idle" to (R.string.home_group_idle to filteredPresets.filter {
+                        !(runtime.isClicking && runtime.activePresetId == it.id) &&
+                            ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
+                            !it.isPinned
+                    }),
+                ).filter { it.second.second.isNotEmpty() }
+
+                groups.forEach { (groupKey, pair) ->
+                    val (titleRes, itemsInGroup) = pair
+                    val isCollapsed = collapsedGroups[groupKey] == true
+                    item(key = "group_hdr_$groupKey") {
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (isCollapsed) 0f else 90f,
+                            animationSpec = motion.snappyFloat,
+                            label = "groupChevron_$groupKey",
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.lg, vertical = spacing.xxs)
+                                .semantics { stateDescription = if (isCollapsed) collapsedText else expandedText }
+                                .irisPressable(
+                                    onClick = { collapsedGroups[groupKey] = !isCollapsed },
+                                    shape = IrisDesign.shapes.sm,
+                                    pressedScale = 0.98f,
+                                    haptic = IrisHaptic.Tick,
+                                )
+                                .clip(IrisDesign.shapes.sm)
+                                .padding(horizontal = spacing.xxs, vertical = spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                IrisText(text = stringResource(titleRes), style = IrisDesign.type.headline)
+                                IrisStatusPill(
+                                    text = itemsInGroup.size.toString(),
+                                    containerColor = colors.surfaceVariant,
+                                    contentColor = colors.contentSecondary,
+                                )
+                            }
+                            IrisIcon(
+                                imageVector = SolarIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.contentTertiary,
+                                size = 18.dp,
+                                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                            )
+                        }
+                    }
+                    if (!isCollapsed) {
+                        if (isDualColumn) {
+                            val rows = itemsInGroup.chunked(2)
+                            itemsIndexed(rows, key = { _, row -> "grp_${groupKey}_${row.first().id}" }) { rIdx, row ->
+                                Row(
+                                    modifier = Modifier
+                                        .animateItem(placementSpec = motion.smoothIntOffset)
+                                        .fillMaxWidth()
+                                        .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        IrisStaggeredItem(index = rIdx * 2) {
+                                            renderPresetCard(row[0])
+                                        }
+                                    }
+                                    if (row.size > 1) {
+                                        Box(Modifier.weight(1f)) {
+                                            IrisStaggeredItem(index = rIdx * 2 + 1) {
+                                                renderPresetCard(row[1])
+                                            }
+                                        }
+                                    } else {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            itemsIndexed(itemsInGroup, key = { _, it -> it.id }) { idx, preset ->
+                                Box(
+                                    Modifier
+                                        .animateItem(placementSpec = motion.smoothIntOffset)
+                                        .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                                ) {
+                                    IrisStaggeredItem(index = idx) {
+                                        renderPresetCard(preset)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (isDualColumn) {
+                val rows = filteredPresets.chunked(2)
+                itemsIndexed(rows, key = { _, row -> "row_${row.first().id}" }) { rIdx, row ->
+                    Row(
+                        modifier = Modifier
+                            .animateItem(placementSpec = motion.smoothIntOffset)
+                            .fillMaxWidth()
+                            .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            IrisStaggeredItem(index = rIdx * 2) {
+                                renderPresetCard(row[0])
+                            }
+                        }
+                        if (row.size > 1) {
+                            Box(Modifier.weight(1f)) {
+                                IrisStaggeredItem(index = rIdx * 2 + 1) {
+                                    renderPresetCard(row[1])
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(filteredPresets, key = { _, it -> it.id }) { idx, preset ->
+                    Box(
+                        Modifier
+                            .animateItem(placementSpec = motion.smoothIntOffset)
+                            .padding(start = spacing.md, end = spacing.md, bottom = spacing.sm),
+                    ) {
+                        IrisStaggeredItem(index = idx) {
+                            renderPresetCard(preset)
+                        }
                     }
                 }
             }
@@ -629,14 +787,23 @@ private fun UrgentBriefingCard(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisStatusPill(
-                                text = if (runtime.isClicking) "실행 중" else "오버레이 대기",
+                                text = if (runtime.isClicking) {
+                                    stringResource(R.string.home_briefing_overlay_running)
+                                } else {
+                                    stringResource(R.string.home_briefing_overlay_waiting)
+                                },
                                 containerColor = if (runtime.isClicking) surfaces.actionStart else colors.surfaceVariant,
                                 contentColor = if (runtime.isClicking) colors.onAccent else colors.contentSecondary,
                                 dotColor = if (runtime.isClicking) colors.onAccent else colors.contentTertiary,
                             )
                             val liveRuntime by liveRuntimeFlow.collectAsStateWithLifecycle()
                             IrisText(
-                                text = "${runtime.activeMode.uiTitle()} · ${ReportCalculator.formatDuration(liveRuntime.elapsedMs)} · ${liveRuntime.clickCount}회",
+                                text = stringResource(
+                                    R.string.home_briefing_overlay_meta,
+                                    runtime.activeMode.localizedTitle(),
+                                    ReportCalculator.formatDuration(liveRuntime.elapsedMs),
+                                    liveRuntime.clickCount,
+                                ),
                                 style = IrisDesign.type.numericBodySmall,
                                 color = colors.content,
                                 maxLines = 1,
@@ -645,13 +812,17 @@ private fun UrgentBriefingCard(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                             IrisCompactButton(
-                                text = if (runtime.isClicking) "일시정지" else "시작",
+                                text = if (runtime.isClicking) {
+                                    stringResource(R.string.action_pause)
+                                } else {
+                                    stringResource(R.string.action_start)
+                                },
                                 isPrimary = true,
                                 containerColor = if (runtime.isClicking) surfaces.actionWarning else surfaces.actionStart,
                                 onClick = onToggleClicking,
                             )
                             IrisCompactButton(
-                                text = "닫기",
+                                text = stringResource(R.string.action_close),
                                 onClick = onHideOverlay,
                             )
                         }
@@ -677,13 +848,13 @@ private fun UrgentBriefingCard(
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisText(
-                                text = "접근성 권한이 꺼져 있습니다",
+                                text = stringResource(R.string.home_briefing_perm_title),
                                 style = IrisDesign.type.headline,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             IrisText(
-                                text = "설정에서 권한을 켜주세요.",
+                                text = stringResource(R.string.home_briefing_perm_desc),
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 maxLines = 1,
@@ -691,7 +862,7 @@ private fun UrgentBriefingCard(
                             )
                         }
                         IrisCompactButton(
-                            text = "권한 설정",
+                            text = stringResource(R.string.action_permission_settings),
                             isPrimary = true,
                             containerColor = surfaces.actionWarning,
                             onClick = onOpenAccessibilitySettings,
@@ -711,13 +882,13 @@ private fun UrgentBriefingCard(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisText(
-                                text = "점검이 필요한 프리셋 ${attentionCount}개",
+                                text = stringResource(R.string.home_briefing_attention_title, attentionCount),
                                 style = IrisDesign.type.numericHeadline,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             IrisText(
-                                text = "감지 이미지나 시나리오 단계를 확인해 주세요.",
+                                text = stringResource(R.string.home_briefing_attention_desc),
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 maxLines = 1,
@@ -725,7 +896,7 @@ private fun UrgentBriefingCard(
                             )
                         }
                         IrisCompactButton(
-                            text = "확인하기",
+                            text = stringResource(R.string.action_check_now),
                             containerColor = surfaces.actionWarningSoft,
                             contentColor = surfaces.actionWarning,
                             onClick = onFilterAttention,
@@ -742,13 +913,13 @@ private fun UrgentBriefingCard(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisText(
-                                text = "오버레이 실행 준비 완료",
+                                text = stringResource(R.string.home_briefing_ready_title),
                                 style = IrisDesign.type.headline,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             IrisText(
-                                text = "최근 방식: ${runtime.activeMode.uiTitle()}",
+                                text = stringResource(R.string.home_briefing_ready_desc, runtime.activeMode.localizedTitle()),
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 maxLines = 1,
@@ -756,7 +927,7 @@ private fun UrgentBriefingCard(
                             )
                         }
                         IrisCompactButton(
-                            text = "실행",
+                            text = stringResource(R.string.action_run),
                             leadingIcon = SolarIcons.Play,
                             isPrimary = true,
                             containerColor = surfaces.actionStart,
@@ -786,7 +957,7 @@ private fun WorkspaceQuickTile(
     ) {
         IrisIconTile(icon = icon, color = tileColor, size = 32.dp, shape = IrisDesign.shapes.xs)
         Spacer(Modifier.height(spacing.xs))
-        IrisText(text = mode.uiTitle(), style = IrisDesign.type.headline, maxLines = 1)
+        IrisText(text = mode.localizedTitle(), style = IrisDesign.type.headline, maxLines = 1)
         IrisText(
             text = subtitle,
             style = IrisDesign.type.numericCaption,
@@ -822,6 +993,7 @@ private fun MacroPresetSwipeCard(
     preset: ClickPreset,
     isRunning: Boolean,
     issueText: String?,
+    readyText: String,
     isSelected: Boolean,
     isMultiSelectActive: Boolean,
     onCardClick: () -> Unit,
@@ -890,7 +1062,11 @@ private fun MacroPresetSwipeCard(
                         size = 20.dp,
                     )
                     IrisText(
-                        text = if (isRightSwipe) (if (preset.isPinned) "고정 해제" else "고정") else "보관",
+                        text = if (isRightSwipe) {
+                            if (preset.isPinned) stringResource(R.string.action_unpin) else stringResource(R.string.action_pin)
+                        } else {
+                            stringResource(R.string.action_archive)
+                        },
                         style = IrisTheme.typography.chip,
                         color = if (isRightSwipe) colors.accentText else semantic.warning,
                     )
@@ -972,7 +1148,7 @@ private fun MacroPresetSwipeCard(
                     if (preset.isPinned) {
                         IrisIcon(
                             imageVector = SolarIcons.Pin,
-                            contentDescription = "고정됨",
+                            contentDescription = stringResource(R.string.home_group_pinned),
                             tint = colors.accentText,
                             size = 13.dp,
                         )
@@ -1012,7 +1188,7 @@ private fun MacroPresetSwipeCard(
                         ) {
                             IrisIcon(
                                 imageVector = SolarIcons.Copy,
-                                contentDescription = "코드 복사",
+                                contentDescription = stringResource(R.string.action_copy_code),
                                 tint = colors.contentTertiary,
                                 size = 14.dp,
                             )
@@ -1026,7 +1202,7 @@ private fun MacroPresetSwipeCard(
                     )
                     if (preset.runCount > 0) {
                         IrisText(
-                            text = "· ${preset.runCount}회",
+                            text = stringResource(R.string.home_preset_run_count, preset.runCount),
                             style = IrisDesign.type.numericCaption,
                             color = colors.contentTertiary,
                             maxLines = 1,
@@ -1040,7 +1216,7 @@ private fun MacroPresetSwipeCard(
                 ) {
                     when {
                         isRunning -> IrisStatusPill(
-                            text = "실행 중",
+                            text = stringResource(R.string.home_briefing_overlay_running),
                             containerColor = surfaces.actionStartSoft,
                             contentColor = surfaces.actionStart,
                             dotColor = surfaces.actionStart,
@@ -1052,7 +1228,7 @@ private fun MacroPresetSwipeCard(
                             dotColor = semantic.warning,
                         )
                         else -> IrisStatusPill(
-                            text = "준비됨",
+                            text = readyText,
                             containerColor = semantic.successSoft,
                             contentColor = semantic.success,
                         )
@@ -1072,25 +1248,25 @@ private fun MacroPresetSwipeCard(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     menu = {
-                        IrisMenuItem("코드 복사", onClick = onCopyCode, icon = SolarIcons.Copy)
-                        IrisMenuItem("JSON 복사", onClick = onCopyJson, icon = SolarIcons.Paste)
+                        IrisMenuItem(stringResource(R.string.action_copy_code), onClick = onCopyCode, icon = SolarIcons.Copy)
+                        IrisMenuItem(stringResource(R.string.action_copy_json), onClick = onCopyJson, icon = SolarIcons.Paste)
                         IrisMenuItem(
-                            if (preset.isPinned) "고정 해제" else "상단 고정",
+                            if (preset.isPinned) stringResource(R.string.action_unpin) else stringResource(R.string.action_pin_top),
                             onClick = onTogglePin,
                             icon = SolarIcons.Pin,
                         )
-                        IrisMenuItem("보관함으로 이동", onClick = onToggleArchive, icon = SolarIcons.Archive)
+                        IrisMenuItem(stringResource(R.string.action_move_archive_alt), onClick = onToggleArchive, icon = SolarIcons.Archive)
                         IrisMenuDivider()
-                        IrisMenuItem("PNG 요약 카드 공유", onClick = onSharePngCard, icon = SolarIcons.ImageCard)
-                        IrisMenuItem("QR 코드 공유", onClick = onShareQr, icon = SolarIcons.QrCode)
+                        IrisMenuItem(stringResource(R.string.action_share_png), onClick = onSharePngCard, icon = SolarIcons.ImageCard)
+                        IrisMenuItem(stringResource(R.string.action_share_qr), onClick = onShareQr, icon = SolarIcons.QrCode)
                         IrisMenuDivider()
-                        IrisMenuItem("삭제", onClick = onDelete, icon = SolarIcons.Trash, destructive = true)
+                        IrisMenuItem(stringResource(R.string.action_delete), onClick = onDelete, icon = SolarIcons.Trash, destructive = true)
                     },
                 ) {
                     IrisIconButton(
                         icon = SolarIcons.More,
                         onClick = { menuOpen = true },
-                        contentDescription = "더보기",
+                        contentDescription = stringResource(R.string.action_more),
                         style = IconButtonStyle.Plain,
                         size = 48.dp,
                         tint = colors.contentSecondary,

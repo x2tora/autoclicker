@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisShimmerSkeleton
 import com.xitora.autoclicker.update.RemoteReleaseInfo
@@ -91,11 +93,15 @@ fun AppUpdateDialog(
         is AppUpdatePhase.Error -> UpdatePhaseKey.ERROR
     }
     val title = when (val phase = uiState.phase) {
-        is AppUpdatePhase.Available -> "새 버전 업데이트 안내"
-        is AppUpdatePhase.Downloading -> "업데이트 다운로드 중"
-        is AppUpdatePhase.ReadyToInstall -> if (phase.needsPermission) "설치 권한 허용 필요" else "설치 준비 완료"
-        is AppUpdatePhase.Error -> "업데이트 오류"
-        AppUpdatePhase.Idle -> "앱 업데이트"
+        is AppUpdatePhase.Available -> stringResource(R.string.update_title_available)
+        is AppUpdatePhase.Downloading -> stringResource(R.string.update_title_downloading)
+        is AppUpdatePhase.ReadyToInstall -> if (phase.needsPermission) {
+            stringResource(R.string.update_title_ready_permission)
+        } else {
+            stringResource(R.string.update_title_ready)
+        }
+        is AppUpdatePhase.Error -> stringResource(R.string.update_title_error)
+        AppUpdatePhase.Idle -> stringResource(R.string.update_title_idle)
     }
 
     IrisDialogContainer(
@@ -118,7 +124,7 @@ fun AppUpdateDialog(
             if (uiState.phase !is AppUpdatePhase.Available) {
                 Spacer(Modifier.height(spacing.xxs))
                 IrisText(
-                    text = "현재 버전 v${uiState.currentVersionName}",
+                    text = stringResource(R.string.update_current_version, uiState.currentVersionName),
                     style = IrisDesign.type.numericBodySmall,
                     color = colors.contentSecondary,
                     textAlign = TextAlign.Center,
@@ -147,7 +153,11 @@ fun AppUpdateDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             IrisText(
-                                text = "기기 맞춤 패키지: ${phase.release.matchedAbiLabel} (${formatMb(phase.release.selectedAsset.sizeBytes)})",
+                                text = stringResource(
+                                    R.string.update_abi_label,
+                                    phase.release.matchedAbiLabel,
+                                    formatMb(phase.release.selectedAsset.sizeBytes),
+                                ),
                                 style = IrisDesign.type.numericCaption,
                                 color = colors.contentSecondary,
                                 textAlign = TextAlign.Center,
@@ -164,7 +174,9 @@ fun AppUpdateDialog(
                                     .verticalScroll(rememberScrollState())
                                     .padding(spacing.sm),
                             ) {
-                                val notes = phase.release.releaseNotes.ifBlank { "성능 개선 및 오류 수정이 포함된 최신 버전입니다." }
+                                val notes = phase.release.releaseNotes.ifBlank {
+                                    stringResource(R.string.update_default_notes)
+                                }
                                 IrisMarkdownText(markdown = notes)
                             }
                         }
@@ -195,7 +207,7 @@ fun AppUpdateDialog(
                                 }
                             }
                             IrisText(
-                                text = if (clamped <= 0.01f) "다운로드 준비 중..."
+                                text = if (clamped <= 0.01f) stringResource(R.string.update_preparing_download)
                                 else "$pct%  ·  ${formatMb(phase.downloadedBytes)} / ${formatMb(phase.totalBytes)}",
                                 style = IrisDesign.type.numericBodySmall,
                                 color = colors.contentSecondary,
@@ -208,9 +220,9 @@ fun AppUpdateDialog(
                         val phase = uiState.phase as? AppUpdatePhase.ReadyToInstall ?: return@AnimatedContent
                         IrisText(
                             text = if (phase.needsPermission) {
-                                "출처를 알 수 없는 앱 설치 권한을 허용한 뒤 다시 설치를 눌러주세요."
+                                stringResource(R.string.update_permission_message)
                             } else {
-                                "다운로드가 완료되었습니다. 설치를 계속 진행하세요."
+                                stringResource(R.string.update_ready_message)
                             },
                             style = IrisDesign.type.bodySmall,
                             color = colors.contentSecondary,
@@ -239,19 +251,19 @@ fun AppUpdateDialog(
                 when (val phase = uiState.phase) {
                     is AppUpdatePhase.Available -> {
                         IrisSecondaryButton(
-                            text = "나중에",
+                            text = stringResource(R.string.action_later),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         )
                         IrisPrimaryButton(
-                            text = "업데이트",
+                            text = stringResource(R.string.action_update),
                             onClick = onDownload,
                             modifier = Modifier.weight(1f),
                         )
                     }
                     is AppUpdatePhase.Downloading -> {
                         IrisSecondaryButton(
-                            text = "다운로드 중...",
+                            text = stringResource(R.string.update_downloading_button),
                             onClick = {},
                             enabled = false,
                             modifier = Modifier.fillMaxWidth(),
@@ -259,19 +271,19 @@ fun AppUpdateDialog(
                     }
                     is AppUpdatePhase.ReadyToInstall -> {
                         IrisSecondaryButton(
-                            text = "닫기",
+                            text = stringResource(R.string.action_close),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         )
                         if (phase.needsPermission) {
                             IrisPrimaryButton(
-                                text = "권한 설정",
+                                text = stringResource(R.string.action_permission_settings),
                                 onClick = onOpenInstallPermission,
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
                             IrisPrimaryButton(
-                                text = "설치",
+                                text = stringResource(R.string.action_install),
                                 onClick = onRetryInstall,
                                 modifier = Modifier.weight(1f),
                             )
@@ -279,19 +291,19 @@ fun AppUpdateDialog(
                     }
                     is AppUpdatePhase.Error -> {
                         IrisSecondaryButton(
-                            text = "닫기",
+                            text = stringResource(R.string.action_close),
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         )
                         IrisPrimaryButton(
-                            text = "재시도",
+                            text = stringResource(R.string.action_retry),
                             onClick = onDownload,
                             modifier = Modifier.weight(1f),
                         )
                     }
                     AppUpdatePhase.Idle -> {
                         IrisSecondaryButton(
-                            text = "닫기",
+                            text = stringResource(R.string.action_close),
                             onClick = onDismiss,
                             modifier = Modifier.fillMaxWidth(),
                         )

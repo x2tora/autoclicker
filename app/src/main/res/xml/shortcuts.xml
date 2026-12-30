@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_single_overlay"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_overlay"
+        android:shortcutShortLabel="@string/shortcut_single_short"
+        android:shortcutLongLabel="@string/shortcut_single_long">
+        <intent
+            android:action="com.xitora.autoclicker.action.SINGLE_OVERLAY"
+            android:targetPackage="com.xitora.autoclicker"
+            android:targetClass="com.xitora.autoclicker.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_multi_overlay"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_overlay"
+        android:shortcutShortLabel="@string/shortcut_multi_short"
+        android:shortcutLongLabel="@string/shortcut_multi_long">
+        <intent
+            android:action="com.xitora.autoclicker.action.MULTI_OVERLAY"
+            android:targetPackage="com.xitora.autoclicker"
+            android:targetClass="com.xitora.autoclicker.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_presets"
+        android:enabled="true"
+        android:icon="@drawable/ic_qs_overlay"
+        android:shortcutShortLabel="@string/shortcut_presets_short"
+        android:shortcutLongLabel="@string/shortcut_presets_long">
+        <intent
+            android:action="com.xitora.autoclicker.action.OPEN_PRESETS"
+            android:targetPackage="com.xitora.autoclicker"
+            android:targetClass="com.xitora.autoclicker.MainActivity" />
+    </shortcut>
+</shortcuts>

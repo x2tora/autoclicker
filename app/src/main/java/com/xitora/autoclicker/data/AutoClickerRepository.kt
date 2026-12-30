@@ -16,9 +16,17 @@ import com.xitora.autoclicker.model.TargetPoint
 import com.xitora.autoclicker.model.defaultMultiTargets
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.UUID
+
+data class ParsedBackupPayload(
+    val state: AutoClickerDataState,
+    val executionRuns: List<ExecutionRunRecord>,
+    val hasExecutionRunsField: Boolean,
+)
 
 class AutoClickerRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -314,17 +322,63 @@ class AutoClickerRepository(context: Context) {
         return paths
     }
 
+    fun replaceExecutionRuns(runs: List<ExecutionRunRecord>) {
+        runCatching { db.replaceExecutionRuns(runs) }
+    }
+
+    fun upsertExecutionRuns(runs: List<ExecutionRunRecord>) {
+        runCatching { db.upsertExecutionRuns(runs) }
+    }
+
+    fun loadAllExecutionRuns(): List<ExecutionRunRecord> {
+        return runCatching { db.readExecutionRuns(limit = Int.MAX_VALUE) }.getOrDefault(emptyList())
+    }
+
     fun exportJson(state: AutoClickerDataState): String {
         return exportJsonCodec.encodeToString(AutoClickerDataState.serializer(), state)
     }
 
-    fun importJson(rawJson: String): Result<AutoClickerDataState> {
+    fun exportBackupJsonWithRuns(state: AutoClickerDataState, runs: List<ExecutionRunRecord> = loadAllExecutionRuns()): String {
+        val stateObj = exportJsonCodec.encodeToJsonElement(AutoClickerDataState.serializer(), state).jsonObject
+        val runsElem = exportJsonCodec.encodeToJsonElement(ListSerializer(ExecutionRunRecord.serializer()), runs)
+        val combined = buildJsonObject {
+            stateObj.forEach { (k, v) -> put(k, v) }
+            put(KEY_BACKUP_EXECUTION_RUNS, runsElem)
+        }
+        return exportJsonCodec.encodeToString(JsonObject.serializer(), combined)
+    }
+
+    fun parseBackupPayload(rawJson: String): Result<ParsedBackupPayload> {
         return runCatching {
             val trimmed = rawJson.trim()
             require(trimmed.startsWith("{")) { "올바른 JSON 객체가 아닙니다." }
-            val decoded = json.decodeFromString(AutoClickerDataState.serializer(), trimmed)
-            decoded.copy(presets = decoded.presets.map { ensureShortCode(it) })
+            val rootObj = json.parseToJsonElement(trimmed).jsonObject
+            val decodedState = json.decodeFromJsonElement(AutoClickerDataState.serializer(), rootObj)
+            val normalizedState = decodedState.copy(
+                multiTargets = decodedState.multiTargets.ifEmpty { defaultMultiTargets() },
+                presets = decodedState.presets.map { ensureShortCode(it) },
+            )
+            val hasRuns = rootObj.containsKey(KEY_BACKUP_EXECUTION_RUNS)
+            val decodedRuns = if (hasRuns) {
+                runCatching {
+                    json.decodeFromJsonElement(
+                        ListSerializer(ExecutionRunRecord.serializer()),
+                        rootObj[KEY_BACKUP_EXECUTION_RUNS]!!,
+                    )
+                }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            ParsedBackupPayload(
+                state = normalizedState,
+                executionRuns = decodedRuns,
+                hasExecutionRunsField = hasRuns,
+            )
         }
+    }
+
+    fun importJson(rawJson: String): Result<AutoClickerDataState> {
+        return parseBackupPayload(rawJson).map { it.state }
     }
 
     fun exportSinglePresetJson(preset: ClickPreset, includeImages: Boolean = true): String {
@@ -400,6 +454,7 @@ class AutoClickerRepository(context: Context) {
         private const val KEY_SCENARIO_CONFIG = "scenario_config"
         private const val KEY_SCENARIO_STEPS = "scenario_steps"
         private const val KEY_SETTINGS = "settings"
+        private const val KEY_BACKUP_EXECUTION_RUNS = "executionRuns"
 
         private val presetJsonCodec = Json {
             prettyPrint = true

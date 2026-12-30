@@ -1,16 +1,20 @@
 package com.xitora.autoclicker.data
 
 import android.content.Context
+import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.*
 import com.xitora.autoclicker.service.AutoClickAccessibilityService
+import com.xitora.autoclicker.util.AppLocaleHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +35,8 @@ class AutoClickerStateHolder private constructor(context: Context) {
     private var mutatedBeforeLoad = false
     private val dbWriteQueue = Channel<() -> Unit>(Channel.UNLIMITED)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var autoBackupJob: Job? = null
 
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
@@ -138,19 +144,28 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     private fun commit(
         snapshotReason: String? = null,
+        snapshotBefore: Boolean = false,
         persist: (AutoClickerDataState) -> Unit = { repository.saveState(it) },
         cleanupTemplates: Boolean = false,
         refreshTemplatePaths: Boolean = cleanupTemplates,
+        triggerAutoBackup: Boolean = true,
         transform: (AutoClickerDataState) -> AutoClickerDataState
     ) {
         synchronized(stateCommitLock) {
             if (!_isLoaded.value) mutatedBeforeLoad = true
-            val next = transform(_state.value)
+            val prev = _state.value
+            val next = transform(prev)
             _state.value = next
+            val snapState = if (snapshotBefore) prev else next
             enqueueDbWrite {
+                if (snapshotReason != null && snapshotBefore) {
+                    repository.createSnapshot(snapState, snapshotReason)
+                }
                 persist(next)
+                if (snapshotReason != null && !snapshotBefore) {
+                    repository.createSnapshot(snapState, snapshotReason)
+                }
                 if (snapshotReason != null) {
-                    repository.createSnapshot(next, snapshotReason)
                     _snapshots.value = repository.listSnapshots()
                 }
                 if (cleanupTemplates) {
@@ -160,6 +175,80 @@ class AutoClickerStateHolder private constructor(context: Context) {
                     _existingTemplatePaths.value = repository.findExistingTemplatePaths(next)
                 }
             }
+        }
+        if (triggerAutoBackup) {
+            scheduleDebouncedAutoBackup()
+        }
+    }
+
+    private fun scheduleDebouncedAutoBackup() {
+        val treeUriStr = _state.value.settings.autoBackupTreeUri
+        if (treeUriStr.isNullOrBlank()) return
+        autoBackupJob?.cancel()
+        autoBackupJob = ioScope.launch {
+            delay(AutoBackupManager.DEBOUNCE_DELAY_MS)
+            val currentUriStr = _state.value.settings.autoBackupTreeUri
+            if (currentUriStr.isNullOrBlank()) return@launch
+            val now = System.currentTimeMillis()
+            val payload = exportBackupJson()
+            AutoBackupManager.writeSafBackup(
+                context = appContext,
+                treeUri = Uri.parse(currentUriStr),
+                payloadJson = payload,
+                nowMs = now,
+            ).onSuccess {
+                updateLastAutoBackupMillisSilently(now)
+            }
+        }
+    }
+
+    fun updateLastAutoBackupMillisSilently(millis: Long) {
+        commit(
+            persist = { repository.saveSettings(it.settings) },
+            triggerAutoBackup = false,
+        ) { s ->
+            s.copy(settings = s.settings.copy(lastAutoBackupMillis = millis))
+        }
+    }
+
+    fun setAutoBackupTreeUri(uriString: String?) {
+        val clean = uriString?.trim()?.takeIf { it.isNotEmpty() }
+        val prev = _state.value.settings.autoBackupTreeUri
+        if (prev != null && prev != clean) {
+            AutoBackupManager.releaseTreePermission(appContext, prev)
+        }
+        commit(
+            persist = { repository.saveSettings(it.settings) },
+            triggerAutoBackup = false,
+        ) { s ->
+            s.copy(
+                settings = s.settings.copy(
+                    autoBackupTreeUri = clean,
+                    lastAutoBackupMillis = if (clean == null) 0L else s.settings.lastAutoBackupMillis,
+                ),
+            )
+        }
+        if (clean != null) {
+            AutoBackupManager.scheduleDailyBackup(appContext)
+        } else {
+            autoBackupJob?.cancel()
+            AutoBackupManager.cancelDailyBackup(appContext)
+        }
+    }
+
+    suspend fun triggerAutoBackupNow(): Result<Long> {
+        val treeUriStr = _state.value.settings.autoBackupTreeUri
+            ?: return Result.failure(IllegalStateException("자동 백업 폴더가 설정되지 않았습니다."))
+        val now = System.currentTimeMillis()
+        val payload = exportBackupJson()
+        return AutoBackupManager.writeSafBackup(
+            context = appContext,
+            treeUri = Uri.parse(treeUriStr),
+            payloadJson = payload,
+            nowMs = now,
+        ).map {
+            updateLastAutoBackupMillisSilently(now)
+            now
         }
     }
 
@@ -389,13 +478,21 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun batchDeletePresets(ids: Set<String>) {
         if (ids.isEmpty()) return
-        commit(snapshotReason = "프리셋 ${ids.size}개 일괄 삭제", cleanupTemplates = true) { s ->
+        commit(
+            snapshotReason = "프리셋 ${ids.size}개 일괄 삭제 전 자동 백업",
+            snapshotBefore = true,
+            cleanupTemplates = true,
+        ) { s ->
             s.copy(presets = s.presets.filterNot { it.id in ids })
         }
     }
 
     fun deletePreset(presetId: String) {
-        commit(snapshotReason = "프리셋 삭제", cleanupTemplates = true) { s ->
+        commit(
+            snapshotReason = "프리셋 삭제 전 자동 백업",
+            snapshotBefore = true,
+            cleanupTemplates = true,
+        ) { s ->
             s.copy(presets = s.presets.filterNot { it.id == presetId })
         }
     }
@@ -483,6 +580,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
             repository.recordExecutionRun(record)
             _executionRuns.value = repository.loadExecutionRuns()
         }
+        scheduleDebouncedAutoBackup()
 
         if (matchedPreset != null) {
             commit(
@@ -508,6 +606,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
             repository.deleteExecutionRun(runId)
             _executionRuns.value = repository.loadExecutionRuns()
         }
+        scheduleDebouncedAutoBackup()
     }
 
     fun clearExecutionRuns() {
@@ -515,6 +614,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
             repository.clearExecutionRuns()
             _executionRuns.value = emptyList()
         }
+        scheduleDebouncedAutoBackup()
     }
 
     fun createManualSnapshot(reason: String = "수동 스냅샷 백업") {
@@ -526,6 +626,8 @@ class AutoClickerStateHolder private constructor(context: Context) {
     }
 
     fun restoreSnapshot(snapshotId: Long): Result<Unit> {
+        val prevState = _state.value
+        repository.createSnapshot(prevState, "복원 전 자동 백업")
         return repository.restoreSnapshot(snapshotId).map { restored ->
             val templates = repository.findExistingTemplatePaths(restored)
             synchronized(stateCommitLock) {
@@ -533,7 +635,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 _existingTemplatePaths.value = templates
                 _snapshots.value = repository.listSnapshots()
             }
+            AppLocaleHelper.saveStoredLanguageTag(appContext, restored.settings.appLanguage)
             AutoClickAccessibilityService.instance?.syncFromState()
+            scheduleDebouncedAutoBackup()
         }
     }
 
@@ -723,23 +827,84 @@ class AutoClickerStateHolder private constructor(context: Context) {
         AutoClickAccessibilityService.instance?.syncFromState()
     }
 
-    fun exportBackupJson(): String = repository.exportJson(_state.value)
+    fun exportBackupJson(): String = repository.exportBackupJsonWithRuns(_state.value)
 
-    fun importBackupJson(rawJson: String): Result<Unit> {
-        return repository.importJson(rawJson).map { restored ->
-            commit(snapshotReason = "전체 JSON 가져오기 전 자동 백업", refreshTemplatePaths = true) {
-                val safeMulti = if (restored.multiTargets.isEmpty()) defaultMultiTargets()
-                else ClickEngineCalculator.reindexTargets(restored.multiTargets)
-                val safeScenario = ClickEngineCalculator.reindexScenarioSteps(restored.scenarioSteps)
-                restored.copy(multiTargets = safeMulti, scenarioSteps = safeScenario)
-            }
-            AutoClickAccessibilityService.instance?.syncFromState()
+    fun computeRestoreDiff(rawJson: String): Result<Pair<ParsedBackupPayload, BackupDiffSummary>> {
+        val currentState = _state.value
+        val currentRuns = repository.loadAllExecutionRuns()
+        return repository.parseBackupPayload(rawJson).map { payload ->
+            val diff = AutoBackupManager.computeDiff(
+                currentState = currentState,
+                currentRuns = currentRuns,
+                incomingState = payload.state,
+                incomingRuns = payload.executionRuns,
+            )
+            payload to diff
         }
     }
 
+    fun restoreBackupJson(rawJson: String, mode: RestoreMode): Result<Unit> {
+        return repository.parseBackupPayload(rawJson).map { payload ->
+            val prevState = _state.value
+            val currentRuns = repository.loadAllExecutionRuns()
+            val nextState = when (mode) {
+                RestoreMode.OVERWRITE -> {
+                    val safeMulti = if (payload.state.multiTargets.isEmpty()) defaultMultiTargets()
+                    else ClickEngineCalculator.reindexTargets(payload.state.multiTargets)
+                    val safeScenario = ClickEngineCalculator.reindexScenarioSteps(payload.state.scenarioSteps)
+                    payload.state.copy(
+                        multiTargets = safeMulti,
+                        scenarioSteps = safeScenario,
+                        settings = payload.state.settings.copy(
+                            autoBackupTreeUri = prevState.settings.autoBackupTreeUri,
+                            lastAutoBackupMillis = prevState.settings.lastAutoBackupMillis,
+                        ),
+                    )
+                }
+                RestoreMode.MERGE -> AutoBackupManager.mergeState(prevState, payload.state)
+            }
+            val nextRuns = when {
+                mode == RestoreMode.OVERWRITE && payload.hasExecutionRunsField -> payload.executionRuns
+                mode == RestoreMode.OVERWRITE && !payload.hasExecutionRunsField -> currentRuns
+                else -> AutoBackupManager.mergeExecutionRuns(currentRuns, payload.executionRuns)
+            }
+
+            synchronized(stateCommitLock) {
+                if (!_isLoaded.value) mutatedBeforeLoad = true
+                _state.value = nextState
+                enqueueDbWrite {
+                    repository.createSnapshot(
+                        prevState,
+                        if (mode == RestoreMode.MERGE) "병합 복원 전 자동 백업" else "덮어쓰기 복원 전 자동 백업",
+                    )
+                    repository.saveState(nextState)
+                    if (mode == RestoreMode.OVERWRITE && payload.hasExecutionRunsField) {
+                        repository.replaceExecutionRuns(nextRuns)
+                    } else if (mode == RestoreMode.MERGE && payload.executionRuns.isNotEmpty()) {
+                        repository.upsertExecutionRuns(payload.executionRuns)
+                    }
+                    _executionRuns.value = repository.loadExecutionRuns()
+                    _snapshots.value = repository.listSnapshots()
+                    _existingTemplatePaths.value = repository.findExistingTemplatePaths(nextState)
+                }
+            }
+            if (mode == RestoreMode.OVERWRITE) {
+                AppLocaleHelper.saveStoredLanguageTag(appContext, nextState.settings.appLanguage)
+            }
+            AutoClickAccessibilityService.instance?.syncFromState()
+            scheduleDebouncedAutoBackup()
+        }
+    }
+
+    fun importBackupJson(rawJson: String): Result<Unit> = restoreBackupJson(rawJson, RestoreMode.OVERWRITE)
+
     fun resetAllData() {
         val preservedSettings = _state.value.settings
-        commit(snapshotReason = "초기화 전 자동 백업", cleanupTemplates = true) {
+        commit(
+            snapshotReason = "초기화 전 자동 백업",
+            snapshotBefore = true,
+            cleanupTemplates = true,
+        ) {
             AutoClickerDataState(settings = preservedSettings)
         }
         AutoClickAccessibilityService.instance?.syncFromState()

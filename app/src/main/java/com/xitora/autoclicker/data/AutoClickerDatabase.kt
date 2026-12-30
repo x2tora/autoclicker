@@ -235,6 +235,50 @@ class AutoClickerDatabase private constructor(context: Context) : SQLiteOpenHelp
         writableDatabase.delete("execution_runs", "id = ?", arrayOf(runId))
     }
 
+    fun replaceExecutionRuns(runs: List<ExecutionRunRecord>) {
+        inTransaction { db ->
+            db.delete("execution_runs", null, null)
+            runs.forEach { record ->
+                val cv = ContentValues().apply {
+                    put("id", record.id)
+                    if (record.presetId != null) put("preset_id", record.presetId) else putNull("preset_id")
+                    put("preset_name", record.presetName)
+                    put("mode", record.mode.name)
+                    put("started_at", record.startedAtMs)
+                    put("ended_at", record.endedAtMs)
+                    put("duration_ms", record.durationMs)
+                    put("total_clicks", record.totalClicks)
+                    put("completed_cycles", record.completedCycles)
+                    put("stop_reason", record.stopReason)
+                    put("date_key", record.dateKey)
+                }
+                db.insertWithOnConflict("execution_runs", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+        }
+    }
+
+    fun upsertExecutionRuns(runs: List<ExecutionRunRecord>) {
+        if (runs.isEmpty()) return
+        inTransaction { db ->
+            runs.forEach { record ->
+                val cv = ContentValues().apply {
+                    put("id", record.id)
+                    if (record.presetId != null) put("preset_id", record.presetId) else putNull("preset_id")
+                    put("preset_name", record.presetName)
+                    put("mode", record.mode.name)
+                    put("started_at", record.startedAtMs)
+                    put("ended_at", record.endedAtMs)
+                    put("duration_ms", record.durationMs)
+                    put("total_clicks", record.totalClicks)
+                    put("completed_cycles", record.completedCycles)
+                    put("stop_reason", record.stopReason)
+                    put("date_key", record.dateKey)
+                }
+                db.insertWithOnConflict("execution_runs", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+        }
+    }
+
     fun clearExecutionRuns() {
         writableDatabase.delete("execution_runs", null, null)
     }

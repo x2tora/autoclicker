@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoClicker</string>
+    <string name="accessibility_service_label">AutoClicker Touch Service</string>
+    <string name="accessibility_service_description">Uses accessibility gesture permission to perform automatic taps at chosen positions and display the floating control panel and target overlays. It does not collect or transmit screen contents or personal data.</string>
+
+    <!-- App Shortcuts -->
+    <string name="shortcut_single_short">Single Overlay</string>
+    <string name="shortcut_single_long">Launch Single-Target Overlay</string>
+    <string name="shortcut_multi_short">Multi Overlay</string>
+    <string name="shortcut_multi_long">Launch Multi-Target Overlay</string>
+    <string name="shortcut_presets_short">Presets</string>
+    <string name="shortcut_presets_long">Open Saved Presets</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_overlay_label">Overlay</string>
+    <string name="tile_overlay_active">Shown</string>
+    <string name="tile_overlay_inactive">Hidden</string>
+    <string name="tile_overlay_need_permission">Permission needed</string>
+
+    <!-- Click Modes -->
+    <string name="mode_single_title">Single Tap</string>
+    <string name="mode_multi_title">Multi Tap</string>
+    <string name="mode_scenario_title">Scenario</string>
+    <string name="mode_single_desc">Repeatedly tap one point at a fixed interval</string>
+    <string name="mode_multi_desc">Cycle through multiple points in order</string>
+    <string name="mode_scenario_desc">Automate with image detection and scrolling</string>
+
+    <!-- Bottom Navigation & Common Actions -->
+    <string name="nav_home">Home</string>
+    <string name="nav_presets">Presets</string>
+    <string name="nav_history">History</string>
+    <string name="nav_tools">Tools</string>
+    <string name="action_new_preset">New preset</string>
+    <string name="action_search">Search</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_add">Add</string>
+    <string name="action_run">Run</string>
+    <string name="action_start">Start</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_more">More</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_pin_top">Pin to top</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_move_archive">Move to archive</string>
+    <string name="action_move_archive_alt">Move to archive</string>
+    <string name="action_copy_code">Copy code</string>
+    <string name="action_copy_json">Copy JSON</string>
+    <string name="action_share_png">Share PNG summary card</string>
+    <string name="action_share_qr">Share QR code</string>
+    <string name="action_deselect">Clear selection</string>
+    <string name="action_release_all">Clear</string>
+    <string name="action_select_all">All</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_install">Install</string>
+    <string name="action_later">Later</string>
+    <string name="action_update">Update</string>
+    <string name="action_permission_settings">Permissions</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_reset_filters">Reset filters</string>
+    <string name="action_check_now">Review</string>
+
+    <!-- Main Scaffold -->
+    <string name="main_selected_count">%1$d selected</string>
+    <string name="main_subtitle_accessibility_on">Accessibility on</string>
+    <string name="main_subtitle_accessibility_off">Accessibility permission needed</string>
+    <string name="main_subtitle_presets">Single %1$d · Multi %2$d · Scenario %3$d</string>
+    <string name="main_subtitle_history">%1$d recent runs</string>
+    <string name="main_subtitle_tools">Tests · Permissions · Quick tools</string>
+    <string name="toast_overlay_started">Launched %1$s overlay.</string>
+    <string name="toast_no_history_export">No run history to export.</string>
+    <string name="share_csv_title">Export CSV</string>
+    <string name="toast_press_back_again">Press back again to exit.</string>
+    <string name="toast_pinned_count">Pinned %1$d items.</string>
+    <string name="toast_archived_count">Archived %1$d items.</string>
+    <string name="toast_deleted_count">Deleted %1$d presets.</string>
+    <string name="toast_preset_saved">Saved preset \'%1$s\'.</string>
+    <string name="toast_preset_restored">Restored preset to list.</string>
+    <string name="toast_run_deleted">Deleted run record.</string>
+    <string name="toast_status_refreshed">Status refreshed.</string>
+    <string name="toast_archive_changed">Archive status updated.</string>
+    <string name="toast_preset_deleted">Preset deleted.</string>
+    <string name="toast_backup_created">Saved a backup of the current state.</string>
+    <string name="toast_backup_restored">Restored selected backup.</string>
+    <string name="toast_restore_failed">Restore failed.</string>
+    <string name="toast_all_data_reset">All data has been reset.</string>
+    <string name="dialog_accessibility_title">Accessibility permission required</string>
+    <string name="dialog_accessibility_message">Enable the Accessibility service to show the floating overlay and dispatch touch gestures.\n\nGo to Settings &gt; Accessibility &gt; Installed apps &gt; AutoClicker and turn it on.</string>
+    <string name="dialog_batch_delete_title">Delete selected presets</string>
+    <string name="dialog_batch_delete_message">Deletes %1$d selected presets. An automatic backup is saved before deletion.</string>
+
+    <!-- Home Screen -->
+    <string name="home_search_placeholder">Search name, code (SG-1234), #tag</string>
+    <string name="home_kpi_active_presets">Active</string>
+    <string name="home_kpi_attention">Attention</string>
+    <string name="home_kpi_today_runs">Today</string>
+    <string name="home_section_quick_start">Quick Start</string>
+    <string name="home_workspace_multi_sub">%1$d points</string>
+    <string name="home_workspace_scenario_sub">%1$d steps</string>
+    <string name="home_sort_latest">Newest</string>
+    <string name="home_sort_most_run">Most run</string>
+    <string name="home_sort_name">Name</string>
+    <string name="home_chip_attention">Attention</string>
+    <string name="home_chip_attention_count">Attention %1$d</string>
+    <string name="home_chip_pinned">Pinned</string>
+    <string name="home_chip_pinned_count">Pinned %1$d</string>
+    <string name="home_chip_group_status">Group by status</string>
+    <string name="home_empty_title">No saved presets</string>
+    <string name="home_empty_filtered_title">No matching presets</string>
+    <string name="home_empty_desc">Tap the center + button to add a preset, or use Quick Start above to launch right away.</string>
+    <string name="home_empty_filtered_desc">Clear filters or search text to view all presets.</string>
+    <string name="home_empty_action_add">Add preset</string>
+    <string name="home_group_running">Running</string>
+    <string name="home_group_attention">Needs attention</string>
+    <string name="home_group_pinned">Pinned</string>
+    <string name="home_group_idle">Ready</string>
+    <string name="home_state_collapsed">Collapsed</string>
+    <string name="home_state_expanded">Expanded</string>
+    <string name="home_briefing_overlay_running">Running</string>
+    <string name="home_briefing_overlay_waiting">Overlay ready</string>
+    <string name="home_briefing_overlay_meta">%1$s · %2$s · %3$d taps</string>
+    <string name="home_briefing_perm_title">Accessibility is turned off</string>
+    <string name="home_briefing_perm_desc">Enable permission in Settings.</string>
+    <string name="home_briefing_attention_title">%1$d presets need attention</string>
+    <string name="home_briefing_attention_desc">Check missing detection images or scenario steps.</string>
+    <string name="home_briefing_ready_title">Overlay ready to launch</string>
+    <string name="home_briefing_ready_desc">Last mode: %1$s</string>
+    <string name="home_status_ready">Ready</string>
+    <string name="home_delete_dialog_message">Delete \'%1$s\'? You can restore it from the automatic pre-delete backup.</string>
+    <string name="toast_pinned">Pinned to top.</string>
+    <string name="toast_unpinned">Unpinned.</string>
+    <string name="toast_moved_archive">Moved to archive.</string>
+    <string name="home_preset_run_count">· %1$d runs</string>
+
+    <!-- Presets Screen -->
+    <string name="presets_search_placeholder">Search preset name, code, #tag, mode</string>
+    <string name="presets_chip_all_count">All %1$d</string>
+    <string name="presets_chip_pinned_count">Pinned %1$d</string>
+    <string name="presets_chip_attention_count">Attention %1$d</string>
+    <string name="presets_chip_archived_count">Archive %1$d</string>
+    <string name="presets_archived_empty_title">Archive is empty</string>
+    <string name="presets_archived_empty_desc">Move rarely used presets to the archive to keep your list tidy.</string>
+    <string name="presets_archived_header">Archive (%1$d)</string>
+    <string name="presets_filtered_empty_title">No matching presets</string>
+    <string name="presets_filtered_empty_desc">Clear search or filters to see presets across all modes.</string>
+    <string name="presets_count_badge">%1$d</string>
+    <string name="presets_mode_add">Add %1$s</string>
+    <string name="presets_spec_single">Interval %1$dms · Hold %2$dms</string>
+    <string name="presets_spec_multi">%1$d points · Interval %2$dms</string>
+    <string name="presets_spec_scenario">%1$d steps · Interval %2$dms</string>
+    <string name="presets_delete_dialog_message">Delete \'%1$s\'? An automatic backup is saved before deletion.</string>
+    <string name="presets_detail_placeholder_title">Select a preset</string>
+    <string name="presets_detail_placeholder_desc">Tap a preset on the left to inspect and edit its details right here.</string>
+
+    <!-- More Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_theme">Display &amp; Theme</string>
+    <string name="settings_theme_mode">Theme mode</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_desc">Optimizes light, dark, and pure black AMOLED themes around the #6038FF brand palette.</string>
+    <string name="settings_amoled_title">AMOLED pure black</string>
+    <string name="settings_amoled_desc">Use #000000 pure black background in dark mode</string>
+    <string name="settings_language_title">App language</string>
+    <string name="settings_language_system">System</string>
+    <string name="settings_language_ko">한국어</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_wide_dual_title">Tablet 2-column layout</string>
+    <string name="settings_wide_dual_desc">Use 2-column grids and split preset detail view on screens 600dp and wider.</string>
+    <string name="settings_section_overlay">Overlay Display</string>
+    <string name="settings_target_size">Target size</string>
+    <string name="settings_target_opacity">Target opacity</string>
+    <string name="settings_antibot_guide_title">Show random tap zone</string>
+    <string name="settings_antibot_guide_desc">Draw a dashed circle around the randomized tap area.</string>
+    <string name="settings_overlay_lock_title">Lock overlay targets</string>
+    <string name="settings_overlay_lock_desc">Prevent targets from being dragged accidentally.</string>
+    <string name="settings_section_safety">Safety &amp; Controls</string>
+    <string name="settings_keep_screen_on_title">Keep screen on while running</string>
+    <string name="settings_keep_screen_on_desc">Prevent display sleep during automatic clicking.</string>
+    <string name="settings_volume_key_title">Double-press volume keys</string>
+    <string name="settings_volume_key_desc">Vol Down x2: Start/Stop · Vol Up x2: Lock targets</string>
+    <string name="settings_auto_switch_title">Auto-switch preset by app</string>
+    <string name="settings_auto_switch_desc">Automatically load a bound preset when its app opens.</string>
+    <string name="settings_max_run_title">Max continuous run time</string>
+    <string name="settings_max_run_none">No limit</string>
+    <string name="settings_max_run_minutes">%1$d min</string>
+    <string name="settings_max_run_3h">3 hours</string>
+    <string name="settings_battery_stop_title">Auto-stop on low battery</string>
+    <string name="settings_battery_stop_off">Off</string>
+    <string name="settings_battery_stop_pct">%1$d%% or below</string>
+    <string name="settings_section_data">Data &amp; Backup</string>
+    <string name="settings_backup_now_title">Back up current state</string>
+    <string name="settings_backup_now_desc">Save current settings and presets on this device.</string>
+    <string name="settings_export_json">Export JSON file</string>
+    <string name="settings_import_json">Import JSON file</string>
+    <string name="settings_copy_json">Copy backup JSON</string>
+    <string name="settings_reset_all_title">Reset all data</string>
+    <string name="settings_reset_all_desc">An automatic backup is saved right before resetting.</string>
+
+    <!-- SAF Auto Backup -->
+    <string name="settings_section_auto_backup">Folder Auto-Backup (SAF)</string>
+    <string name="settings_auto_backup_folder_title">Auto-backup folder</string>
+    <string name="settings_auto_backup_folder_unset">Not set · Tap to choose a folder</string>
+    <string name="settings_auto_backup_last_none">No auto-backups yet.</string>
+    <string name="settings_auto_backup_last_time">Last backup: %1$s</string>
+    <string name="settings_auto_backup_policy">Saves 10s after changes + daily (keeps 5 rolling + latest.json)</string>
+    <string name="settings_auto_backup_run_now">Back up now</string>
+    <string name="settings_auto_backup_restore_latest">Restore from folder</string>
+    <string name="settings_auto_backup_disable">Disable auto-backup</string>
+    <string name="toast_auto_backup_folder_set">Auto-backup folder configured.</string>
+    <string name="toast_auto_backup_folder_failed">Could not persist folder permission.</string>
+    <string name="toast_auto_backup_folder_cleared">Auto-backup disabled.</string>
+    <string name="toast_auto_backup_done">Saved to auto-backup folder.</string>
+    <string name="toast_auto_backup_failed">Auto-backup failed: %1$s</string>
+    <string name="toast_auto_backup_read_failed">Could not read backup file: %1$s</string>
+
+    <!-- Snapshots & About -->
+    <string name="settings_section_snapshots">Auto Backups (Last 7)</string>
+    <string name="settings_snapshots_empty">No automatic backups saved yet.</string>
+    <string name="settings_snapshot_meta">%1$s · %2$d presets · %3$d runs</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version_title">Version v%1$s</string>
+    <string name="settings_version_checking">Checking for updates…</string>
+    <string name="settings_version_check_hint">Tap to check for updates</string>
+    <string name="settings_licenses_title">Open source licenses</string>
+    <string name="settings_licenses_desc">Iris UI Kit (ColorOS 17) · Solar Icons · ZXing · Jetpack Compose</string>
+    <string name="dialog_licenses_message">Open-source software included in AutoClicker v%1$s</string>
+
+    <!-- Backup Restore / Diff Dialog -->
+    <string name="dialog_restore_snapshot_title">Restore backup</string>
+    <string name="dialog_restore_snapshot_message">Restore data from \'%1$s\' (%2$s). A local safety snapshot of your current state is saved automatically first.</string>
+    <string name="dialog_restore_diff_title">Choose restore mode</string>
+    <string name="dialog_restore_diff_subtitle">A local safety snapshot of your current state will be saved automatically before restoring.</string>
+    <string name="dialog_restore_diff_added">Added</string>
+    <string name="dialog_restore_diff_updated">Updated</string>
+    <string name="dialog_restore_diff_unchanged">Unchanged</string>
+    <string name="dialog_restore_diff_detail">Presets +%1$d / ~%2$d / =%3$d · Scenarios +%4$d / ~%5$d · Runs +%6$d</string>
+    <string name="dialog_restore_merge">Merge</string>
+    <string name="dialog_restore_overwrite">Overwrite</string>
+    <string name="toast_backup_merged">Merged backup into current data.</string>
+    <string name="toast_backup_overwritten">Overwrote current data with backup.</string>
+    <string name="toast_import_failed">Import failed: %1$s</string>
+    <string name="toast_file_read_error">File read error: %1$s</string>
+    <string name="toast_file_exported">Saved backup JSON file.</string>
+    <string name="toast_file_write_error">Write error: %1$s</string>
+    <string name="toast_backup_copied">Copied full backup JSON to clipboard.</string>
+
+    <!-- Reset Dialog -->
+    <string name="dialog_reset_title">Reset all data</string>
+    <string name="dialog_reset_message">All saved presets and default settings will be reset. An automatic backup is saved right before resetting.</string>
+
+    <!-- App Update Dialog -->
+    <string name="update_title_available">Update available</string>
+    <string name="update_title_downloading">Downloading update</string>
+    <string name="update_title_ready_permission">Install permission needed</string>
+    <string name="update_title_ready">Ready to install</string>
+    <string name="update_title_error">Update error</string>
+    <string name="update_title_idle">App update</string>
+    <string name="update_current_version">Current version v%1$s</string>
+    <string name="update_abi_label">Matched package: %1$s (%2$s)</string>
+    <string name="update_default_notes">Latest version with performance improvements and bug fixes.</string>
+    <string name="update_preparing_download">Preparing download...</string>
+    <string name="update_downloading_button">Downloading...</string>
+    <string name="update_permission_message">Allow installing unknown apps, then tap Install again.</string>
+    <string name="update_ready_message">Download complete. Continue to install the update.</string>
+</resources>

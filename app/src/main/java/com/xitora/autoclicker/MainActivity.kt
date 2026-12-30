@@ -2,6 +2,8 @@ package com.xitora.autoclicker
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -13,7 +15,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -25,14 +29,37 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.ui.screens.MainScaffoldScreen
 import com.xitora.autoclicker.ui.theme.AutoClickerIrisTheme
+import com.xitora.autoclicker.util.AppLocaleHelper
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
+    private var pendingShortcutAction by mutableStateOf<String?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleHelper.wrapContext(newBase))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureShortcutAction(intent)
+    }
+
+    private fun captureShortcutAction(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action == ACTION_SINGLE_OVERLAY || action == ACTION_MULTI_OVERLAY || action == ACTION_OPEN_PRESETS) {
+            pendingShortcutAction = action
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            captureShortcutAction(intent)
+        }
         val splashDeadlineMs = SystemClock.elapsedRealtime() + if (savedInstanceState == null) 520L else 0L
         splashScreen.setKeepOnScreenCondition {
             SystemClock.elapsedRealtime() < splashDeadlineMs
@@ -104,8 +131,18 @@ class MainActivity : ComponentActivity() {
                 themeOption = themeOption,
                 amoledBlack = amoledBlackEnabled,
             ) {
-                MainScaffoldScreen(viewModel = viewModel)
+                MainScaffoldScreen(
+                    viewModel = viewModel,
+                    shortcutAction = pendingShortcutAction,
+                    onShortcutHandled = { pendingShortcutAction = null },
+                )
             }
         }
+    }
+
+    companion object {
+        const val ACTION_SINGLE_OVERLAY = "com.xitora.autoclicker.action.SINGLE_OVERLAY"
+        const val ACTION_MULTI_OVERLAY = "com.xitora.autoclicker.action.MULTI_OVERLAY"
+        const val ACTION_OPEN_PRESETS = "com.xitora.autoclicker.action.OPEN_PRESETS"
     }
 }

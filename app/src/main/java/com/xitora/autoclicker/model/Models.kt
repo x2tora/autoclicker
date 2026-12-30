@@ -189,6 +189,24 @@ data class BackupSnapshotMeta(
     val runCount: Int
 )
 
+enum class RestoreMode {
+    OVERWRITE,
+    MERGE
+}
+
+data class BackupDiffSummary(
+    val added: Int,
+    val updated: Int,
+    val unchanged: Int,
+    val presetsAdded: Int = 0,
+    val presetsUpdated: Int = 0,
+    val presetsUnchanged: Int = 0,
+    val stepsAdded: Int = 0,
+    val stepsUpdated: Int = 0,
+    val runsAdded: Int = 0,
+    val detailLabel: String = ""
+)
+
 @Serializable
 data class PresetShareBundle(
     val preset: ClickPreset,
@@ -208,7 +226,10 @@ data class RecordedTouchEvent(
 data class AppSettings(
     val themeOption: ThemeOption = ThemeOption.SYSTEM,
     val amoledBlackEnabled: Boolean = false,
-    val wideDualLayoutEnabled: Boolean = false,
+    val appLanguage: String = "system",
+    val wideDualLayoutEnabled: Boolean = true,
+    val autoBackupTreeUri: String? = null,
+    val lastAutoBackupMillis: Long = 0L,
     val targetSizeDp: Int = 46,
     val targetOpacityPercent: Int = 92,
     val showAntiBotZoneGuide: Boolean = true,

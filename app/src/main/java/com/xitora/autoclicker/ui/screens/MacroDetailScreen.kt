@@ -121,6 +121,8 @@ fun MacroDetailScreen(
     onExportPresetJson: (String, Boolean) -> String?,
     onOpenAccessibilitySettings: () -> Unit,
     onFeedback: (String) -> Unit,
+    embedded: Boolean = false,
+    embeddedContentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
@@ -243,52 +245,66 @@ fun MacroDetailScreen(
 
     val (modeIcon, modeColor) = modeVisual(effectiveMode)
 
-    IrisLargeTitleScaffold(
-        title = effectiveName,
-        subtitle = "$effectiveCode · ${effectiveMode.uiTitle()}",
-        scrollOffset = listState.titleScrollOffset(),
-        navigationIcon = { IrisBackButton(onBack) },
-        actions = {
-            if (preset != null) {
-                IrisPopupMenuBox(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    menu = {
-                        IrisMenuItem(
-                            text = if (preset.isPinned) "고정 해제" else "상단 고정",
-                            icon = SolarIcons.Pin,
-                            onClick = { onTogglePin(preset.id) },
-                        )
-                        IrisMenuItem(
-                            text = if (preset.isArchived) "보관 해제" else "보관함 이동",
-                            icon = SolarIcons.Archive,
-                            onClick = { onToggleArchive(preset.id) },
-                        )
-                        IrisMenuDivider()
-                        IrisMenuItem(
-                            text = "삭제",
-                            icon = SolarIcons.Trash,
-                            destructive = true,
-                            onClick = { actions.requestDelete(preset) },
-                        )
-                    },
-                ) {
-                    IrisIconButton(
-                        icon = SolarIcons.More,
-                        onClick = { menuOpen = true },
-                        contentDescription = "더보기",
-                    )
-                }
-            }
-        },
-    ) { padding ->
+    val detailContent: @Composable (PaddingValues, (@Composable () -> Unit)?) -> Unit = { padding, headerItem ->
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = padding,
         ) {
-            item(key = "large_title") {
-                LargeTitle()
+            if (headerItem != null) {
+                item(key = "large_title") {
+                    headerItem()
+                }
+            } else if (preset != null) {
+                item(key = "embedded_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = spacing.md, end = spacing.xs, bottom = spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IrisText(
+                            text = "$effectiveCode · ${effectiveMode.uiTitle()}",
+                            style = IrisDesign.type.caption,
+                            color = colors.contentSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IrisPopupMenuBox(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            menu = {
+                                IrisMenuItem(
+                                    text = if (preset.isPinned) "고정 해제" else "상단 고정",
+                                    icon = SolarIcons.Pin,
+                                    onClick = { onTogglePin(preset.id) },
+                                )
+                                IrisMenuItem(
+                                    text = if (preset.isArchived) "보관 해제" else "보관함 이동",
+                                    icon = SolarIcons.Archive,
+                                    onClick = { onToggleArchive(preset.id) },
+                                )
+                                IrisMenuDivider()
+                                IrisMenuItem(
+                                    text = "삭제",
+                                    icon = SolarIcons.Trash,
+                                    destructive = true,
+                                    onClick = { actions.requestDelete(preset) },
+                                )
+                            },
+                        ) {
+                            IrisIconButton(
+                                icon = SolarIcons.More,
+                                onClick = { menuOpen = true },
+                                contentDescription = "더보기",
+                                style = IconButtonStyle.Plain,
+                                size = 48.dp,
+                            )
+                        }
+                    }
+                }
             }
 
             // 1) Boarding-Pass Hero Ticket Card
@@ -810,6 +826,52 @@ fun MacroDetailScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (embedded) {
+        detailContent(embeddedContentPadding, null)
+    } else {
+        IrisLargeTitleScaffold(
+            title = effectiveName,
+            subtitle = "$effectiveCode · ${effectiveMode.uiTitle()}",
+            scrollOffset = listState.titleScrollOffset(),
+            navigationIcon = { IrisBackButton(onBack) },
+            actions = {
+                if (preset != null) {
+                    IrisPopupMenuBox(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        menu = {
+                            IrisMenuItem(
+                                text = if (preset.isPinned) "고정 해제" else "상단 고정",
+                                icon = SolarIcons.Pin,
+                                onClick = { onTogglePin(preset.id) },
+                            )
+                            IrisMenuItem(
+                                text = if (preset.isArchived) "보관 해제" else "보관함 이동",
+                                icon = SolarIcons.Archive,
+                                onClick = { onToggleArchive(preset.id) },
+                            )
+                            IrisMenuDivider()
+                            IrisMenuItem(
+                                text = "삭제",
+                                icon = SolarIcons.Trash,
+                                destructive = true,
+                                onClick = { actions.requestDelete(preset) },
+                            )
+                        },
+                    ) {
+                        IrisIconButton(
+                            icon = SolarIcons.More,
+                            onClick = { menuOpen = true },
+                            contentDescription = "더보기",
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            detailContent(padding) { LargeTitle() }
         }
     }
 

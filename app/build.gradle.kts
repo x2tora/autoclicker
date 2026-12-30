@@ -95,5 +95,8 @@ dependencies {
     // QR Code matrix encoder (no UI/camera bloat)
     implementation(libs.zxing.core)
 
+    // Periodic daily SAF auto-backup worker
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit)
 }

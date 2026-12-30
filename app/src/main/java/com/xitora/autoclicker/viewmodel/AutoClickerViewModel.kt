@@ -7,7 +7,9 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xitora.autoclicker.BuildConfig
+import com.xitora.autoclicker.data.AutoBackupManager
 import com.xitora.autoclicker.data.AutoClickerStateHolder
+import com.xitora.autoclicker.data.ParsedBackupPayload
 import com.xitora.autoclicker.model.*
 import com.xitora.autoclicker.service.AutoClickAccessibilityService
 import com.xitora.autoclicker.ui.components.AppUpdatePhase
@@ -15,11 +17,15 @@ import com.xitora.autoclicker.ui.components.AppUpdateUiState
 import com.xitora.autoclicker.update.AppUpdater
 import com.xitora.autoclicker.update.InstallLaunchOutcome
 import com.xitora.autoclicker.update.UpdateCheckOutcome
+import com.xitora.autoclicker.util.AppLocaleHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class AutoClickerViewModel(application: Application) : AndroidViewModel(application) {
@@ -45,6 +51,12 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
         AppUpdater.cleanupCache(appContext)
         stateHolder.refreshAccessibilityStatus()
         triggerStartupUpdateCheck()
+        viewModelScope.launch {
+            isLoaded.first { it }
+            if (!state.value.settings.autoBackupTreeUri.isNullOrBlank()) {
+                runCatching { AutoBackupManager.scheduleDailyBackup(appContext) }
+            }
+        }
     }
 
     fun refreshPermissions() {
@@ -179,6 +191,40 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun updateAmoledBlackEnabled(enabled: Boolean) =
         stateHolder.updateSettings { it.copy(amoledBlackEnabled = enabled) }
+
+    fun updateWideDualLayoutEnabled(enabled: Boolean) =
+        stateHolder.updateSettings { it.copy(wideDualLayoutEnabled = enabled) }
+
+    /**
+     * Persists and applies per-app language. Returns `true` when the Activity must recreate (API 26-32).
+     */
+    fun updateAppLanguage(languageTag: String): Boolean {
+        val normalized = AppLocaleHelper.normalizeLanguageTag(languageTag)
+        stateHolder.updateSettings { it.copy(appLanguage = normalized) }
+        return AppLocaleHelper.applyAppLanguage(appContext, normalized)
+    }
+
+    fun setAutoBackupTreeUri(uriString: String?) = stateHolder.setAutoBackupTreeUri(uriString)
+
+    suspend fun triggerAutoBackupNow(): Result<Long> = withContext(Dispatchers.IO) {
+        stateHolder.triggerAutoBackupNow()
+    }
+
+    suspend fun readLatestAutoBackupJson(): Result<String> = withContext(Dispatchers.IO) {
+        val uriStr = state.value.settings.autoBackupTreeUri
+            ?: return@withContext Result.failure(IllegalStateException("자동 백업 폴더가 설정되지 않았습니다."))
+        AutoBackupManager.readLatestSafBackup(appContext, Uri.parse(uriStr))
+    }
+
+    suspend fun computeRestoreDiff(rawJson: String): Result<Pair<ParsedBackupPayload, BackupDiffSummary>> =
+        withContext(Dispatchers.IO) {
+            stateHolder.computeRestoreDiff(rawJson)
+        }
+
+    suspend fun restoreBackupJson(rawJson: String, mode: RestoreMode): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            stateHolder.restoreBackupJson(rawJson, mode)
+        }
 
     fun updateOverlayLocked(locked: Boolean) =
         stateHolder.updateSettings { it.copy(isOverlayLocked = locked) }
