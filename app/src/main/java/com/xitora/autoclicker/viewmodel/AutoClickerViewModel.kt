@@ -181,6 +181,11 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun clearExecutionRuns() = stateHolder.clearExecutionRuns()
 
+    fun restoreExecutionRuns(runs: List<ExecutionRunRecord>) = stateHolder.restoreExecutionRuns(runs)
+
+    fun updateOnboardingCompleted(completed: Boolean) =
+        stateHolder.updateSettings { it.copy(onboardingCompleted = completed) }
+
     fun buildExecutionHistoryCsv(): String = stateHolder.buildExecutionHistoryCsv()
 
     fun createManualSnapshot(reason: String = "수동 스냅샷 백업") = stateHolder.createManualSnapshot(reason)

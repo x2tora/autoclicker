@@ -35,6 +35,7 @@ import com.xitora.autoclicker.model.MultiImageLogic
 import com.xitora.autoclicker.model.NormalizedRect
 import com.xitora.autoclicker.model.ScenarioStep
 import com.xitora.autoclicker.model.TargetPoint
+import com.xitora.autoclicker.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -264,6 +265,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
         registerBatteryReceiver()
         stateHolder.updateRuntime { it.copy(isAccessibilityEnabled = true) }
         syncKeyEventFilterFlag()
+        runCatching { WidgetUpdater.refreshAll(this) }
     }
 
     private fun registerBatteryReceiver() {
@@ -411,6 +413,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
         }
         serviceScope.cancel()
         instance = null
+        runCatching { WidgetUpdater.refreshAll(this) }
         super.onDestroy()
     }
 
@@ -428,6 +431,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             )
         }
         overlayController.showOverlays(mode)
+        runCatching { WidgetUpdater.refreshAll(this) }
     }
 
     fun hideOverlay() {
@@ -441,6 +445,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
                 clickCount = 0L
             )
         }
+        runCatching { WidgetUpdater.refreshAll(this) }
     }
 
     fun syncFromState() {
@@ -496,6 +501,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
         clickJob = serviceScope.launch {
             executionEngine.runClickLoop(startRealtime)
         }
+        runCatching { WidgetUpdater.refreshAll(this) }
     }
 
     fun stopClicking(reason: String = "사용자 중지") {
@@ -533,6 +539,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             overlayController.setTargetsTouchThrough(stateHolder.state.value.settings.isOverlayLocked)
             overlayController.updateStatusReadout(cycles)
         }
+        runCatching { WidgetUpdater.refreshAll(this) }
     }
 
     fun promptDetectionTargetPicker(step: ScenarioStep, resumeAfterSave: Boolean) {
@@ -602,6 +609,13 @@ class AutoClickAccessibilityService : AccessibilityService() {
             } else {
                 showToast("색상 추출 실패 (잠시 후 다시 시도하세요)")
             }
+        }
+    }
+
+    suspend fun sampleLiveColorAt(xPx: Float, yPx: Float): Long? {
+        if (!::overlayController.isInitialized) return null
+        return overlayVisibilityController.withOverlaysHidden(settleDelayMs = 120L) {
+            screenCaptureProvider.samplePixelColor(xPx = xPx, yPx = yPx, enforceCooldown = false)
         }
     }
 

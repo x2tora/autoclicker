@@ -33,9 +33,10 @@ object DetectionPickerOverlay {
         isDark: Boolean,
         resumeAfterSave: Boolean,
         onSaveCropRect: (Rect, Boolean) -> Unit,
-        onCancel: () -> Unit
+        onCancel: () -> Unit,
+        isAmoledBlack: Boolean = false
     ): View {
-        val p = OverlayPalette.of(isDark)
+        val p = OverlayPalette.of(isDark, isAmoledBlack)
         val root = FrameLayout(context)
         var selectedRect: Rect? = null
         var cropImageBtn: TextView? = null

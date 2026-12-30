@@ -1,13 +1,27 @@
 package com.xitora.autoclicker.service
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.os.Build
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.data.AutoClickerStateHolder
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.model.ClickMode
@@ -18,6 +32,7 @@ import com.xitora.autoclicker.model.ScrollDirection
 import com.xitora.autoclicker.model.TargetPoint
 import com.xitora.autoclicker.model.ThemeOption
 import com.xitora.autoclicker.model.TimeUnitOption
+import com.xitora.autoclicker.util.AppLocaleHelper
 import kotlin.math.roundToInt
 
 /**
@@ -43,6 +58,7 @@ class OverlayController(
     private var panelXF = 24f
     private var panelYF = 240f
     private var overlayHideDepth = 0
+    private var panelSnapAnimator: ValueAnimator? = null
 
     private data class TargetWindowHolder(
         val targetId: String,
@@ -67,6 +83,9 @@ class OverlayController(
         }
     }
 
+    private fun isEffectiveAmoled(): Boolean =
+        isEffectiveDark() && stateHolder.state.value.settings.amoledBlackEnabled
+
     private fun screenDimensions(): Pair<Int, Int> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = windowManager.currentWindowMetrics.bounds
@@ -86,6 +105,8 @@ class OverlayController(
 
     fun hideAllOverlays() {
         overlayHideDepth = 0
+        panelSnapAnimator?.cancel()
+        panelSnapAnimator = null
         dismissModal()
         targetHolders.forEach { holder ->
             runCatching { windowManager.removeView(holder.view) }
@@ -141,6 +162,8 @@ class OverlayController(
             },
             onToggleRunClick = onToggleRun,
             onPanelDrag = { dx, dy ->
+                panelSnapAnimator?.cancel()
+                panelSnapAnimator = null
                 val lp = controlPanelParams ?: return@FloatingControlPanelView
                 val (sw, sh) = screenDimensions()
                 val panelW = controlPanelView?.width?.takeIf { it > 0 } ?: 140
@@ -151,7 +174,9 @@ class OverlayController(
                 lp.y = panelYF.roundToInt()
                 runCatching { windowManager.updateViewLayout(controlPanelView, lp) }
                 stateHolder.updateRuntime { it.copy(controlPanelX = lp.x, controlPanelY = lp.y) }
-            }
+            },
+            onPresetSwitchClick = { openQuickPresetMenu() },
+            onPanelDragEnd = { snapPanelToNearestEdge() }
         )
 
         val lp = WindowManager.LayoutParams(
@@ -394,6 +419,170 @@ class OverlayController(
         )
     }
 
+    private fun snapPanelToNearestEdge() {
+        val panel = controlPanelView ?: return
+        val lp = controlPanelParams ?: return
+        val (sw, _) = screenDimensions()
+        val panelW = panel.width.takeIf { it > 0 } ?: 140
+        val margin = serviceContext.dpToPx(8f)
+        val maxX = (sw - panelW - margin).coerceAtLeast(margin)
+        val targetX = if (panelXF + panelW / 2f < sw / 2f) margin else maxX
+        panelSnapAnimator?.cancel()
+        val startX = panelXF
+        panelSnapAnimator = ValueAnimator.ofFloat(startX, targetX).apply {
+            duration = 160L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val v = anim.animatedValue as Float
+                panelXF = v
+                lp.x = v.roundToInt()
+                runCatching { windowManager.updateViewLayout(panel, lp) }
+                stateHolder.updateRuntime { it.copy(controlPanelX = lp.x, controlPanelY = lp.y) }
+            }
+            start()
+        }
+    }
+
+    private fun openQuickPresetMenu() {
+        onPauseBeforeEdit()
+        dismissModal()
+        val loc = AppLocaleHelper.wrapContext(serviceContext)
+        val p = OverlayPalette.of(isEffectiveDark(), isEffectiveAmoled())
+        val backdrop = OverlayViewHelpers.makeModalBackdrop(serviceContext) { dismissModal() }
+        val card = OverlayViewHelpers.makeModalCard(serviceContext, p)
+
+        card.addView(TextView(serviceContext).apply {
+            text = loc.getString(R.string.overlay_quick_presets)
+            setTextColor(p.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        })
+        card.addView(TextView(serviceContext).apply {
+            text = loc.getString(R.string.overlay_quick_presets_desc)
+            setTextColor(p.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, serviceContext.dpToPxInt(2f), 0, serviceContext.dpToPxInt(10f))
+        })
+
+        val modeRow = LinearLayout(serviceContext).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = serviceContext.dpToPxInt(10f) }
+        }
+        val activeMode = stateHolder.runtime.value.activeMode
+        val modeEntries = listOf(
+            ClickMode.SINGLE to loc.getString(R.string.mode_single_title),
+            ClickMode.MULTI to loc.getString(R.string.mode_multi_title),
+            ClickMode.SCENARIO to loc.getString(R.string.mode_scenario_title)
+        )
+        modeEntries.forEachIndexed { idx, (mode, label) ->
+            modeRow.addView(
+                OverlayViewHelpers.createPillChip(
+                    serviceContext, label, mode == activeMode, p.cardSurface, p.textPrimary, p.primaryBlue
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, serviceContext.dpToPxInt(42f), 1f).apply {
+                        if (idx > 0) marginStart = serviceContext.dpToPxInt(6f)
+                    }
+                    setOnClickListener {
+                        stateHolder.updateRuntime { it.copy(activePresetId = null, activeMode = mode) }
+                        dismissModal()
+                        showOverlays(mode)
+                    }
+                }
+            )
+        }
+        card.addView(modeRow)
+
+        val presets = stateHolder.state.value.presets
+            .filterNot { it.isArchived }
+            .sortedByDescending { it.isPinned }
+        val activePresetId = stateHolder.runtime.value.activePresetId
+
+        val scroll = ScrollView(serviceContext).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { height = if (presets.size > 4) serviceContext.dpToPxInt(240f) else LinearLayout.LayoutParams.WRAP_CONTENT }
+        }
+        val list = LinearLayout(serviceContext).apply { orientation = LinearLayout.VERTICAL }
+        if (presets.isEmpty()) {
+            list.addView(TextView(serviceContext).apply {
+                text = loc.getString(R.string.overlay_no_presets)
+                setTextColor(p.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                gravity = Gravity.CENTER
+                setPadding(0, serviceContext.dpToPxInt(14f), 0, serviceContext.dpToPxInt(14f))
+            })
+        } else {
+            presets.forEach { preset ->
+                val isSelected = preset.id == activePresetId
+                val intervalMs = ClickEngineCalculator.resolveIntervalMs(preset.timing.intervalValue, preset.timing.intervalUnit)
+                val modeName = loc.getString(
+                    when (preset.mode) {
+                        ClickMode.SINGLE -> R.string.mode_single_title
+                        ClickMode.MULTI -> R.string.mode_multi_title
+                        ClickMode.SCENARIO -> R.string.mode_scenario_title
+                    }
+                )
+                val pinMark = if (preset.isPinned) "★ " else ""
+                list.addView(
+                    OverlayViewHelpers.createActionButton(
+                        serviceContext,
+                        "$pinMark${preset.name} ($modeName · ${intervalMs}ms)",
+                        if (isSelected) p.primaryBlue else p.cardSurface,
+                        if (isSelected) Color.WHITE else p.textPrimary
+                    ).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            serviceContext.dpToPxInt(48f)
+                        ).apply { bottomMargin = serviceContext.dpToPxInt(6f) }
+                        setOnClickListener {
+                            stateHolder.applyPreset(preset)
+                            dismissModal()
+                            showOverlays(preset.mode)
+                            runCatching {
+                                Toast.makeText(
+                                    serviceContext,
+                                    loc.getString(R.string.overlay_preset_switched, preset.name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                )
+            }
+        }
+        scroll.addView(list)
+        card.addView(scroll)
+
+        card.addView(
+            OverlayViewHelpers.createActionButton(
+                serviceContext,
+                loc.getString(R.string.action_close),
+                p.cardSurface,
+                p.textPrimary
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    serviceContext.dpToPxInt(46f)
+                ).apply { topMargin = serviceContext.dpToPxInt(8f) }
+                setOnClickListener { dismissModal() }
+            }
+        )
+
+        backdrop.addView(
+            card,
+            FrameLayout.LayoutParams(
+                serviceContext.dpToPxInt(320f),
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        showModalView(backdrop)
+    }
+
     private fun openModeSettingsModal() {
         onPauseBeforeEdit()
         dismissModal()
@@ -421,6 +610,7 @@ class OverlayController(
             initialConfig = activeConfig,
             showRepeatOptions = true,
             isDark = isEffectiveDark(),
+            isAmoledBlack = isEffectiveAmoled(),
             onCancel = { dismissModal() },
             onSave = { updated ->
                 when (rt.activeMode) {
@@ -440,6 +630,7 @@ class OverlayController(
         val rt = stateHolder.runtime.value
         if (rt.activeMode == ClickMode.SCENARIO) {
             val step = stateHolder.state.value.scenarioSteps.firstOrNull { it.id == target.id } ?: return
+            val allStepOrders = stateHolder.state.value.scenarioSteps.map { it.order to it.title }
             val canDelete = stateHolder.state.value.scenarioSteps.size > 1
             val modal = ScenarioStepEditorOverlay.build(
                 context = serviceContext,
@@ -472,7 +663,9 @@ class OverlayController(
                 onSave = { updatedStep ->
                     stateHolder.updateScenarioStep(updatedStep)
                     dismissModal()
-                }
+                },
+                allStepOrders = allStepOrders,
+                isAmoledBlack = isEffectiveAmoled()
             )
             showModalView(modal)
             return
@@ -498,6 +691,7 @@ class OverlayController(
             initialConfig = initial,
             showRepeatOptions = isSingleMode,
             isDark = isEffectiveDark(),
+            isAmoledBlack = isEffectiveAmoled(),
             showDeleteButton = canDelete,
             onDelete = {
                 stateHolder.removeMultiTargetById(target.id)
@@ -540,7 +734,8 @@ class OverlayController(
                 dismissModal()
                 onSaveCropRect(rect, useRoi)
             },
-            onCancel = { dismissModal() }
+            onCancel = { dismissModal() },
+            isAmoledBlack = isEffectiveAmoled()
         )
         showModalView(pickerView)
     }
@@ -555,7 +750,8 @@ class OverlayController(
             step = step,
             result = result,
             isDark = isEffectiveDark(),
-            onDismiss = { dismissModal() }
+            onDismiss = { dismissModal() },
+            isAmoledBlack = isEffectiveAmoled()
         )
         showModalView(overlay)
     }
@@ -563,6 +759,7 @@ class OverlayController(
     fun openTouchRecorder() {
         onPauseBeforeEdit()
         dismissModal()
+        val swipeThresholdPx = TouchRecorderOverlay.computeSwipeThresholdPx(serviceContext)
         val recorder = TouchRecorderOverlay.build(
             context = serviceContext,
             isDark = isEffectiveDark(),
@@ -572,16 +769,27 @@ class OverlayController(
                 val steps = ClickEngineCalculator.mergeRecordedTapsToSteps(
                     events = recorded,
                     startOrder = startOrder,
+                    swipeThresholdPx = swipeThresholdPx,
                     density = serviceContext.resources.displayMetrics.density
                 )
                 stateHolder.appendRecordedScenarioSteps(steps)
             },
-            onCancel = { dismissModal() }
+            onCancel = { dismissModal() },
+            isAmoledBlack = isEffectiveAmoled()
         )
         showModalView(recorder)
     }
 
     private fun showModalView(view: View) {
+        val wrapped = BackDismissFrameLayout(serviceContext) { dismissModal() }.apply {
+            addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -597,8 +805,61 @@ class OverlayController(
             }
         }
         runCatching {
-            windowManager.addView(view, lp)
-            activeModalView = view
+            windowManager.addView(wrapped, lp)
+            activeModalView = wrapped
+        }
+    }
+
+    /**
+     * Wraps modal/editor overlay windows (which intentionally omit FLAG_NOT_FOCUSABLE)
+     * so hardware/gesture Back cleanly dismisses them across API 26-36.
+     */
+    private class BackDismissFrameLayout(
+        context: Context,
+        private val onBack: () -> Unit
+    ) : FrameLayout(context) {
+        private var backCallback: OnBackInvokedCallback? = null
+
+        init {
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            requestFocus()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val cb = OnBackInvokedCallback { onBack() }
+                findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    cb
+                )
+                backCallback = cb
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                backCallback?.let { cb ->
+                    findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(cb)
+                }
+                backCallback = null
+            }
+            super.onDetachedFromWindow()
+        }
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    event.startTracking()
+                    return true
+                }
+                if (event.action == KeyEvent.ACTION_UP && event.isTracking && !event.isCanceled) {
+                    onBack()
+                    return true
+                }
+            }
+            return super.dispatchKeyEvent(event)
         }
     }
 

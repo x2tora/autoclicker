@@ -32,9 +32,10 @@ object TimingEditorOverlay {
         showDeleteButton: Boolean = false,
         onDelete: (() -> Unit)? = null,
         onCancel: () -> Unit,
-        onSave: (ClickTimingConfig) -> Unit
+        onSave: (ClickTimingConfig) -> Unit,
+        isAmoledBlack: Boolean = false
     ): View {
-        val p = OverlayPalette.of(isDark)
+        val p = OverlayPalette.of(isDark, isAmoledBlack)
         val backdrop = OverlayViewHelpers.makeModalBackdrop(context, onCancel)
 
         val scroll = ScrollView(context).apply {

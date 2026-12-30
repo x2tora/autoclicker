@@ -5,30 +5,43 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.xitora.autoclicker.model.RecordedTouchEvent
 import kotlin.math.hypot
+import kotlin.math.max
 
 /**
  * Full-screen overlay for recording user taps, long-presses, and swipes into scenario steps.
+ * Renders live drag/swipe trail paths and classifies tap vs swipe using real display DPI.
  */
 object TouchRecorderOverlay {
+
+    fun computeSwipeThresholdPx(context: Context): Float {
+        val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        return max(slop, context.dpToPx(16f))
+    }
 
     fun build(
         context: Context,
         isDark: Boolean,
         onFinish: (List<RecordedTouchEvent>) -> Unit,
-        onCancel: () -> Unit
+        onCancel: () -> Unit,
+        isAmoledBlack: Boolean = false
     ): View {
-        val p = OverlayPalette.of(isDark)
+        val p = OverlayPalette.of(isDark, isAmoledBlack)
+        val swipeThresholdPx = computeSwipeThresholdPx(context)
         val recorded = mutableListOf<RecordedTouchEvent>()
+        val recordedPaths = mutableListOf<Path?>()
+        var activePath: Path? = null
         var lastEventEndMs = System.currentTimeMillis()
         lateinit var countLabelView: TextView
 
@@ -40,13 +53,25 @@ object TouchRecorderOverlay {
             }
             private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = Color.argb(180, 224, 82, 99)
+                color = Color.argb(200, 224, 82, 99)
             }
-            private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            private val endDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = p.primaryBlue
+            }
+            private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
-                strokeWidth = context.dpToPx(3f)
-                color = Color.argb(210, 52, 130, 255)
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = context.dpToPx(3.5f)
+                color = Color.argb(220, 96, 56, 255)
+            }
+            private val liveTrailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = context.dpToPx(4.5f)
+                color = p.emerald
             }
             private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -66,13 +91,30 @@ object TouchRecorderOverlay {
                 canvas.save()
                 canvas.translate(-winLoc[0].toFloat(), -winLoc[1].toFloat())
                 val r = context.dpToPx(14f)
+                val endR = context.dpToPx(6f)
                 recorded.forEachIndexed { idx, ev ->
-                    if (hypot((ev.endX - ev.startX).toDouble(), (ev.endY - ev.startY).toDouble()) >= 36.0) {
-                        canvas.drawLine(ev.startX, ev.startY, ev.endX, ev.endY, linePaint)
+                    val dist = hypot((ev.endX - ev.startX).toDouble(), (ev.endY - ev.startY).toDouble())
+                    if (dist >= swipeThresholdPx) {
+                        val savedPath = recordedPaths.getOrNull(idx)
+                        if (savedPath != null) {
+                            canvas.drawPath(savedPath, trailPaint)
+                        } else {
+                            canvas.drawLine(ev.startX, ev.startY, ev.endX, ev.endY, trailPaint)
+                        }
+                        canvas.drawCircle(ev.endX, ev.endY, endR, endDotPaint)
                     }
                     canvas.drawCircle(ev.startX, ev.startY, r, dotPaint)
                     val fm = textPaint.fontMetrics
-                    canvas.drawText((idx + 1).toString(), ev.startX, ev.startY - (fm.ascent + fm.descent) / 2f, textPaint)
+                    canvas.drawText(
+                        (idx + 1).toString(),
+                        ev.startX,
+                        ev.startY - (fm.ascent + fm.descent) / 2f,
+                        textPaint
+                    )
+                }
+                activePath?.let { path ->
+                    canvas.drawPath(path, liveTrailPaint)
+                    canvas.drawCircle(downX, downY, r * 0.72f, dotPaint)
                 }
                 canvas.restore()
             }
@@ -84,10 +126,31 @@ object TouchRecorderOverlay {
                         downX = event.rawX
                         downY = event.rawY
                         downMs = System.currentTimeMillis()
+                        activePath = Path().apply { moveTo(downX, downY) }
+                        invalidate()
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        activePath?.lineTo(event.rawX, event.rawY)
+                        invalidate()
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        activePath = null
+                        invalidate()
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
                         val upMs = System.currentTimeMillis()
+                        val endX = event.rawX
+                        val endY = event.rawY
+                        val dist = hypot((endX - downX).toDouble(), (endY - downY).toDouble())
+                        val finishedPath = if (dist >= swipeThresholdPx) {
+                            activePath?.apply { lineTo(endX, endY) }
+                        } else {
+                            null
+                        }
+                        activePath = null
                         val duration = (upMs - downMs).coerceAtLeast(30L)
                         val delaySinceLast = if (recorded.isEmpty()) 450L else (downMs - lastEventEndMs).coerceIn(100L, 10_000L)
                         if (recorded.isNotEmpty()) {
@@ -98,12 +161,13 @@ object TouchRecorderOverlay {
                             RecordedTouchEvent(
                                 startX = downX,
                                 startY = downY,
-                                endX = event.rawX,
-                                endY = event.rawY,
+                                endX = endX,
+                                endY = endY,
                                 durationMs = duration,
                                 delayAfterMs = 450L
                             )
                         )
+                        recordedPaths.add(finishedPath)
                         lastEventEndMs = upMs
                         countLabelView.text = "기록된 제스처: ${recorded.size}개 (터치 또는 드래그)"
                         invalidate()
@@ -154,6 +218,9 @@ object TouchRecorderOverlay {
             setOnClickListener {
                 if (recorded.isNotEmpty()) {
                     recorded.removeAt(recorded.lastIndex)
+                    if (recordedPaths.isNotEmpty()) {
+                        recordedPaths.removeAt(recordedPaths.lastIndex)
+                    }
                     countLabelView.text = "기록된 제스처: ${recorded.size}개 (터치 또는 드래그)"
                     recordCanvas.invalidate()
                 }

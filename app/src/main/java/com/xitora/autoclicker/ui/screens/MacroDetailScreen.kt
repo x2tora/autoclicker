@@ -53,11 +53,15 @@ import com.xitora.autoclicker.model.ClickTimingConfig
 import com.xitora.autoclicker.model.ExecutionRunRecord
 import com.xitora.autoclicker.model.OverlayRuntimeState
 import com.xitora.autoclicker.model.RepeatMode
+import com.xitora.autoclicker.model.ScenarioStep
 import com.xitora.autoclicker.model.ScenarioStepType
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisStatusPill
+import com.xitora.autoclicker.ui.components.ScenarioStepEditorSheet
 import com.xitora.autoclicker.ui.components.rememberPresetActionController
 import com.xitora.autoclicker.ui.icons.SolarIcons
+import com.xitora.autoclicker.R
+import androidx.compose.ui.res.stringResource
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
@@ -123,6 +127,7 @@ fun MacroDetailScreen(
     onFeedback: (String) -> Unit,
     embedded: Boolean = false,
     embeddedContentPadding: PaddingValues = PaddingValues(0.dp),
+    onUpdateScenarioStep: (ScenarioStep) -> Unit = {},
 ) {
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
@@ -197,6 +202,7 @@ fun MacroDetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showEditTimingSheet by remember { mutableStateOf(false) }
     var showAddStepSheet by remember { mutableStateOf(false) }
+    var editingStep by remember { mutableStateOf<ScenarioStep?>(null) }
     var selectedStageIdx by remember { mutableStateOf<Int?>(null) }
 
     val stages = remember(
@@ -731,17 +737,15 @@ fun MacroDetailScreen(
                     IrisSectionHeader(
                         text = "시나리오 단계 (${effectiveSteps.size}단계)",
                         topPadding = 22.dp,
-                        trailing = if (!isPreset) {
-                            {
-                                IrisCompactButton(
-                                    text = "단계 추가",
-                                    leadingIcon = SolarIcons.Plus,
-                                    containerColor = surfaces.modeScenarioSoft,
-                                    contentColor = surfaces.modeScenario,
-                                    onClick = { showAddStepSheet = true },
-                                )
-                            }
-                        } else null,
+                        trailing = {
+                            IrisCompactButton(
+                                text = "단계 추가",
+                                leadingIcon = SolarIcons.Plus,
+                                containerColor = surfaces.modeScenarioSoft,
+                                contentColor = surfaces.modeScenario,
+                                onClick = { showAddStepSheet = true },
+                            )
+                        },
                     )
                 }
                 if (effectiveSteps.isEmpty()) {
@@ -758,38 +762,84 @@ fun MacroDetailScreen(
                     }
                 } else {
                     itemsIndexed(effectiveSteps, key = { _, st -> st.id }) { idx, step ->
+                        val stepTags = buildList {
+                            if (step.invertCondition) add("반전")
+                            if (step.extraImagePaths.isNotEmpty()) {
+                                add("${step.extraImagePaths.size + 1}장 ${step.matchLogic.name}")
+                            }
+                            if (step.type == ScenarioStepType.COLOR_MATCH && step.targetColorHex != null) {
+                                add(String.format(java.util.Locale.US, "#%06X", (step.targetColorHex and 0xFFFFFFL).toInt()))
+                            }
+                            if (step.type == ScenarioStepType.DELAY_RANDOM) {
+                                add("${step.delayMinMs}~${step.delayMaxMs}ms")
+                            }
+                            if (step.onMatchJumpOrder != null) add("성공→#${step.onMatchJumpOrder}")
+                            if (step.onTimeoutJumpOrder != null) add("초과→#${step.onTimeoutJumpOrder}")
+                        }
+                        val metaLine = buildString {
+                            append("${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})")
+                            if (stepTags.isNotEmpty()) {
+                                append(" · ")
+                                append(stepTags.joinToString(" · "))
+                            } else {
+                                append(" · ")
+                                append(stringResource(R.string.scenario_step_edit_hint))
+                            }
+                        }
                         Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
                             TimelineRowCard(
                                 leftLabel = step.badgeText(),
-                                leftSub = "${step.postDelayMs}ms",
+                                leftSub = if (step.type == ScenarioStepType.DELAY_RANDOM) "${step.delayMinMs}ms" else "${step.postDelayMs}ms",
                                 title = step.title,
-                                subtitle = "${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})",
+                                subtitle = metaLine,
                                 isLast = idx == effectiveSteps.lastIndex,
                                 accentColor = if (step.enabled) surfaces.modeScenario else colors.contentTertiary,
-                                trailing = if (!isPreset) {
-                                    {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                onClick = { editingStep = step },
+                                trailing = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IrisIconButton(
+                                            icon = if (step.enabled) SolarIcons.CheckCircle else SolarIcons.Stop,
+                                            onClick = {
+                                                if (preset != null) {
+                                                    onUpdatePreset(
+                                                        preset.copy(
+                                                            scenarioSteps = preset.scenarioSteps.map {
+                                                                if (it.id == step.id) it.copy(enabled = !it.enabled) else it
+                                                            },
+                                                        ),
+                                                    )
+                                                } else {
+                                                    onToggleScenarioStepEnabled(step.id)
+                                                }
+                                            },
+                                            contentDescription = if (step.enabled) "비활성화" else "활성화",
+                                            style = IconButtonStyle.Plain,
+                                            size = 48.dp,
+                                            tint = if (step.enabled) semantic.success else colors.contentTertiary,
+                                        )
+                                        if (effectiveSteps.size > 1) {
                                             IrisIconButton(
-                                                icon = if (step.enabled) SolarIcons.CheckCircle else SolarIcons.Stop,
-                                                onClick = { onToggleScenarioStepEnabled(step.id) },
-                                                contentDescription = if (step.enabled) "비활성화" else "활성화",
+                                                icon = SolarIcons.Trash,
+                                                onClick = {
+                                                    if (preset != null) {
+                                                        val filtered = preset.scenarioSteps.filterNot { it.id == step.id }
+                                                        onUpdatePreset(
+                                                            preset.copy(
+                                                                scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(filtered),
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        onRemoveScenarioStep(step.id)
+                                                    }
+                                                },
+                                                contentDescription = "삭제",
                                                 style = IconButtonStyle.Plain,
                                                 size = 48.dp,
-                                                tint = if (step.enabled) semantic.success else colors.contentTertiary,
+                                                tint = colors.contentTertiary,
                                             )
-                                            if (effectiveSteps.size > 1) {
-                                                IrisIconButton(
-                                                    icon = SolarIcons.Trash,
-                                                    onClick = { onRemoveScenarioStep(step.id) },
-                                                    contentDescription = "삭제",
-                                                    style = IconButtonStyle.Plain,
-                                                    size = 48.dp,
-                                                    tint = colors.contentTertiary,
-                                                )
-                                            }
                                         }
                                     }
-                                } else null,
+                                },
                             )
                         }
                     }
@@ -926,7 +976,23 @@ fun MacroDetailScreen(
                             headline = stepType.label,
                             showChevron = true,
                             onClick = {
-                                onAddScenarioStep(stepType)
+                                if (preset != null) {
+                                    val nextOrder = preset.scenarioSteps.size + 1
+                                    val newStep = ScenarioStep(
+                                        order = nextOrder,
+                                        title = stepType.label,
+                                        type = stepType,
+                                        tapDurationMs = if (stepType == ScenarioStepType.LONG_PRESS) 650L else 40L,
+                                        postDelayMs = if (stepType == ScenarioStepType.SCROLL) 600L else 450L,
+                                    )
+                                    onUpdatePreset(
+                                        preset.copy(
+                                            scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(preset.scenarioSteps + newStep),
+                                        ),
+                                    )
+                                } else {
+                                    onAddScenarioStep(stepType)
+                                }
                                 showAddStepSheet = false
                                 onFeedback("'${stepType.label}' 단계를 추가했습니다.")
                             },
@@ -937,6 +1003,30 @@ fun MacroDetailScreen(
             Spacer(Modifier.height(spacing.xs))
         }
     }
+
+    val stepSavedMsg = stringResource(R.string.scenario_step_saved)
+    ScenarioStepEditorSheet(
+        visible = editingStep != null,
+        step = editingStep,
+        allSteps = effectiveSteps,
+        onDismiss = { editingStep = null },
+        onSave = { updatedStep ->
+            if (preset != null) {
+                onUpdatePreset(
+                    preset.copy(
+                        scenarioSteps = ClickEngineCalculator.reindexScenarioSteps(
+                            preset.scenarioSteps.map { if (it.id == updatedStep.id) updatedStep else it },
+                        ),
+                    ),
+                )
+            } else {
+                onUpdateScenarioStep(updatedStep)
+            }
+            editingStep = null
+            onFeedback(stepSavedMsg)
+        },
+        onFeedback = onFeedback,
+    )
 
     actions.Dialogs()
 }
@@ -975,6 +1065,7 @@ private fun TimelineRowCard(
     subtitle: String,
     isLast: Boolean,
     accentColor: Color,
+    onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = IrisTheme.colors
@@ -1025,6 +1116,7 @@ private fun TimelineRowCard(
         IrisContainerCard(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = spacing.sm, vertical = spacing.sm),
+            onClick = onClick,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

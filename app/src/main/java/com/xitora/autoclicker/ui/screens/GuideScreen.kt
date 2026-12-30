@@ -1,5 +1,13 @@
 package com.xitora.autoclicker.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,19 +20,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.IrisHairlineDivider
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisSectionHeader
+import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.navigation.IrisBackButton
@@ -37,16 +61,31 @@ fun GuideScreen(
     onBack: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfoSettings: () -> Unit,
+    onOpenOnboarding: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
 
+    var isIgnoringBattery by remember { mutableStateOf(checkBatteryExempt(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isIgnoringBattery = checkBatteryExempt(context)
+    }
+
+    var expandedOemIdx by remember { mutableStateOf<Int?>(0) }
+
+    val oemGuides = listOf(
+        R.string.guide_oem_samsung_title to R.string.guide_oem_samsung_body,
+        R.string.guide_oem_xiaomi_title to R.string.guide_oem_xiaomi_body,
+        R.string.guide_oem_pixel_title to R.string.guide_oem_pixel_body,
+    )
+
     IrisLargeTitleScaffold(
-        title = "권한 가이드",
-        subtitle = "자동 클릭이 정상 동작하도록 필수 설정을 확인하세요",
+        title = stringResource(R.string.guide_title),
+        subtitle = stringResource(R.string.guide_subtitle),
         scrollOffset = listState.titleScrollOffset(),
         navigationIcon = { IrisBackButton(onBack) },
     ) { padding ->
@@ -148,20 +187,124 @@ fun GuideScreen(
                 IrisSectionHeader("배터리 최적화")
             }
             item(key = "battery_card") {
-                Box(Modifier.padding(start = spacing.md, end = spacing.md, bottom = spacing.lg)) {
+                Box(Modifier.padding(horizontal = spacing.md)) {
                     IrisContainerCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                            IrisText(
-                                text = "배터리 최적화 예외 권장",
-                                style = IrisDesign.type.headline,
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IrisText(
+                                    text = "배터리 최적화 예외 권장",
+                                    style = IrisDesign.type.headline,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IrisStatusPill(
+                                    text = stringResource(
+                                        if (isIgnoringBattery) R.string.guide_battery_status_on
+                                        else R.string.guide_battery_status_off,
+                                    ),
+                                    containerColor = if (isIgnoringBattery) semantic.successSoft else surfaces.accentSoft,
+                                    contentColor = if (isIgnoringBattery) semantic.success else colors.accentText,
+                                )
+                            }
                             IrisText(
                                 text = "장시간 실행 시 OS가 서비스를 강제 종료하지 않도록 배터리 사용 설정을 '제한 없음'으로 변경하는 것을 권장합니다.",
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                             )
+                            if (isIgnoringBattery) {
+                                IrisSecondaryButton(
+                                    text = stringResource(R.string.guide_battery_btn_open),
+                                    onClick = { openBatteryExemptionSettings(context) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                IrisPrimaryButton(
+                                    text = stringResource(R.string.guide_battery_btn_request),
+                                    onClick = { openBatteryExemptionSettings(context) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
+                }
+            }
+
+            item(key = "section_oem") {
+                IrisSectionHeader(stringResource(R.string.guide_oem_section))
+            }
+            item(key = "oem_cards") {
+                val expandedState = stringResource(R.string.home_state_expanded)
+                val collapsedState = stringResource(R.string.home_state_collapsed)
+                Box(Modifier.padding(horizontal = spacing.md)) {
+                    IrisContainerCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                    ) {
+                        oemGuides.forEachIndexed { idx, (titleRes, bodyRes) ->
+                            val isExpanded = expandedOemIdx == idx
+                            val arrowRot by animateFloatAsState(if (isExpanded) 90f else 0f, label = "oemArrow_$idx")
+                            if (idx > 0) {
+                                IrisHairlineDivider(modifier = Modifier.padding(vertical = spacing.xs))
+                            }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            expandedOemIdx = if (isExpanded) null else idx
+                                        }
+                                        .semantics {
+                                            role = Role.Button
+                                            stateDescription = if (isExpanded) expandedState else collapsedState
+                                        }
+                                        .padding(vertical = spacing.xs),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IrisText(
+                                        text = stringResource(titleRes),
+                                        style = IrisDesign.type.body,
+                                        color = colors.content,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IrisIcon(
+                                        imageVector = SolarIcons.ChevronRight,
+                                        contentDescription = null,
+                                        tint = colors.contentTertiary,
+                                        size = 18.dp,
+                                        modifier = Modifier.rotate(arrowRot),
+                                    )
+                                }
+                                AnimatedVisibility(
+                                    visible = isExpanded,
+                                    enter = expandVertically() + fadeIn(),
+                                    exit = shrinkVertically() + fadeOut(),
+                                ) {
+                                    IrisText(
+                                        text = stringResource(bodyRes),
+                                        style = IrisDesign.type.bodySmall,
+                                        color = colors.contentSecondary,
+                                        modifier = Modifier.padding(top = spacing.xxs, bottom = spacing.xs),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "reopen_onboarding") {
+                Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.md, bottom = spacing.lg)) {
+                    IrisSecondaryButton(
+                        text = stringResource(R.string.guide_onboarding_btn),
+                        leadingIcon = SolarIcons.Guide,
+                        onClick = onOpenOnboarding,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

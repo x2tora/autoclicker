@@ -9,6 +9,7 @@ import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.*
 import com.xitora.autoclicker.service.AutoClickAccessibilityService
 import com.xitora.autoclicker.util.AppLocaleHelper
+import com.xitora.autoclicker.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,7 +87,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
         synchronized(loadLock) {
             if (!force && _isLoaded.value) return
             val loadedState = repository.loadState()
-            val loadedRuns = repository.loadExecutionRuns()
+            val loadedRuns = repository.loadAllExecutionRuns()
             val loadedSnapshots = repository.listSnapshots()
             val loadedTemplates = repository.findExistingTemplatePaths(loadedState)
             synchronized(stateCommitLock) {
@@ -173,6 +174,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 }
                 if (refreshTemplatePaths) {
                     _existingTemplatePaths.value = repository.findExistingTemplatePaths(next)
+                }
+                if (prev.presets != next.presets || prev.settings.amoledBlackEnabled != next.settings.amoledBlackEnabled) {
+                    runCatching { WidgetUpdater.refreshAll(appContext) }
                 }
             }
         }
@@ -578,7 +582,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
         )
         enqueueDbWrite {
             repository.recordExecutionRun(record)
-            _executionRuns.value = repository.loadExecutionRuns()
+            _executionRuns.value = repository.loadAllExecutionRuns()
         }
         scheduleDebouncedAutoBackup()
 
@@ -604,7 +608,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
     fun deleteExecutionRun(runId: String) {
         enqueueDbWrite {
             repository.deleteExecutionRun(runId)
-            _executionRuns.value = repository.loadExecutionRuns()
+            _executionRuns.value = repository.loadAllExecutionRuns()
         }
         scheduleDebouncedAutoBackup()
     }
@@ -613,6 +617,15 @@ class AutoClickerStateHolder private constructor(context: Context) {
         enqueueDbWrite {
             repository.clearExecutionRuns()
             _executionRuns.value = emptyList()
+        }
+        scheduleDebouncedAutoBackup()
+    }
+
+    fun restoreExecutionRuns(runs: List<ExecutionRunRecord>) {
+        if (runs.isEmpty()) return
+        enqueueDbWrite {
+            repository.upsertExecutionRuns(runs)
+            _executionRuns.value = repository.loadAllExecutionRuns()
         }
         scheduleDebouncedAutoBackup()
     }
@@ -883,9 +896,10 @@ class AutoClickerStateHolder private constructor(context: Context) {
                     } else if (mode == RestoreMode.MERGE && payload.executionRuns.isNotEmpty()) {
                         repository.upsertExecutionRuns(payload.executionRuns)
                     }
-                    _executionRuns.value = repository.loadExecutionRuns()
+                    _executionRuns.value = repository.loadAllExecutionRuns()
                     _snapshots.value = repository.listSnapshots()
                     _existingTemplatePaths.value = repository.findExistingTemplatePaths(nextState)
+                    runCatching { WidgetUpdater.refreshAll(appContext) }
                 }
             }
             if (mode == RestoreMode.OVERWRITE) {

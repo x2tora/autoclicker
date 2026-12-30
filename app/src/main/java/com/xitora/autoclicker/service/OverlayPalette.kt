@@ -58,18 +58,18 @@ data class OverlayPalette(
         fun of(isDark: Boolean, isAmoledBlack: Boolean = false): OverlayPalette {
             return if (isDark) {
                 OverlayPalette(
-                    bgColor = Color.parseColor("#FF232323"),
-                    cardSurface = Color.parseColor("#FF303030"),
+                    bgColor = Color.parseColor(if (isAmoledBlack) "#FF000000" else "#FF232323"),
+                    cardSurface = Color.parseColor(if (isAmoledBlack) "#FF141418" else "#FF303030"),
                     textPrimary = Color.parseColor("#E6FFFFFF"),
                     textSecondary = Color.parseColor("#8AFFFFFF"),
-                    primaryBlue = Color.parseColor("#7A5AF8"),
+                    primaryBlue = Color.parseColor(if (isAmoledBlack) "#7F61FF" else "#7A5AF8"),
                     dangerRed = Color.parseColor("#FF6C61"),
                     emerald = Color.parseColor("#32D74B"),
                     warning = Color.parseColor("#FF9F0A"),
-                    modalStroke = Color.parseColor("#33FFFFFF"),
+                    modalStroke = Color.parseColor(if (isAmoledBlack) "#29FFFFFF" else "#33FFFFFF"),
                     swatchStroke = Color.parseColor("#44FFFFFF"),
                     panelBg = Color.parseColor(if (isAmoledBlack) "#F5000000" else "#F01B1B1B"),
-                    panelStroke = Color.parseColor("#33FFFFFF"),
+                    panelStroke = Color.parseColor(if (isAmoledBlack) "#29FFFFFF" else "#33FFFFFF"),
                     panelLabel = Color.parseColor("#E6FFFFFF"),
                     panelIconTint = Color.parseColor("#8AFFFFFF")
                 )

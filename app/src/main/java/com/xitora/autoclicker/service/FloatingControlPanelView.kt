@@ -16,9 +16,12 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.xitora.autoclicker.R
 import com.xitora.autoclicker.domain.ClickEngineCalculator
 import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.model.ClickTimingConfig
+import com.xitora.autoclicker.model.RepeatMode
+import com.xitora.autoclicker.util.AppLocaleHelper
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -37,11 +40,14 @@ class FloatingControlPanelView(
     private val onAddTargetClick: () -> Unit,
     private val onRemoveTargetClick: () -> Unit,
     private val onToggleRunClick: () -> Unit,
-    private val onPanelDrag: (Float, Float) -> Unit
+    private val onPanelDrag: (Float, Float) -> Unit,
+    private val onPresetSwitchClick: (() -> Unit)? = null,
+    private val onPanelDragEnd: (() -> Unit)? = null
 ) : LinearLayout(context) {
 
     private val closeBtn: IconCanvasButton
     private val collapseBtn: IconCanvasButton
+    private val presetBtn: IconCanvasButton
     private val settingsBtn: IconCanvasButton
     private val lockBtn: IconCanvasButton
     private val recordBtn: IconCanvasButton
@@ -93,6 +99,14 @@ class FloatingControlPanelView(
                 contentDescription = if (isCollapsed) "패널 펼치기" else "패널 접기"
                 applyCollapseVisibility()
             }
+        }
+        presetBtn = IconCanvasButton(context, IconKind.PRESETS).apply {
+            contentDescription = AppLocaleHelper.wrapContext(context).getString(R.string.overlay_panel_preset_menu)
+            layoutParams = LayoutParams(btnSize, btnSize).apply {
+                topMargin = context.dpToPxInt(2f)
+            }
+            visibility = if (onPresetSwitchClick != null) VISIBLE else GONE
+            setOnClickListener { onPresetSwitchClick?.invoke() }
         }
         settingsBtn = IconCanvasButton(context, IconKind.SETTINGS).apply {
             contentDescription = "설정"
@@ -149,7 +163,7 @@ class FloatingControlPanelView(
             }
         }
         repeatLabel = TextView(context).apply {
-            text = "Unlimited"
+            text = AppLocaleHelper.wrapContext(context).getString(R.string.overlay_repeat_infinite)
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -172,6 +186,7 @@ class FloatingControlPanelView(
 
         addView(closeBtn)
         addView(collapseBtn)
+        addView(presetBtn)
         addView(settingsBtn)
         addView(lockBtn)
         addView(recordBtn)
@@ -187,6 +202,7 @@ class FloatingControlPanelView(
         val showExtra = !isCollapsed
         val showMulti = showExtra && (lastMode == ClickMode.MULTI || lastMode == ClickMode.SCENARIO)
         closeBtn.visibility = if (showExtra) VISIBLE else GONE
+        presetBtn.visibility = if (showExtra && onPresetSwitchClick != null) VISIBLE else GONE
         settingsBtn.visibility = if (showExtra) VISIBLE else GONE
         lockBtn.visibility = if (showExtra) VISIBLE else GONE
         recordBtn.visibility = if (showExtra && lastMode == ClickMode.SCENARIO) VISIBLE else GONE
@@ -220,6 +236,8 @@ class FloatingControlPanelView(
         removeBtn.isEnabled = !editBlocked
         addBtn.alpha = if (editBlocked) 0.42f else 1f
         removeBtn.alpha = if (editBlocked) 0.42f else 1f
+        presetBtn.isEnabled = !editBlocked
+        presetBtn.alpha = if (editBlocked) 0.42f else 1f
         settingsBtn.isEnabled = !editBlocked
         settingsBtn.alpha = if (editBlocked) 0.42f else 1f
         lockBtn.isEnabled = !isRunning
@@ -230,14 +248,18 @@ class FloatingControlPanelView(
         playPauseBtn.isRunning = isRunning
         playPauseBtn.contentDescription = if (isRunning) "일시정지" else "실행"
         elapsedLabel.text = ClickEngineCalculator.formatElapsedMmSs(elapsedMs)
-        repeatLabel.text = if (mode == ClickMode.SCENARIO && isRunning && totalScenarioSteps > 0) {
-            if (lastDetectScore != null) {
-                "#${currentScenarioStepOrder}/$totalScenarioSteps · ${lastDetectScore}%"
-            } else {
-                "#${currentScenarioStepOrder}/$totalScenarioSteps"
+        repeatLabel.text = when {
+            mode == ClickMode.SCENARIO && isRunning && totalScenarioSteps > 0 -> {
+                if (lastDetectScore != null) {
+                    "#${currentScenarioStepOrder}/$totalScenarioSteps · ${lastDetectScore}%"
+                } else {
+                    "#${currentScenarioStepOrder}/$totalScenarioSteps"
+                }
             }
-        } else {
-            ClickEngineCalculator.formatRepeatStatusBadge(
+            activeConfig.repeatMode == RepeatMode.INFINITE -> {
+                AppLocaleHelper.wrapContext(context).getString(R.string.overlay_repeat_infinite)
+            }
+            else -> ClickEngineCalculator.formatRepeatStatusBadge(
                 config = activeConfig,
                 elapsedMs = elapsedMs,
                 completedCycles = completedCycles
@@ -254,6 +276,7 @@ class FloatingControlPanelView(
         countLabel.setTextColor(palette.panelLabel)
         closeBtn.customTint = palette.panelIconTint
         collapseBtn.customTint = palette.panelIconTint
+        presetBtn.customTint = palette.panelIconTint
         settingsBtn.customTint = palette.panelIconTint
         lockBtn.customTint = palette.panelIconTint
     }
@@ -300,14 +323,18 @@ class FloatingControlPanelView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasDragging = dragging
                 dragging = false
+                if (wasDragging) {
+                    onPanelDragEnd?.invoke()
+                }
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
-    private enum class IconKind { CLOSE, COLLAPSE, SETTINGS, LOCK, RECORD, ADD, REMOVE }
+    private enum class IconKind { CLOSE, COLLAPSE, PRESETS, SETTINGS, LOCK, RECORD, ADD, REMOVE }
 
     @SuppressLint("ViewConstructor")
     private class IconCanvasButton(
@@ -432,6 +459,26 @@ class FloatingControlPanelView(
                     } else {
                         canvas.drawLine(cx - dx, cy + dy * 0.5f, cx, cy - dy * 0.7f, paint)
                         canvas.drawLine(cx, cy - dy * 0.7f, cx + dx, cy + dy * 0.5f, paint)
+                    }
+                }
+                IconKind.PRESETS -> {
+                    paint.style = Paint.Style.FILL
+                    paint.color = customTint ?: OverlayPalette.BRAND_PURPLE
+                    val lineH = context.dpToPx(2.1f)
+                    val halfW = r * 0.86f
+                    val gapY = r * 0.68f
+                    val dotR = context.dpToPx(1.3f)
+                    listOf(cy - gapY, cy, cy + gapY).forEach { y ->
+                        canvas.drawCircle(cx - halfW, y, dotR, paint)
+                        canvas.drawRoundRect(
+                            cx - halfW + context.dpToPx(4.2f),
+                            y - lineH / 2f,
+                            cx + halfW,
+                            y + lineH / 2f,
+                            lineH,
+                            lineH,
+                            paint
+                        )
                     }
                 }
             }

@@ -65,6 +65,7 @@
     <string name="action_reset">초기화</string>
     <string name="action_reset_filters">필터 초기화</string>
     <string name="action_check_now">확인하기</string>
+    <string name="action_save">저장</string>
 
     <!-- Main Scaffold -->
     <string name="main_selected_count">%1$d개 선택</string>
@@ -270,4 +271,162 @@
     <string name="update_downloading_button">다운로드 중...</string>
     <string name="update_permission_message">출처를 알 수 없는 앱 설치 권한을 허용한 뒤 다시 설치를 눌러주세요.</string>
     <string name="update_ready_message">다운로드가 완료되었습니다. 설치를 계속 진행하세요.</string>
+
+    <!-- Overlay Enhancements -->
+    <string name="overlay_repeat_infinite">무한</string>
+    <string name="overlay_quick_presets">빠른 프리셋 전환</string>
+    <string name="overlay_quick_presets_desc">탭하여 프리셋을 불러오거나 모드를 전환합니다</string>
+    <string name="overlay_no_presets">저장된 프리셋이 없습니다</string>
+    <string name="overlay_preset_switched">\'%1$s\' 프리셋으로 전환했습니다.</string>
+    <string name="overlay_panel_preset_menu">프리셋 전환</string>
+    <string name="overlay_unit_ms">ms</string>
+    <string name="overlay_unit_sec">초</string>
+    <string name="overlay_unit_min">분</string>
+    <string name="overlay_unit_hour">시간</string>
+
+    <!-- Scenario Step Editor -->
+    <string name="scenario_step_title_label">단계 제목</string>
+    <string name="scenario_step_title_placeholder">예: 확인 버튼 클릭</string>
+    <string name="scenario_step_enabled">단계 활성화</string>
+    <string name="scenario_color_section">감지할 픽셀 색상</string>
+    <string name="scenario_color_unset">아직 감지 색상이 지정되지 않았습니다</string>
+    <string name="scenario_color_eyedropper">현재 좌표 색상 추출 (스포이드)</string>
+    <string name="scenario_color_tolerance">색상 허용 오차 (±%1$d)</string>
+    <string name="scenario_color_service_required">접근성 서비스와 오버레이가 켜져 있어야 색상을 추출할 수 있습니다.</string>
+    <string name="scenario_delay_min">최소 대기 시간</string>
+    <string name="scenario_delay_max">최대 대기 시간</string>
+    <string name="scenario_images_section">감지 이미지 템플릿</string>
+    <string name="scenario_images_empty">등록된 감지 이미지가 없습니다</string>
+    <string name="scenario_images_primary">대표</string>
+    <string name="scenario_images_extra">추가 %1$d</string>
+    <string name="scenario_images_pick_gallery">갤러리에서 이미지 가져오기</string>
+    <string name="scenario_images_add_extra">추가 이미지 가져오기</string>
+    <string name="scenario_images_match_logic">다중 이미지 조건</string>
+    <string name="scenario_images_logic_or">하나라도 (OR)</string>
+    <string name="scenario_images_logic_and">모두 (AND)</string>
+    <string name="scenario_images_import_failed">이미지를 가져오지 못했습니다.</string>
+    <string name="scenario_similarity_label">이미지 유사도 기준 (%1$d%%)</string>
+    <string name="scenario_invert_condition">조건 반전 (감지되지 않을 때 실행)</string>
+    <string name="scenario_invert_condition_desc">이미지·색상이 사라졌을 때 매칭 성공으로 처리합니다</string>
+    <string name="scenario_timeout_label">감지 제한 시간 (0 = 무제한)</string>
+    <string name="scenario_branch_section">분기 점프 설정</string>
+    <string name="scenario_branch_match">감지 성공 시 이동</string>
+    <string name="scenario_branch_timeout">제한 시간 초과 시 이동</string>
+    <string name="scenario_branch_next">다음 단계</string>
+    <string name="scenario_branch_step">#%1$d 단계</string>
+    <string name="scenario_post_delay">실행 후 대기 시간</string>
+    <string name="scenario_repeat_interval">반복 클릭 간격</string>
+    <string name="scenario_tap_duration">클릭 유지 시간</string>
+    <string name="scenario_scroll_section">스크롤 설정</string>
+    <string name="scenario_scroll_distance">이동 거리 (dp)</string>
+    <string name="scenario_scroll_duration">소요 시간 (ms)</string>
+    <string name="scenario_step_saved">단계를 저장했습니다.</string>
+    <string name="scenario_step_edit_hint">탭하여 상세 편집</string>
+
+    <!-- Run History -->
+    <string name="history_hero_total_clicks">누적 실행 클릭 수</string>
+    <string name="history_hero_export_csv">CSV 내보내기</string>
+    <string name="history_metric_total_runs">총 실행</string>
+    <string name="history_metric_today_runs">오늘 실행</string>
+    <string name="history_count_suffix">%1$d건</string>
+    <string name="history_search_placeholder">프리셋명, 종료사유, 날짜 검색</string>
+    <string name="history_filter_all">전체</string>
+    <string name="history_chart_title">최근 6개월 실행 추이</string>
+    <string name="history_chart_clear_hint">필터 해제</string>
+    <string name="history_chart_bar_cd">%1$s, %2$d건 실행, 클릭 %3$s회</string>
+    <string name="history_calendar_title">월간 실행 캘린더</string>
+    <string name="history_calendar_prev">이전 달</string>
+    <string name="history_calendar_next">다음 달</string>
+    <string name="history_calendar_day_cd">%1$s, %2$d건 실행</string>
+    <string name="history_calendar_state_selected">선택됨</string>
+    <string name="history_calendar_state_unselected">선택 안 됨</string>
+    <string name="history_filter_active_day">%1$s 기록 보기</string>
+    <string name="history_filter_active_month">%1$s 기록 보기</string>
+    <string name="history_section_records">실행 기록 (%1$d건)</string>
+    <string name="history_delete_all">전체 삭제</string>
+    <string name="history_delete_all_title">실행 기록 전체 삭제</string>
+    <string name="history_delete_all_message">총 %1$d건의 실행 기록을 모두 삭제합니다. 삭제 직후 하단 버튼으로 실행취소할 수 있습니다.</string>
+    <string name="history_deleted_all_toast">%1$d건의 기록을 삭제했습니다.</string>
+    <string name="history_undo">실행취소</string>
+    <string name="history_undo_done">삭제한 기록을 복원했습니다.</string>
+    <string name="history_empty_title">아직 실행 기록이 없습니다</string>
+    <string name="history_empty_desc">오버레이에서 자동 클릭을 실행하고 중지하면 여기에 기록됩니다.</string>
+    <string name="history_empty_filtered_title">조건에 맞는 기록이 없습니다</string>
+    <string name="history_empty_filtered_desc">검색어나 날짜·모드 필터를 해제해 보세요.</string>
+    <string name="history_delete_record_cd">기록 삭제</string>
+    <string name="history_month_label">%1$d년 %2$d월</string>
+    <string name="history_month_short">%1$d월</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_preset_label">1탭 프리셋 실행</string>
+    <string name="widget_preset_desc">고정되거나 첫 번째 프리셋을 홈 화면에서 바로 실행합니다</string>
+    <string name="widget_preset_empty">프리셋 없음</string>
+    <string name="widget_preset_empty_sub">앱을 열어 첫 프리셋을 만드세요</string>
+    <string name="widget_preset_launch_btn">실행</string>
+    <string name="widget_status_label">오토 클리커 상태</string>
+    <string name="widget_status_desc">접근성 및 오버레이 상태를 확인하고 빠르게 토글합니다</string>
+    <string name="widget_status_acc_on">접근성 활성</string>
+    <string name="widget_status_acc_off">접근성 꺼짐</string>
+    <string name="widget_status_running">실행 중</string>
+    <string name="widget_status_shown">오버레이 표시 중</string>
+    <string name="widget_status_hidden">오버레이 숨김</string>
+    <string name="widget_status_btn_show">켜기</string>
+    <string name="widget_status_btn_hide">끄기</string>
+    <string name="widget_status_btn_perm">설정</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">건너뛰기</string>
+    <string name="onboarding_prev">이전</string>
+    <string name="onboarding_next">다음</string>
+    <string name="onboarding_start">시작하기</string>
+    <string name="onboarding_step_indicator">%1$d / 3</string>
+    <string name="onboarding_step1_title">3가지 자동 클릭 모드</string>
+    <string name="onboarding_step1_desc">단순 반복부터 이미지 감지 기반 시나리오까지 필요에 맞는 방식을 선택하세요.</string>
+    <string name="onboarding_step2_title">필수 권한 체크리스트</string>
+    <string name="onboarding_step2_desc">원활한 동작을 위해 접근성 서비스와 배터리 예외 설정을 확인해 주세요.</string>
+    <string name="onboarding_step2_acc_title">접근성 서비스</string>
+    <string name="onboarding_step2_acc_desc">터치 제스처와 오버레이 표시에 필수</string>
+    <string name="onboarding_step2_battery_title">배터리 최적화 예외</string>
+    <string name="onboarding_step2_battery_desc">장시간 실행 시 백그라운드 종료 방지 (권장)</string>
+    <string name="onboarding_step2_status_done">완료</string>
+    <string name="onboarding_step2_status_needed">설정 필요</string>
+    <string name="onboarding_step3_title">첫 프리셋 바로 만들기</string>
+    <string name="onboarding_step3_desc">원하는 모드의 기본 프리셋을 한 번에 생성하고 바로 시작할 수 있습니다.</string>
+    <string name="onboarding_quick_single_name">빠른 단일 클릭</string>
+    <string name="onboarding_quick_multi_name">빠른 다중 클릭</string>
+    <string name="onboarding_quick_scenario_name">빠른 시나리오</string>
+    <string name="onboarding_quick_cta">생성하고 시작</string>
+    <string name="onboarding_created_toast">\'%1$s\' 프리셋을 생성했습니다.</string>
+    <string name="onboarding_reopen">온보딩 가이드 다시 보기</string>
+    <string name="onboarding_reopen_desc">핵심 모드, 권한 체크리스트, 빠른 시작 안내</string>
+
+    <!-- Touch Test Screen -->
+    <string name="touch_test_title">터치 테스트</string>
+    <string name="touch_test_subtitle">절대 좌표·CPS·지터와 산점도 히트맵을 확인하세요</string>
+    <string name="touch_test_count">터치 횟수</string>
+    <string name="touch_test_interval">클릭 간격</string>
+    <string name="touch_test_cps">실시간 CPS</string>
+    <string name="touch_test_jitter">간격 지터</string>
+    <string name="touch_test_abs_coord">절대 화면 좌표</string>
+    <string name="touch_test_local_coord">패드 내 좌표</string>
+    <string name="touch_test_pad_hint">이 영역을 탭하거나 오버레이를 켜서 반응과 분포를 확인하세요</string>
+    <string name="touch_test_reset">기록 초기화</string>
+    <string name="touch_test_overlay_cta">오버레이 테스트</string>
+    <string name="touch_test_samples">%1$d개 포인트 기록</string>
+
+    <!-- Guide Screen -->
+    <string name="guide_title">권한 가이드</string>
+    <string name="guide_subtitle">자동 클릭이 정상 동작하도록 필수 설정을 확인하세요</string>
+    <string name="guide_battery_status_on">예외 적용됨</string>
+    <string name="guide_battery_status_off">최적화 중</string>
+    <string name="guide_battery_btn_request">배터리 최적화 예외 설정</string>
+    <string name="guide_battery_btn_open">배터리 설정 열기</string>
+    <string name="guide_oem_section">제조사별 백그라운드 종료 방지</string>
+    <string name="guide_oem_samsung_title">Samsung One UI</string>
+    <string name="guide_oem_samsung_body">설정 → 애플리케이션 → 오토 클리커 → 배터리 → \'제한 없음\' 선택.\n디바이스 케어 → 배터리 → 백그라운드 사용 제한 → \'절전 예외 앱\'에 추가하세요.</string>
+    <string name="guide_oem_xiaomi_title">Xiaomi HyperOS / MIUI</string>
+    <string name="guide_oem_xiaomi_body">앱 정보 → \'자동 시작\' 켜기 → 배터리 절약 → \'제한 없음\' 선택.\n최근 앱 화면에서 오토 클리커 카드를 길게 눌러 자물쇠(고정)를 설정하세요.</string>
+    <string name="guide_oem_pixel_title">Pixel / 순정 Android</string>
+    <string name="guide_oem_pixel_body">설정 → 앱 → 오토 클리커 → 앱 배터리 사용량 → \'백그라운드 사용 허용\' 켜기 → 텍스트 탭 후 \'제한 없음\'을 선택하세요.</string>
+    <string name="guide_onboarding_btn">시작 가이드 다시 보기</string>
 </resources>

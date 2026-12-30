@@ -23,9 +23,10 @@ object ImageMatchTestOverlay {
         step: ScenarioStep,
         result: ScreenDetector.ImageMatchResult?,
         isDark: Boolean,
-        onDismiss: () -> Unit
+        onDismiss: () -> Unit,
+        isAmoledBlack: Boolean = false
     ): View {
-        val p = OverlayPalette.of(isDark)
+        val p = OverlayPalette.of(isDark, isAmoledBlack)
         val matched = result?.matched == true
         val accent = if (matched) p.emerald else p.warning
 

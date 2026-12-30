@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
     private var pendingShortcutAction by mutableStateOf<String?>(null)
+    private var pendingShortcutPresetId by mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocaleHelper.wrapContext(newBase))
@@ -49,8 +50,13 @@ class MainActivity : ComponentActivity() {
 
     private fun captureShortcutAction(intent: Intent?) {
         val action = intent?.action ?: return
-        if (action == ACTION_SINGLE_OVERLAY || action == ACTION_MULTI_OVERLAY || action == ACTION_OPEN_PRESETS) {
+        if (action == ACTION_SINGLE_OVERLAY ||
+            action == ACTION_MULTI_OVERLAY ||
+            action == ACTION_OPEN_PRESETS ||
+            action == ACTION_LAUNCH_PRESET
+        ) {
             pendingShortcutAction = action
+            pendingShortcutPresetId = intent.getStringExtra(EXTRA_PRESET_ID)
         }
     }
 
@@ -134,7 +140,11 @@ class MainActivity : ComponentActivity() {
                 MainScaffoldScreen(
                     viewModel = viewModel,
                     shortcutAction = pendingShortcutAction,
-                    onShortcutHandled = { pendingShortcutAction = null },
+                    shortcutPresetId = pendingShortcutPresetId,
+                    onShortcutHandled = {
+                        pendingShortcutAction = null
+                        pendingShortcutPresetId = null
+                    },
                 )
             }
         }
@@ -144,5 +154,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SINGLE_OVERLAY = "com.xitora.autoclicker.action.SINGLE_OVERLAY"
         const val ACTION_MULTI_OVERLAY = "com.xitora.autoclicker.action.MULTI_OVERLAY"
         const val ACTION_OPEN_PRESETS = "com.xitora.autoclicker.action.OPEN_PRESETS"
+        const val ACTION_LAUNCH_PRESET = "com.xitora.autoclicker.action.LAUNCH_PRESET"
+        const val EXTRA_PRESET_ID = "com.xitora.autoclicker.extra.PRESET_ID"
     }
 }

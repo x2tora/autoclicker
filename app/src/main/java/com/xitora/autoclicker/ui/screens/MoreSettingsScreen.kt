@@ -109,6 +109,7 @@ fun MoreSettingsScreen(
     onResetAllData: () -> Unit,
     onCheckUpdate: () -> Unit,
     onFeedback: (String) -> Unit,
+    onOpenOnboarding: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -692,6 +693,14 @@ fun MoreSettingsScreen(
                         } else null,
                         showChevron = !updateUiState.isChecking,
                         onClick = onCheckUpdate,
+                    )
+                }
+                item {
+                    IrisListItem(
+                        headline = stringResource(R.string.onboarding_reopen),
+                        supporting = stringResource(R.string.onboarding_reopen_desc),
+                        showChevron = true,
+                        onClick = onOpenOnboarding,
                     )
                 }
                 item {

@@ -70,15 +70,18 @@ sealed interface AppScreenRoute {
     data object Settings : AppScreenRoute
     data object TouchTest : AppScreenRoute
     data object Guide : AppScreenRoute
+    data object Onboarding : AppScreenRoute
 }
 
 @Composable
 fun MainScaffoldScreen(
     viewModel: AutoClickerViewModel,
     shortcutAction: String? = null,
+    shortcutPresetId: String? = null,
     onShortcutHandled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
     val existingTemplatePaths by viewModel.existingTemplatePaths.collectAsStateWithLifecycle()
     val runtime by remember(viewModel) {
         viewModel.runtime.map {
@@ -122,6 +125,7 @@ fun MainScaffoldScreen(
     var showAccessibilityDialog by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
+    var onboardingGateChecked by rememberSaveable { mutableStateOf(false) }
 
     val isMultiSelectActive = !pageStack.canPop && activeTab == 0 && selectedIds.isNotEmpty()
 
@@ -144,7 +148,16 @@ fun MainScaffoldScreen(
         }
     }
 
-    LaunchedEffect(shortcutAction) {
+    LaunchedEffect(isLoaded) {
+        if (isLoaded && !onboardingGateChecked) {
+            onboardingGateChecked = true
+            if (!state.settings.onboardingCompleted && state.presets.isEmpty() && shortcutAction == null) {
+                pageStack.push(AppScreenRoute.Onboarding)
+            }
+        }
+    }
+
+    LaunchedEffect(shortcutAction, shortcutPresetId, isLoaded) {
         when (shortcutAction) {
             MainActivity.ACTION_SINGLE_OVERLAY -> {
                 launchOverlaySafely(ClickMode.SINGLE)
@@ -157,6 +170,18 @@ fun MainScaffoldScreen(
             MainActivity.ACTION_OPEN_PRESETS -> {
                 while (pageStack.canPop) pageStack.pop()
                 activeTab = 1
+                onShortcutHandled()
+            }
+            MainActivity.ACTION_LAUNCH_PRESET -> {
+                if (!isLoaded) return@LaunchedEffect
+                val targetPreset = shortcutPresetId?.let { id ->
+                    state.presets.firstOrNull { it.id == id && !it.isArchived }
+                }
+                if (targetPreset != null) {
+                    launchOverlaySafely(targetPreset.mode, targetPreset.id)
+                } else {
+                    launchOverlaySafely(ClickMode.SINGLE)
+                }
                 onShortcutHandled()
             }
         }
@@ -472,6 +497,7 @@ fun MainScaffoldScreen(
                                             onFeedback = { toastState.show(it) },
                                             embedded = true,
                                             embeddedContentPadding = embeddedPadding,
+                                            onUpdateScenarioStep = { viewModel.updateScenarioStep(it) },
                                         )
                                     },
                                 )
@@ -484,6 +510,14 @@ fun MainScaffoldScreen(
                                     onDeleteRun = { runId ->
                                         viewModel.deleteExecutionRun(runId)
                                         toastState.show(context.getString(R.string.toast_run_deleted))
+                                    },
+                                    onClearAllRuns = { viewModel.clearExecutionRuns() },
+                                    onRestoreRuns = { runs ->
+                                        viewModel.restoreExecutionRuns(runs)
+                                        toastState.show(context.getString(R.string.history_undo_done))
+                                    },
+                                    onUndoableMessage = { msg, actionLabel, onAction ->
+                                        toastState.show(msg, actionLabel, onAction)
                                     },
                                 )
                                 else -> ToolsScreen(
@@ -538,6 +572,7 @@ fun MainScaffoldScreen(
                         onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
                         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                         onFeedback = { toastState.show(it) },
+                        onUpdateScenarioStep = { viewModel.updateScenarioStep(it) },
                     )
                 }
                 AppScreenRoute.Settings -> {
@@ -582,10 +617,14 @@ fun MainScaffoldScreen(
                             viewModel.checkForUpdate(manual = true, onFeedback = { toastState.show(it) })
                         },
                         onFeedback = { toastState.show(it) },
+                        onOpenOnboarding = { navigateTo(AppScreenRoute.Onboarding) },
                     )
                 }
                 AppScreenRoute.TouchTest -> {
-                    TouchTestScreen(onBack = { pageStack.pop() })
+                    TouchTestScreen(
+                        onBack = { pageStack.pop() },
+                        onTestOverlay = { launchOverlaySafely(ClickMode.SINGLE) },
+                    )
                 }
                 AppScreenRoute.Guide -> {
                     GuideScreen(
@@ -593,6 +632,25 @@ fun MainScaffoldScreen(
                         onBack = { pageStack.pop() },
                         onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
                         onOpenAppInfoSettings = { viewModel.openAppInfoSettings() },
+                        onOpenOnboarding = { navigateTo(AppScreenRoute.Onboarding) },
+                    )
+                }
+                AppScreenRoute.Onboarding -> {
+                    OnboardingScreen(
+                        isAccessibilityEnabled = runtime.isAccessibilityEnabled,
+                        onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                        onCreateQuickPreset = { mode, name ->
+                            if (mode == ClickMode.SCENARIO && state.scenarioSteps.isEmpty()) {
+                                viewModel.addScenarioStep()
+                            }
+                            val created = viewModel.savePreset(name, mode)
+                            viewModel.applyPreset(created)
+                            toastState.show(context.getString(R.string.onboarding_created_toast, created.name))
+                        },
+                        onComplete = {
+                            viewModel.updateOnboardingCompleted(true)
+                            pageStack.pop()
+                        },
                     )
                 }
             }

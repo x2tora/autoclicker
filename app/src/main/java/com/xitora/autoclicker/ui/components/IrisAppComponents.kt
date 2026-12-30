@@ -204,16 +204,28 @@ fun IrisOdometerText(
 class IrisToastState {
     var message by mutableStateOf<String?>(null)
         private set
+    var actionLabel by mutableStateOf<String?>(null)
+        private set
+    var onAction by mutableStateOf<(() -> Unit)?>(null)
+        private set
     var seq by mutableLongStateOf(0L)
         private set
 
-    fun show(text: String) {
+    fun show(
+        text: String,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null,
+    ) {
         message = text
+        this.actionLabel = actionLabel
+        this.onAction = onAction
         seq++
     }
 
     fun dismiss() {
         message = null
+        actionLabel = null
+        onAction = null
     }
 }
 
@@ -231,15 +243,21 @@ fun IrisToastBanner(
     durationMs: Long = 2400L,
 ) {
     val activeMessage = state.message
+    val activeActionLabel = state.actionLabel
+    val activeAction = state.onAction
     LaunchedEffect(state.seq) {
         if (state.message != null) {
-            delay(durationMs)
+            delay(if (state.actionLabel != null) maxOf(durationMs, 4800L) else durationMs)
             state.dismiss()
         }
     }
 
     var lastRendered by remember { mutableStateOf("") }
-    if (activeMessage != null) lastRendered = activeMessage
+    var lastActionLabel by remember { mutableStateOf<String?>(null) }
+    if (activeMessage != null) {
+        lastRendered = activeMessage
+        lastActionLabel = activeActionLabel
+    }
 
     val shape = IrisDesign.shapes.pill
     val colors = IrisTheme.colors
@@ -253,10 +271,10 @@ fun IrisToastBanner(
         exit = slideOutVertically { it / 2 } + fadeOut(),
         modifier = modifier,
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .padding(horizontal = spacing.xl)
-                .widthIn(max = 360.dp)
+                .widthIn(max = 380.dp)
                 .softShadow(
                     shape = shape,
                     blur = 18.dp,
@@ -266,17 +284,50 @@ fun IrisToastBanner(
                 .glass(shape, GlassDefaults.popup())
                 .clip(shape)
                 .irisClickable(onClick = { state.dismiss() }, haptic = null)
-                .padding(horizontal = spacing.lg, vertical = spacing.sm),
-            contentAlignment = Alignment.Center,
+                .padding(
+                    start = spacing.lg,
+                    end = if (lastActionLabel != null) spacing.xs else spacing.lg,
+                    top = spacing.xs,
+                    bottom = spacing.xs,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             IrisText(
                 text = lastRendered,
                 style = IrisDesign.type.bodySmall.copy(fontWeight = FontWeight.Medium),
                 color = colors.content,
-                textAlign = TextAlign.Center,
+                textAlign = if (lastActionLabel != null) TextAlign.Start else TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(vertical = spacing.xxs),
             )
+            if (lastActionLabel != null && activeAction != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(shape)
+                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
+                        .irisClickable(
+                            onClick = {
+                                val cb = activeAction
+                                state.dismiss()
+                                cb()
+                            },
+                            haptic = IrisHaptic.Tap,
+                        )
+                        .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IrisText(
+                        text = lastActionLabel.orEmpty(),
+                        style = IrisDesign.type.caption.copy(fontWeight = FontWeight.Bold),
+                        color = colors.accentText,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

@@ -238,7 +238,8 @@ data class AppSettings(
     val maxRunMinutes: Int = 0,
     val batteryStopPercent: Int = 0,
     val volumeKeyControlEnabled: Boolean = false,
-    val autoSwitchPresetByApp: Boolean = false
+    val autoSwitchPresetByApp: Boolean = false,
+    val onboardingCompleted: Boolean = false
 )
 
 @Serializable
