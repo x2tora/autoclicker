@@ -27,6 +27,8 @@ class AutoClickerViewModel(application: Application) : AndroidViewModel(applicat
     val stateHolder = AutoClickerStateHolder.getInstance(appContext)
 
     val state: StateFlow<AutoClickerDataState> = stateHolder.state
+    val isLoaded: StateFlow<Boolean> = stateHolder.isLoaded
+    val existingTemplatePaths: StateFlow<Set<String>> = stateHolder.existingTemplatePaths
     val runtime: StateFlow<OverlayRuntimeState> = stateHolder.runtime
     val executionRuns: StateFlow<List<ExecutionRunRecord>> = stateHolder.executionRuns
     val snapshots: StateFlow<List<BackupSnapshotMeta>> = stateHolder.snapshots

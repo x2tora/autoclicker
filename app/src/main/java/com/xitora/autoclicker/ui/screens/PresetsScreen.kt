@@ -1,8 +1,5 @@
 package com.xitora.autoclicker.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +46,7 @@ import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
 import com.xitora.autoclicker.ui.components.IrisStatusPill
-import com.xitora.autoclicker.ui.components.QrShareDialog
+import com.xitora.autoclicker.ui.components.rememberPresetActionController
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
@@ -58,7 +55,6 @@ import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.uiDescription
 import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
-import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.content.IrisIconTile
@@ -70,7 +66,6 @@ import dev.irisui.effects.IrisHaptic
 import dev.irisui.inputs.IrisSearchBar
 import dev.irisui.navigation.IrisChip
 import dev.irisui.navigation.IrisChipRow
-import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisMenuDivider
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
@@ -85,6 +80,7 @@ private enum class PresetsChipFilter {
 @Composable
 fun PresetsScreen(
     state: AutoClickerDataState,
+    existingTemplatePaths: Set<String>,
     runtime: OverlayRuntimeState,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -102,24 +98,27 @@ fun PresetsScreen(
     onExportPresetJson: (String, Boolean) -> String?,
     onFeedback: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     val motion = IrisDesign.motion
+    val actions = rememberPresetActionController(
+        onExportPresetJson = onExportPresetJson,
+        onDeletePreset = onDeletePreset,
+        onFeedback = onFeedback,
+        deleteDialogMessage = { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업이 저장됩니다." },
+    )
 
     var selectedModeFilter by remember { mutableStateOf<ClickMode?>(null) }
     var chipFilter by remember { mutableStateOf(PresetsChipFilter.ALL) }
-    var deleteTarget by remember { mutableStateOf<ClickPreset?>(null) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var qrTarget by remember { mutableStateOf<ClickPreset?>(null) }
-    var showQrDialog by remember { mutableStateOf(false) }
 
     val activePresets = remember(state.presets) { state.presets.filterNot { it.isArchived } }
     val archivedPresets = remember(state.presets) { state.presets.filter { it.isArchived } }
     val pinnedCount = remember(activePresets) { activePresets.count { it.isPinned } }
-    val attentionCount = remember(activePresets, runtime.isAccessibilityEnabled) {
-        activePresets.count { ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null }
+    val attentionCount = remember(activePresets, runtime.isAccessibilityEnabled, existingTemplatePaths) {
+        activePresets.count {
+            ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
+        }
     }
 
     val modeCounts = remember(activePresets) {
@@ -146,6 +145,7 @@ fun PresetsScreen(
         chipFilter,
         query,
         runtime.isAccessibilityEnabled,
+        existingTemplatePaths,
     ) {
         val visibleModes = if (selectedModeFilter != null) listOf(selectedModeFilter!!) else ClickMode.entries
         visibleModes.associateWith { mode ->
@@ -156,7 +156,7 @@ fun PresetsScreen(
                         PresetsChipFilter.ALL -> true
                         PresetsChipFilter.PINNED -> preset.isPinned
                         PresetsChipFilter.ATTENTION ->
-                            ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled) != null
+                            ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
                         PresetsChipFilter.ARCHIVED -> false
                     }
             }.sortedWith(compareByDescending<ClickPreset> { it.isPinned }.thenByDescending { it.createdAtMs })
@@ -205,7 +205,9 @@ fun PresetsScreen(
                     val isSelected = selectedModeFilter == mode
                     val count = modeCounts[mode] ?: 0
                     IrisContainerCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics(mergeDescendants = true) {},
                         containerColor = if (isSelected) modeSoft else surfaces.surfaceBase,
                         borderColor = if (isSelected) modeColor else surfaces.hairline,
                         borderWidth = if (isSelected) 1.5.dp else 0.5.dp,
@@ -384,13 +386,10 @@ fun PresetsScreen(
                                             )
                                             IrisIconButton(
                                                 icon = SolarIcons.Trash,
-                                                onClick = {
-                                                    deleteTarget = preset
-                                                    showDeleteDialog = true
-                                                },
+                                                onClick = { actions.requestDelete(preset) },
                                                 contentDescription = "삭제",
                                                 style = IconButtonStyle.Plain,
-                                                size = 36.dp,
+                                                size = 48.dp,
                                                 tint = colors.destructive,
                                             )
                                         }
@@ -522,25 +521,11 @@ fun PresetsScreen(
                                 PresetModeCard(
                                     preset = preset,
                                     isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
-                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled),
+                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
                                     onCardClick = { onOpenDetailPreset(preset.id) },
                                     onLaunch = { onLaunchOverlay(preset.mode, preset.id) },
-                                    onCopyCode = {
-                                        val code = preset.shortCode.ifBlank {
-                                            ReportCalculator.generateShortCode(preset.id, preset.mode)
-                                        }
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("macro_code", code))
-                                        onFeedback("코드 $code 복사됨")
-                                    },
-                                    onCopyJson = {
-                                        val exported = onExportPresetJson(preset.id, true)
-                                        if (exported != null) {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("preset_json", exported))
-                                            onFeedback("프리셋 JSON을 복사했습니다.")
-                                        }
-                                    },
+                                    onCopyCode = { actions.copyCode(preset) },
+                                    onCopyJson = { actions.copyPresetJson(preset.id, true) },
                                     onTogglePin = {
                                         onTogglePin(preset.id)
                                         onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
@@ -549,18 +534,9 @@ fun PresetsScreen(
                                         onToggleArchive(preset.id)
                                         onFeedback("보관함으로 이동했습니다.")
                                     },
-                                    onSharePngCard = {
-                                        val file = ShareCardGenerator.renderPresetSummaryPng(context, preset, colors.isDark)
-                                        ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
-                                    },
-                                    onShareQr = {
-                                        qrTarget = preset
-                                        showQrDialog = true
-                                    },
-                                    onDelete = {
-                                        deleteTarget = preset
-                                        showDeleteDialog = true
-                                    },
+                                    onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
+                                    onShareQr = { actions.requestQrShare(preset) },
+                                    onDelete = { actions.requestDelete(preset) },
                                 )
                             }
                         }
@@ -570,31 +546,7 @@ fun PresetsScreen(
         }
     }
 
-    IrisDialog(
-        visible = showDeleteDialog,
-        onDismissRequest = { showDeleteDialog = false },
-        title = "프리셋 삭제",
-        message = deleteTarget?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업이 저장됩니다." },
-        confirmText = "삭제",
-        dismissText = "취소",
-        destructive = true,
-        onConfirm = {
-            deleteTarget?.let {
-                onDeletePreset(it.id)
-                onFeedback("프리셋을 삭제했습니다.")
-            }
-            showDeleteDialog = false
-        },
-    )
-
-    QrShareDialog(
-        visible = showQrDialog,
-        preset = qrTarget,
-        fullJson = qrTarget?.let { onExportPresetJson(it.id, true).orEmpty() }.orEmpty(),
-        compactJson = qrTarget?.let { onExportPresetJson(it.id, false).orEmpty() }.orEmpty(),
-        onDismiss = { showQrDialog = false },
-        onFeedback = onFeedback,
-    )
+    actions.Dialogs()
 }
 
 @Composable
@@ -707,7 +659,7 @@ private fun PresetModeCard(
                         )
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(48.dp)
                                 .irisPressable(
                                     onClick = onCopyCode,
                                     shape = IrisDesign.shapes.xs,
@@ -803,7 +755,7 @@ private fun PresetModeCard(
                             onClick = { menuOpen = true },
                             contentDescription = "더보기",
                             style = IconButtonStyle.Plain,
-                            size = 32.dp,
+                            size = 48.dp,
                             tint = colors.contentSecondary,
                         )
                     }

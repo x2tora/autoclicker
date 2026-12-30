@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,9 @@ import dev.irisui.navigation.titleScrollOffset
 import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -82,6 +86,7 @@ fun MoreSettingsScreen(
     onFeedback: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = IrisTheme.colors
     val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
@@ -97,28 +102,39 @@ fun MoreSettingsScreen(
 
     val importFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("파일을 읽을 수 없습니다.")
-        }.onSuccess { raw ->
-            onImportAllJson(raw)
-                .onSuccess { onFeedback("전체 백업 JSON을 가져왔습니다.") }
-                .onFailure { onFeedback("가져오기 실패: ${it.message}") }
-        }.onFailure {
-            onFeedback("파일 읽기 오류: ${it.message}")
+        scope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("파일을 읽을 수 없습니다.")
+                }
+            }
+            readResult.onSuccess { raw ->
+                withContext(Dispatchers.IO) { onImportAllJson(raw) }
+                    .onSuccess { onFeedback("전체 백업 JSON을 가져왔습니다.") }
+                    .onFailure { onFeedback("가져오기 실패: ${it.message}") }
+            }.onFailure {
+                onFeedback("파일 읽기 오류: ${it.message}")
+            }
         }
     }
 
     val exportFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(onExportAllJson().toByteArray(Charsets.UTF_8))
-            } ?: error("파일에 쓸 수 없습니다.")
-        }.onSuccess {
-            onFeedback("백업 JSON 파일을 저장했습니다.")
-        }.onFailure {
-            onFeedback("저장 오류: ${it.message}")
+        scope.launch {
+            val writeResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val payload = onExportAllJson().toByteArray(Charsets.UTF_8)
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(payload)
+                    } ?: error("파일에 쓸 수 없습니다.")
+                }
+            }
+            writeResult.onSuccess {
+                onFeedback("백업 JSON 파일을 저장했습니다.")
+            }.onFailure {
+                onFeedback("저장 오류: ${it.message}")
+            }
         }
     }
 
@@ -404,9 +420,12 @@ fun MoreSettingsScreen(
                                 leading = { IrisListIcon(SolarIcons.Copy, colors.contentSecondary) },
                                 showChevron = true,
                                 onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("app_backup", onExportAllJson()))
-                                    onFeedback("전체 백업 JSON을 클립보드에 복사했습니다.")
+                                    scope.launch {
+                                        val raw = withContext(Dispatchers.IO) { onExportAllJson() }
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("app_backup", raw))
+                                        onFeedback("전체 백업 JSON을 클립보드에 복사했습니다.")
+                                    }
                                 },
                             )
                         }

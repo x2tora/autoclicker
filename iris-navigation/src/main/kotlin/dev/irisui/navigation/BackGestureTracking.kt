@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import dev.irisui.effects.isOplusDevice
 
 /**
  * Lets the system tell a single-activity app where the finger is during the edge back gesture, so that
@@ -58,7 +59,7 @@ fun BackEventCompat.travelFromEdge(width: Float): Float =
     if (swipeEdge == BackEventCompat.EDGE_RIGHT) width - touchX else touchX
 
 private fun widenWindow(view: View): (() -> Unit)? {
-    if (Build.VERSION.SDK_INT < 36) return null
+    if (Build.VERSION.SDK_INT < 36 || !isOplusDevice()) return null
     val activity = view.context.findActivity() ?: return null
     if (activity.isInMultiWindowMode) return null
     val windowManager = activity.windowManager

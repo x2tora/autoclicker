@@ -77,6 +77,14 @@ class PageStack<T : Any>(initial: T) {
         entries.add(PageEntry(nextId++, page, entering = true))
     }
 
+    fun replaceTop(page: T) {
+        lastAction = PageAction.Push
+        if (entries.isNotEmpty()) {
+            entries.removeAt(entries.lastIndex)
+        }
+        entries.add(PageEntry(nextId++, page, entering = true))
+    }
+
     fun pop(): Boolean = pop(viaGesture = false)
 
     internal fun pop(viaGesture: Boolean): Boolean {

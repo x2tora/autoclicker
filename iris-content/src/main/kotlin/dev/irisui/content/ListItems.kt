@@ -3,6 +3,7 @@ package dev.irisui.content
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -137,18 +138,18 @@ fun IrisListItem(
     }
 }
 
-/** The "go to" chevron at the end of a row (Solar Icons). */
+/** Solar chevron at the end of a navigation row. */
 @Composable
 private fun RowChevron(color: Color) {
     IrisIcon(IrisIcons.ChevronRight, null, tint = color, size = 18.dp)
 }
 
-/** The small up / down arrows of a row that opens a choice menu (Solar Icons). */
+/** Up / down Solar chevrons for a row that opens a choice menu. */
 @Composable
 private fun RowDropdownArrows(color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy((-7).dp)) {
-        IrisIcon(IrisIcons.ChevronRight, null, Modifier.rotate(-90f), tint = color, size = 14.dp)
-        IrisIcon(IrisIcons.ChevronRight, null, Modifier.rotate(90f), tint = color, size = 14.dp)
+        IrisIcon(IrisIcons.ChevronRight, null, Modifier.rotate(-90f), tint = color, size = 15.dp)
+        IrisIcon(IrisIcons.ChevronRight, null, Modifier.rotate(90f), tint = color, size = 15.dp)
     }
 }
 
@@ -200,11 +201,15 @@ fun IrisGroupedList(
     content: GroupedListScope.() -> Unit,
 ) {
     val scope = GroupedListScope().apply(content)
+    val colors = IrisTheme.colors
+    val cardShape = IrisTheme.shapes.card
+    val hairline = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(IrisTheme.shapes.card)
-            .background(color),
+            .clip(cardShape)
+            .background(color)
+            .border(width = 0.5.dp, color = hairline, shape = cardShape),
     ) {
         scope.items.forEachIndexed { index, item ->
             if (index > 0) IrisDivider(start = dividerStart, end = 16.dp)

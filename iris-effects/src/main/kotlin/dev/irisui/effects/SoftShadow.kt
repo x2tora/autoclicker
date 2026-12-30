@@ -1,5 +1,8 @@
 package dev.irisui.effects
 
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint
+import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -7,37 +10,32 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * A soft drop shadow that looks the same on every Android version from 26 on. It needs no shader, no blur effect and no
- * system elevation: the shadow is the outline of [shape] drawn again and again, each time a little bigger and a little
- * fainter, so that the layers add up to a smooth fall-off. It starts inside the outline (up to half of [blur]) and ends
- * [blur] outside it, so a shadow that is moved by [offsetY] stays soft and never shows as a second copy of the element.
- * A dark shadow cannot be seen on a black background: in a dark theme it needs a lighter surface under it and more alpha.
- *
- * The shadow sits behind the element. With [cutOut] (the default) the area under the element is left free, so that the
- * shadow does not darken a translucent surface such as glass; turn it off for opaque elements to save the clip.
- * Give the parent some room and do not clip it, the shadow is drawn outside the bounds.
- *
- * It follows any [Shape], also the pill and the metaball shape: corners get round, thin necks keep their width.
+ * A soft drop shadow that looks the same on every Android version from 26 on.
+ * Recorded ONCE into a cached [GraphicsLayer] so scrolling and redraws blit a single GPU quad
+ * with zero per-frame path clips or multi-stroke overdraw.
  */
 fun Modifier.softShadow(
     shape: Shape,
@@ -48,82 +46,117 @@ fun Modifier.softShadow(
     spread: Dp = 0.dp,
     cutOut: Boolean = true,
 ): Modifier = this.drawWithCache {
-    if (size.width <= 0f || size.height <= 0f) {
+    if (size.width <= 0f || size.height <= 0f || color.alpha <= 0f) {
         return@drawWithCache onDrawBehind {}
     }
     val outline = shape.createOutline(size, layoutDirection, this)
     val blurPx = blur.toPx().coerceAtLeast(1f)
     val spreadPx = spread.toPx()
-    val offset = Offset(offsetX.toPx(), offsetY.toPx())
-    val cutPath = if (cutOut) Path().apply { addOutline(outline) } else null
-    val layerPath = Path()
-    // One layer for about every dp of fall-off, so that there are no visible steps.
-    // How far inside the outline the fall-off starts; limited so that thin elements keep a core.
-    val inner = minOf(blurPx / 2f, size.minDimension * 0.4f)
-    val range = inner + blurPx
-    val layers = ceil(range / 1.dp.toPx()).toInt().coerceIn(6, 56)
-    val alphas = layerAlphas(color.alpha, layers)
-    val pad = ceil(blurPx + spreadPx.coerceAtLeast(0f) + maxOf(abs(offset.x), abs(offset.y))).toInt() + 2
-    val cachedW = ceil(size.width).toInt() + 2 * pad
-    val cachedH = ceil(size.height).toInt() + 2 * pad
+    val ox = offsetX.toPx()
+    val oy = offsetY.toPx()
+    val offset = Offset(ox, oy)
+    val margin = ceil(blurPx * 1.75f + spreadPx.coerceAtLeast(0f)).toInt() + 2
+    val padLeft = margin + ceil((-ox).coerceAtLeast(0f)).toInt()
+    val padTop = margin + ceil((-oy).coerceAtLeast(0f)).toInt()
+    val padRight = margin + ceil(ox.coerceAtLeast(0f)).toInt()
+    val padBottom = margin + ceil(oy.coerceAtLeast(0f)).toInt()
+    val layerW = ceil(size.width).toInt() + padLeft + padRight
+    val layerH = ceil(size.height).toInt() + padTop + padBottom
+
+    val basePath = Path().apply { addOutline(outline) }
+    val cutPath = if (cutOut) basePath else null
     val cached = obtainGraphicsLayer()
-    cached.compositingStrategy = CompositingStrategy.Offscreen
-    val shadowSize = size
-    cached.record(size = IntSize(cachedW, cachedH)) {
-        fun drawLayerShape(grow: Float, alpha: Float) {
-            if (alpha <= 0f) return
-            val c = color.copy(alpha = alpha)
-            when (outline) {
-                is Outline.Generic -> {
-                    translateAndDraw(outline.path, offset, c, grow, shadowSize)
-                }
-                is Outline.Rounded -> {
-                    val r = outline.roundRect
-                    val g = RoundRect(
-                        r.left - grow + offset.x, r.top - grow + offset.y, r.right + grow + offset.x, r.bottom + grow + offset.y,
-                        CornerRadius((r.topLeftCornerRadius.x + grow).coerceAtLeast(0f), (r.topLeftCornerRadius.y + grow).coerceAtLeast(0f)),
-                        CornerRadius((r.topRightCornerRadius.x + grow).coerceAtLeast(0f), (r.topRightCornerRadius.y + grow).coerceAtLeast(0f)),
-                        CornerRadius((r.bottomRightCornerRadius.x + grow).coerceAtLeast(0f), (r.bottomRightCornerRadius.y + grow).coerceAtLeast(0f)),
-                        CornerRadius((r.bottomLeftCornerRadius.x + grow).coerceAtLeast(0f), (r.bottomLeftCornerRadius.y + grow).coerceAtLeast(0f)),
-                    )
-                    layerPath.rewind()
-                    layerPath.addRoundRect(g)
-                    drawPath(layerPath, c)
-                }
-                is Outline.Rectangle -> {
-                    val r = outline.rect
-                    val g = RoundRect(
-                        r.left - grow + offset.x, r.top - grow + offset.y, r.right + grow + offset.x, r.bottom + grow + offset.y,
-                        CornerRadius(grow.coerceAtLeast(0f)),
-                    )
-                    layerPath.rewind()
-                    layerPath.addRoundRect(g)
-                    drawPath(layerPath, c)
+
+    cached.record(size = IntSize(layerW, layerH)) {
+        translate(left = padLeft.toFloat(), top = padTop.toFloat()) {
+            fun paintShadow() {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        this.color = color.toArgb()
+                        maskFilter = BlurMaskFilter(
+                            (blurPx * 0.52f).coerceAtLeast(1f),
+                            BlurMaskFilter.Blur.NORMAL,
+                        )
+                        if (spreadPx > 0f) {
+                            style = Paint.Style.FILL_AND_STROKE
+                            strokeWidth = spreadPx * 2f
+                            strokeJoin = Paint.Join.ROUND
+                        } else {
+                            style = Paint.Style.FILL
+                        }
+                    }
+                    val androidPath = basePath.asAndroidPath()
+                    drawIntoCanvas { canvas ->
+                        val native = canvas.nativeCanvas
+                        native.save()
+                        native.translate(ox, oy)
+                        if (spreadPx < 0f && size.width > 0f && size.height > 0f) {
+                            val sx = ((size.width + 2f * spreadPx) / size.width).coerceAtLeast(0f)
+                            val sy = ((size.height + 2f * spreadPx) / size.height).coerceAtLeast(0f)
+                            native.scale(sx, sy, size.width / 2f, size.height / 2f)
+                        }
+                        native.drawPath(androidPath, paint)
+                        native.restore()
+                    }
+                } else {
+                    val layerPath = Path()
+                    val inner = minOf(blurPx / 2f, size.minDimension * 0.4f)
+                    val range = inner + blurPx
+                    val layers = ceil(range / 1.dp.toPx()).toInt().coerceIn(6, 56)
+                    val alphas = layerAlphas(color.alpha, layers)
+                    fun drawLayerStep(grow: Float, alpha: Float) {
+                        if (alpha <= 0f) return
+                        val c = color.copy(alpha = alpha)
+                        when (outline) {
+                            is Outline.Generic -> {
+                                translateAndDraw(outline.path, offset, c, grow, size)
+                            }
+                            is Outline.Rounded -> {
+                                val r = outline.roundRect
+                                val g = RoundRect(
+                                    r.left - grow + offset.x, r.top - grow + offset.y, r.right + grow + offset.x, r.bottom + grow + offset.y,
+                                    CornerRadius((r.topLeftCornerRadius.x + grow).coerceAtLeast(0f), (r.topLeftCornerRadius.y + grow).coerceAtLeast(0f)),
+                                    CornerRadius((r.topRightCornerRadius.x + grow).coerceAtLeast(0f), (r.topRightCornerRadius.y + grow).coerceAtLeast(0f)),
+                                    CornerRadius((r.bottomRightCornerRadius.x + grow).coerceAtLeast(0f), (r.bottomRightCornerRadius.y + grow).coerceAtLeast(0f)),
+                                    CornerRadius((r.bottomLeftCornerRadius.x + grow).coerceAtLeast(0f), (r.bottomLeftCornerRadius.y + grow).coerceAtLeast(0f)),
+                                )
+                                layerPath.rewind()
+                                layerPath.addRoundRect(g)
+                                drawPath(layerPath, c)
+                            }
+                            is Outline.Rectangle -> {
+                                val r = outline.rect
+                                val g = RoundRect(
+                                    r.left - grow + offset.x, r.top - grow + offset.y, r.right + grow + offset.x, r.bottom + grow + offset.y,
+                                    CornerRadius(grow.coerceAtLeast(0f)),
+                                )
+                                layerPath.rewind()
+                                layerPath.addRoundRect(g)
+                                drawPath(layerPath, c)
+                            }
+                        }
+                    }
+                    for (k in layers downTo 0) drawLayerStep(spreadPx - inner + range * k / layers, alphas[k])
                 }
             }
-        }
 
-        fun paintLayers() {
-            // Outermost first: every layer lies over the bigger, fainter ones.
-            for (k in layers downTo 0) drawLayerShape(spreadPx - inner + range * k / layers, alphas[k])
-        }
-
-        withTransform({ translate(pad.toFloat(), pad.toFloat()) }) {
-            if (cutPath != null) clipPath(cutPath, ClipOp.Difference) { paintLayers() } else paintLayers()
+            if (cutPath != null) {
+                clipPath(cutPath, ClipOp.Difference) { paintShadow() }
+            } else {
+                paintShadow()
+            }
         }
     }
 
     onDrawBehind {
-        withTransform({ translate(-pad.toFloat(), -pad.toFloat()) }) {
+        translate(left = -padLeft.toFloat(), top = -padTop.toFloat()) {
             drawLayer(cached)
         }
     }
 }
 
 /**
- * Opacity of every layer, index 0 being the core (the outline itself) and `layers` the outermost. The layers lie on top of each
- * other, so what is seen in the band of layer k is `1 - prod(1 - a_j)` for all j >= k: this is solved from the outside in so that
- * the total follows `peak * (1 - smoothstep(distance / blur))`.
+ * Opacity of every layer, index 0 being the core (the outline itself) and `layers` the outermost.
  */
 internal fun layerAlphas(peak: Float, layers: Int): FloatArray {
     val a = FloatArray(layers + 1)
@@ -145,13 +178,11 @@ internal fun layerAlphas(peak: Float, layers: Int): FloatArray {
 private fun DrawScope.translateAndDraw(path: Path, offset: Offset, color: Color, grow: Float, size: Size) {
     withTransform({ translate(offset.x, offset.y) }) {
         if (grow < 0f) {
-            // A path cannot be inset, so it is scaled down around the middle instead.
             val sx = ((size.width + 2f * grow) / size.width).coerceAtLeast(0f)
             val sy = ((size.height + 2f * grow) / size.height).coerceAtLeast(0f)
             withTransform({ scale(sx, sy, size.center) }) { drawPath(path, color) }
         } else {
             drawPath(path, color)
-            // Only the half of the stroke outside the path, or the inside would be painted twice.
             if (grow > 0f) clipPath(path, ClipOp.Difference) {
                 drawPath(path, color, style = Stroke(width = grow * 2f, join = StrokeJoin.Round))
             }

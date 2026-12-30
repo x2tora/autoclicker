@@ -15,7 +15,7 @@ import com.xitora.autoclicker.model.ExecutionRunRecord
  * - execution_runs: session history powering Archive & Monthly Reports
  * - snapshots: rolling 7-slot automatic local backup snapshots
  */
-class AutoClickerDatabase(context: Context) : SQLiteOpenHelper(
+class AutoClickerDatabase private constructor(context: Context) : SQLiteOpenHelper(
     context.applicationContext,
     DB_NAME,
     null,
@@ -311,5 +311,14 @@ class AutoClickerDatabase(context: Context) : SQLiteOpenHelper(
         const val DB_NAME = "autoclicker.db"
         const val DB_VERSION = 1
         const val MAX_SNAPSHOTS = 7
+
+        @Volatile
+        private var INSTANCE: AutoClickerDatabase? = null
+
+        fun getInstance(context: Context): AutoClickerDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: AutoClickerDatabase(context.applicationContext).also { INSTANCE = it }
+            }
+        }
     }
 }

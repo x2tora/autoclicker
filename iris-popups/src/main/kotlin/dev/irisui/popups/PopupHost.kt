@@ -34,7 +34,7 @@ fun IrisPopupHost(
     content: @Composable () -> Unit,
 ) {
     val host = remember { OverlayHost() }
-    val backdrop = rememberBackdrop()
+    val backdrop = rememberBackdrop(isModal = true)
     Box(modifier.fillMaxSize()) {
         Box(
             Modifier

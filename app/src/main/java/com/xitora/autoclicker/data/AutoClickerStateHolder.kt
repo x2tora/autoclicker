@@ -26,8 +26,31 @@ class AutoClickerStateHolder private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val repository = AutoClickerRepository(appContext)
     private val stateCommitLock = Any()
+    private val loadLock = Any()
+    @Volatile
+    private var mutatedBeforeLoad = false
     private val dbWriteQueue = Channel<() -> Unit>(Channel.UNLIMITED)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _isLoaded = MutableStateFlow(false)
+    val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
+    private val _state = MutableStateFlow(AutoClickerDataState())
+    val state: StateFlow<AutoClickerDataState> = _state.asStateFlow()
+
+    private val _executionRuns = MutableStateFlow<List<ExecutionRunRecord>>(emptyList())
+    val executionRuns: StateFlow<List<ExecutionRunRecord>> = _executionRuns.asStateFlow()
+
+    private val _snapshots = MutableStateFlow<List<BackupSnapshotMeta>>(emptyList())
+    val snapshots: StateFlow<List<BackupSnapshotMeta>> = _snapshots.asStateFlow()
+
+    private val _existingTemplatePaths = MutableStateFlow<Set<String>>(emptySet())
+    val existingTemplatePaths: StateFlow<Set<String>> = _existingTemplatePaths.asStateFlow()
+
+    private val _runtime = MutableStateFlow(
+        OverlayRuntimeState(isAccessibilityEnabled = checkAccessibilityServiceEnabled())
+    )
+    val runtime: StateFlow<OverlayRuntimeState> = _runtime.asStateFlow()
 
     init {
         ioScope.launch {
@@ -35,31 +58,48 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 runCatching(task)
             }
         }
+        ioScope.launch {
+            loadFromDbInternal(force = false)
+        }
     }
 
     private fun enqueueDbWrite(task: () -> Unit) {
         dbWriteQueue.trySend(task)
     }
 
-    private val _state = MutableStateFlow(repository.loadState())
-    val state: StateFlow<AutoClickerDataState> = _state.asStateFlow()
+    /**
+     * Synchronous cold-start loader for standalone AccessibilityService initialization.
+     * Safe and idempotent when called after or alongside the background initial load.
+     */
+    fun loadSync() {
+        if (_isLoaded.value) return
+        loadFromDbInternal(force = false)
+    }
 
-    private val _executionRuns = MutableStateFlow(repository.loadExecutionRuns())
-    val executionRuns: StateFlow<List<ExecutionRunRecord>> = _executionRuns.asStateFlow()
-
-    private val _snapshots = MutableStateFlow(repository.listSnapshots())
-    val snapshots: StateFlow<List<BackupSnapshotMeta>> = _snapshots.asStateFlow()
-
-    private val _runtime = MutableStateFlow(
-        OverlayRuntimeState(isAccessibilityEnabled = checkAccessibilityServiceEnabled())
-    )
-    val runtime: StateFlow<OverlayRuntimeState> = _runtime.asStateFlow()
+    private fun loadFromDbInternal(force: Boolean) {
+        synchronized(loadLock) {
+            if (!force && _isLoaded.value) return
+            val loadedState = repository.loadState()
+            val loadedRuns = repository.loadExecutionRuns()
+            val loadedSnapshots = repository.listSnapshots()
+            val loadedTemplates = repository.findExistingTemplatePaths(loadedState)
+            synchronized(stateCommitLock) {
+                if (force || !mutatedBeforeLoad) {
+                    _state.value = loadedState
+                    _existingTemplatePaths.value = loadedTemplates
+                }
+                _executionRuns.value = loadedRuns
+                _snapshots.value = loadedSnapshots
+                _isLoaded.value = true
+            }
+        }
+    }
 
     fun refreshAllFromDb() {
-        _state.value = repository.loadState()
-        _executionRuns.value = repository.loadExecutionRuns()
-        _snapshots.value = repository.listSnapshots()
         refreshAccessibilityStatus()
+        ioScope.launch {
+            loadFromDbInternal(force = true)
+        }
     }
 
     fun refreshAccessibilityStatus(): Boolean {
@@ -100,9 +140,11 @@ class AutoClickerStateHolder private constructor(context: Context) {
         snapshotReason: String? = null,
         persist: (AutoClickerDataState) -> Unit = { repository.saveState(it) },
         cleanupTemplates: Boolean = false,
+        refreshTemplatePaths: Boolean = cleanupTemplates,
         transform: (AutoClickerDataState) -> AutoClickerDataState
     ) {
         synchronized(stateCommitLock) {
+            if (!_isLoaded.value) mutatedBeforeLoad = true
             val next = transform(_state.value)
             _state.value = next
             enqueueDbWrite {
@@ -113,6 +155,9 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 }
                 if (cleanupTemplates) {
                     repository.cleanupOrphanedTemplateFiles(next)
+                }
+                if (refreshTemplatePaths) {
+                    _existingTemplatePaths.value = repository.findExistingTemplatePaths(next)
                 }
             }
         }
@@ -268,7 +313,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
                 tags = cleanedTags
             )
         }
-        commit(snapshotReason = "프리셋 추가: ${preset.name}") { s ->
+        commit(snapshotReason = "프리셋 추가: ${preset.name}", refreshTemplatePaths = true) { s ->
             s.copy(presets = listOf(preset) + s.presets)
         }
         return preset
@@ -362,7 +407,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun importSinglePresetJson(rawJson: String): Result<ClickPreset> {
         return repository.importSinglePresetJson(rawJson).map { imported ->
-            commit(snapshotReason = "프리셋 가져오기: ${imported.name}") { s ->
+            commit(snapshotReason = "프리셋 가져오기: ${imported.name}", refreshTemplatePaths = true) { s ->
                 s.copy(presets = listOf(imported) + s.presets)
             }
             imported
@@ -482,8 +527,10 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun restoreSnapshot(snapshotId: Long): Result<Unit> {
         return repository.restoreSnapshot(snapshotId).map { restored ->
+            val templates = repository.findExistingTemplatePaths(restored)
             synchronized(stateCommitLock) {
                 _state.value = restored
+                _existingTemplatePaths.value = templates
                 _snapshots.value = repository.listSnapshots()
             }
             AutoClickAccessibilityService.instance?.syncFromState()
@@ -680,7 +727,7 @@ class AutoClickerStateHolder private constructor(context: Context) {
 
     fun importBackupJson(rawJson: String): Result<Unit> {
         return repository.importJson(rawJson).map { restored ->
-            commit(snapshotReason = "전체 JSON 가져오기 전 자동 백업") {
+            commit(snapshotReason = "전체 JSON 가져오기 전 자동 백업", refreshTemplatePaths = true) {
                 val safeMulti = if (restored.multiTargets.isEmpty()) defaultMultiTargets()
                 else ClickEngineCalculator.reindexTargets(restored.multiTargets)
                 val safeScenario = ClickEngineCalculator.reindexScenarioSteps(restored.scenarioSteps)

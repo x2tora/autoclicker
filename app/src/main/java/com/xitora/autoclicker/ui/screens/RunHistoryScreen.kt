@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.domain.ReportCalculator
@@ -110,7 +111,10 @@ fun RunHistoryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier.semantics(mergeDescendants = true) {},
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             IrisText(
                                 text = "누적 실행 클릭 수",
                                 style = IrisDesign.type.caption,
@@ -208,7 +212,7 @@ private fun SummaryMetricChip(
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
     IrisContainerCard(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {},
         shape = IrisDesign.shapes.sm,
         containerColor = surfaces.surfaceElevated,
         borderWidth = 0.5.dp,
@@ -274,7 +278,7 @@ private fun HistoryRunCard(
                 onClick = onDelete,
                 contentDescription = "기록 삭제",
                 style = IconButtonStyle.Plain,
-                size = 34.dp,
+                size = 48.dp,
                 tint = colors.contentTertiary,
             )
         }

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -66,10 +67,16 @@ fun IrisTextField(
     isError: Boolean = false,
     enabled: Boolean = true,
     singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    textStyle: TextStyle = IrisTheme.typography.body,
+    trailing: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val colors = IrisTheme.colors
+    val resolvedTrailing = trailing ?: trailingContent
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val borderColor = when {
@@ -91,7 +98,9 @@ fun IrisTextField(
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = singleLine,
-            textStyle = IrisTheme.typography.body.merge(color = colors.content),
+            minLines = minLines,
+            maxLines = maxLines,
+            textStyle = textStyle.merge(color = colors.content),
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -100,20 +109,22 @@ fun IrisTextField(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 52.dp)
-                        .background(colors.field, IrisTheme.shapes.field)
+                        .defaultMinSize(minHeight = if (minLines > 1) 88.dp else 52.dp)
+                        .clip(IrisTheme.shapes.field)
+                        .background(colors.field)
                         .border(1.5.dp, borderColor, IrisTheme.shapes.field)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = if (minLines > 1 || !singleLine) Alignment.Top else Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (leadingIcon != null) IrisIcon(leadingIcon, null, tint = colors.contentSecondary, size = 22.dp)
                     Box(Modifier.weight(1f)) {
                         if (value.isEmpty() && placeholder != null) {
-                            IrisText(placeholder, style = IrisTheme.typography.body, color = colors.contentTertiary)
+                            IrisText(placeholder, style = textStyle, color = colors.contentTertiary, maxLines = maxLines)
                         }
                         inner()
                     }
+                    resolvedTrailing?.invoke()
                 }
             },
         )
@@ -125,6 +136,90 @@ fun IrisTextField(
                 color = if (isError) colors.destructive else colors.contentSecondary,
             )
         }
+    }
+}
+
+/**
+ * Text field of the stock dialogs (the "Change device name" dialog of Settings): the text sits on a bare 48 dp row with
+ * a 1 dp underline that turns blue while the field has focus. While editing, a character counter ("10/32") and a round
+ * clear button appear at the end of the row.
+ *
+ * With [maxLength] input beyond the limit is cut off and the counter is shown. Pass a [focusRequester] to focus the
+ * field as soon as its dialog opens.
+ */
+@Composable
+fun IrisUnderlineTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    maxLength: Int? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    focusRequester: FocusRequester? = null,
+    clearContentDescription: String = "지우기",
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val colors = IrisTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val lineColor = if (focused) colors.accent else colors.divider
+    Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f)) {
+        BasicTextField(
+            value = value,
+            onValueChange = { onValueChange(if (maxLength != null) it.take(maxLength) else it) },
+            enabled = enabled,
+            singleLine = singleLine,
+            textStyle = IrisTheme.typography.subtitle.merge(color = colors.content),
+            cursorBrush = SolidColor(colors.accent),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            interactionSource = interaction,
+            modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
+            decorationBox = { inner ->
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp).padding(end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder != null) {
+                            IrisText(placeholder, style = IrisTheme.typography.subtitle, color = colors.contentTertiary)
+                        }
+                        inner()
+                    }
+                    if (focused && value.isNotEmpty()) {
+                        if (maxLength != null) {
+                            IrisText(
+                                "${value.length}/$maxLength",
+                                Modifier.padding(start = 8.dp),
+                                style = IrisTheme.typography.caption,
+                                color = colors.contentSecondary,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    onValueChange("")
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(18.dp)
+                                    .clip(IrisTheme.shapes.pill)
+                                    .background(colors.content.copy(alpha = 0.6f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                IrisIcon(IrisIcons.Close, clearContentDescription, tint = colors.background, size = 10.dp)
+                            }
+                        }
+                    }
+                }
+            },
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(lineColor))
     }
 }
 
@@ -168,6 +263,7 @@ fun IrisSearchBar(
     glass: Boolean = false,
     showCancel: Boolean = true,
     cancelText: String = "취소",
+    clearContentDescription: String = "지우기",
 ) {
     val colors = IrisTheme.colors
     val shape = IrisTheme.shapes.pill
@@ -200,7 +296,7 @@ fun IrisSearchBar(
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             focusRequester.requestFocus()
                         }
-                        .padding(horizontal = 12.dp),
+                        .padding(start = 12.dp, end = if (query.isNotEmpty()) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -214,15 +310,21 @@ fun IrisSearchBar(
                     if (query.isNotEmpty()) {
                         Box(
                             Modifier
-                                .size(20.dp)
-                                .clip(shape)
-                                .background(colors.contentTertiary)
+                                .size(36.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onQueryChange("")
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            IrisIcon(IrisIcons.Close, "지우기", tint = colors.background, size = 12.dp)
+                            Box(
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(shape)
+                                    .background(colors.contentTertiary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                IrisIcon(IrisIcons.Close, clearContentDescription, tint = colors.background, size = 12.dp)
+                            }
                         }
                     }
                 }

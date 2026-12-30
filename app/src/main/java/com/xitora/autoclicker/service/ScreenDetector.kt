@@ -371,10 +371,16 @@ object ScreenDetector {
     suspend fun samplePixelColorInService(
         service: AccessibilityService,
         xPx: Float,
-        yPx: Float
+        yPx: Float,
+        requestedIntervalMs: Long = 0L,
+        enforceCooldown: Boolean = false
     ): Long? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val screenBmp = captureSoftwareScreenBitmap(service, enforceCooldown = false) ?: return null
+        val screenBmp = captureSoftwareScreenBitmap(
+            service,
+            requestedIntervalMs = requestedIntervalMs,
+            enforceCooldown = enforceCooldown
+        ) ?: return null
         return try {
             val sx = xPx.roundToInt().coerceIn(0, screenBmp.width - 1)
             val sy = yPx.roundToInt().coerceIn(0, screenBmp.height - 1)

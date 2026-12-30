@@ -24,9 +24,16 @@ class AutoClickerRepository(context: Context) {
     private val appContext = context.applicationContext
     private val legacyStateFile = File(appContext.filesDir, "autoclicker_state.json")
     private val migratedBackupFile = File(appContext.filesDir, "autoclicker_state.json.migrated.bak")
-    private val db = AutoClickerDatabase(appContext)
+    private val db = AutoClickerDatabase.getInstance(appContext)
 
     private val json = Json {
+        prettyPrint = false
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        coerceInputValues = true
+    }
+
+    private val exportJsonCodec = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -292,8 +299,23 @@ class AutoClickerRepository(context: Context) {
         return ReportCalculator.buildExecutionHistoryCsv(runs)
     }
 
+    fun findExistingTemplatePaths(state: AutoClickerDataState): Set<String> {
+        val paths = HashSet<String>()
+        fun checkStep(step: ScenarioStep) {
+            step.targetImagePath?.takeIf { it.isNotBlank() }?.let { p ->
+                if (runCatching { File(p).exists() }.getOrDefault(false)) paths.add(p)
+            }
+            step.extraImagePaths.forEach { p ->
+                if (p.isNotBlank() && runCatching { File(p).exists() }.getOrDefault(false)) paths.add(p)
+            }
+        }
+        state.scenarioSteps.forEach(::checkStep)
+        state.presets.forEach { preset -> preset.scenarioSteps.forEach(::checkStep) }
+        return paths
+    }
+
     fun exportJson(state: AutoClickerDataState): String {
-        return json.encodeToString(AutoClickerDataState.serializer(), state)
+        return exportJsonCodec.encodeToString(AutoClickerDataState.serializer(), state)
     }
 
     fun importJson(rawJson: String): Result<AutoClickerDataState> {

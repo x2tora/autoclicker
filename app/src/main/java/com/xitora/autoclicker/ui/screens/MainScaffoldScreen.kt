@@ -49,9 +49,11 @@ import dev.irisui.navigation.titleScrollOffset
 import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisFloatingToolbar
 import dev.irisui.popups.ToolbarAction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface DetailTarget {
     data class Preset(val presetId: String) : DetailTarget
@@ -71,6 +73,7 @@ fun MainScaffoldScreen(
     viewModel: AutoClickerViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val existingTemplatePaths by viewModel.existingTemplatePaths.collectAsStateWithLifecycle()
     val runtime by remember(viewModel) {
         viewModel.runtime.map {
             it.copy(
@@ -140,10 +143,14 @@ fun MainScaffoldScreen(
             toastState.show("내보낼 실행 기록이 없습니다.")
             return
         }
-        val csv = viewModel.buildExecutionHistoryCsv()
-        val fname = "autoclicker_history_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.csv"
-        val file = ShareCardGenerator.writeCsvFile(context, csv, fname)
-        ShareCardGenerator.shareFile(context, file, "text/csv", "CSV 내보내기")
+        coroutineScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                val csv = viewModel.buildExecutionHistoryCsv()
+                val fname = "autoclicker_history_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.csv"
+                ShareCardGenerator.writeCsvFile(context, csv, fname)
+            }
+            ShareCardGenerator.shareFile(context, file, "text/csv", "CSV 내보내기")
+        }
     }
 
     // Only intercept back at root so IrisPageHost's PredictiveBackHandler drives pushed pages.
@@ -332,6 +339,7 @@ fun MainScaffoldScreen(
                             when (tab) {
                                 0 -> HomeScreen(
                                     state = state,
+                                    existingTemplatePaths = existingTemplatePaths,
                                     runtime = runtime,
                                     liveRuntimeFlow = viewModel.runtime,
                                     executionRuns = executionRuns,
@@ -370,6 +378,7 @@ fun MainScaffoldScreen(
                                 )
                                 1 -> PresetsScreen(
                                     state = state,
+                                    existingTemplatePaths = existingTemplatePaths,
                                     runtime = runtime,
                                     listState = presetsListState,
                                     contentPadding = padding,
@@ -427,6 +436,7 @@ fun MainScaffoldScreen(
                     MacroDetailScreen(
                         target = route.target,
                         state = state,
+                        existingTemplatePaths = existingTemplatePaths,
                         runtime = runtime,
                         executionRuns = executionRuns,
                         onBack = { pageStack.pop() },

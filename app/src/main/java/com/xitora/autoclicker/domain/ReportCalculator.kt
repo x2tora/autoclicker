@@ -109,7 +109,11 @@ object ReportCalculator {
         return "$prefix-$num"
     }
 
-    fun resolvePresetIssue(preset: ClickPreset, isAccessibilityEnabled: Boolean): String? {
+    fun resolvePresetIssue(
+        preset: ClickPreset,
+        isAccessibilityEnabled: Boolean,
+        existingTemplatePaths: Set<String>? = null
+    ): String? {
         if (!isAccessibilityEnabled) return "접근성 서비스 비활성"
         return when (preset.mode) {
             ClickMode.SINGLE -> if (preset.targets.isEmpty()) "타겟 좌표 미지정" else null
@@ -120,11 +124,17 @@ object ReportCalculator {
                     return "활성화된 시나리오 단계 없음"
                 }
                 val missingImg = preset.scenarioSteps.any { step ->
+                    val path = step.targetImagePath
+                    val exists = when {
+                        path.isNullOrBlank() -> false
+                        existingTemplatePaths != null -> path in existingTemplatePaths
+                        else -> File(path).exists()
+                    }
                     step.enabled &&
                         (step.type == ScenarioStepType.REPEAT_UNTIL_DETECT ||
                             step.type == ScenarioStepType.WAIT_FOR_IMAGE ||
                             step.type == ScenarioStepType.TAP_DETECTED_IMAGE) &&
-                        (step.targetImagePath.isNullOrBlank() || !File(step.targetImagePath).exists())
+                        !exists
                 }
                 if (missingImg) return "감지 이미지 미등록"
                 val missingColor = preset.scenarioSteps.any { step ->

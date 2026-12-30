@@ -23,3 +23,10 @@
 
 -dontwarn kotlinx.serialization.**
 -dontwarn com.google.zxing.**
+
+# Strip verbose/debug/info logs from release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

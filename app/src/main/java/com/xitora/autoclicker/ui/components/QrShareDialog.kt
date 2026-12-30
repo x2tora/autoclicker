@@ -17,9 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +43,9 @@ import dev.irisui.buttons.IrisTextButton
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.popups.IrisDialogContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun QrShareDialog(
@@ -50,6 +57,7 @@ fun QrShareDialog(
     onFeedback: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
@@ -71,8 +79,33 @@ fun QrShareDialog(
 
     val isTruncatedToCompact = activeFullJson.toByteArray(Charsets.UTF_8).size > 1900
     val qrPayload = if (isTruncatedToCompact) activeCompactJson else activeFullJson
-    val qrBitmap: Bitmap? = remember(qrPayload) {
-        if (qrPayload.isBlank()) null else ShareCardGenerator.generateQrBitmap(qrPayload, 720)
+
+    val qrState by produceState<Pair<String, Bitmap?>?>(initialValue = null, key1 = qrPayload, key2 = visible) {
+        if (!visible || qrPayload.isBlank()) {
+            return@produceState
+        }
+        val generated = withContext(Dispatchers.Default) {
+            ShareCardGenerator.generateQrBitmap(qrPayload, 720)
+        }
+        value = qrPayload to generated
+    }
+    val qrResolved = qrState?.first == qrPayload
+    val qrBitmap: Bitmap? = if (qrResolved) qrState?.second else null
+
+    DisposableEffect(qrBitmap) {
+        onDispose {
+            if (qrBitmap != null && !qrBitmap.isRecycled) {
+                qrBitmap.recycle()
+            }
+        }
+    }
+
+    LaunchedEffect(visible) {
+        if (!visible) {
+            withContext(Dispatchers.IO) {
+                ShareCardGenerator.cleanupShareCache(context, prefix = "qr_")
+            }
+        }
     }
 
     IrisDialogContainer(
@@ -110,13 +143,13 @@ fun QrShareDialog(
                         .padding(spacing.sm),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (qrBitmap != null) {
+                    if (qrBitmap != null && !qrBitmap.isRecycled) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
                             contentDescription = "QR 코드",
                             modifier = Modifier.size(196.dp),
                         )
-                    } else {
+                    } else if (qrResolved && qrPayload.isNotBlank()) {
                         IrisText(
                             text = "데이터가 너무 커서 QR을 생성할 수 없습니다.\nJSON 복사를 이용해 주세요.",
                             style = IrisDesign.type.bodySmall,
@@ -155,15 +188,25 @@ fun QrShareDialog(
                     IrisPrimaryButton(
                         text = "QR 공유",
                         leadingIcon = SolarIcons.Share,
-                        enabled = qrBitmap != null,
+                        enabled = qrBitmap != null && !qrBitmap.isRecycled,
                         onClick = {
-                            if (qrBitmap != null) {
-                                val file = ShareCardGenerator.saveBitmapPng(
-                                    context,
-                                    qrBitmap,
-                                    "qr_${activePreset.shortCode.ifBlank { activePreset.id.take(8) }}.png",
-                                )
-                                ShareCardGenerator.shareFile(context, file, "image/png", "QR 코드 공유")
+                            val code = activePreset.shortCode.ifBlank { activePreset.id.take(8) }
+                            val payloadSnapshot = qrPayload
+                            scope.launch {
+                                val file = withContext(Dispatchers.IO) {
+                                    val bmp = ShareCardGenerator.generateQrBitmap(payloadSnapshot, 720)
+                                        ?: return@withContext null
+                                    try {
+                                        ShareCardGenerator.saveBitmapPng(context, bmp, "qr_$code.png")
+                                    } finally {
+                                        bmp.recycle()
+                                    }
+                                }
+                                if (file != null) {
+                                    ShareCardGenerator.shareFile(context, file, "image/png", "QR 코드 공유")
+                                } else {
+                                    onFeedback("QR 이미지를 생성할 수 없습니다.")
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),

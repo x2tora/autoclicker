@@ -1,8 +1,5 @@
 package com.xitora.autoclicker.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -44,8 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -61,7 +59,7 @@ import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
 import com.xitora.autoclicker.ui.components.IrisStatusPill
-import com.xitora.autoclicker.ui.components.QrShareDialog
+import com.xitora.autoclicker.ui.components.rememberPresetActionController
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
@@ -70,7 +68,6 @@ import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
-import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.content.IrisIconTile
@@ -83,7 +80,6 @@ import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.inputs.IrisSearchBar
 import dev.irisui.navigation.IrisChip
 import dev.irisui.navigation.IrisChipRow
-import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisMenuDivider
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
@@ -107,6 +103,7 @@ private enum class HomeQuickFilter {
 @Composable
 fun HomeScreen(
     state: AutoClickerDataState,
+    existingTemplatePaths: Set<String>,
     runtime: OverlayRuntimeState,
     liveRuntimeFlow: StateFlow<OverlayRuntimeState>,
     executionRuns: List<ExecutionRunRecord>,
@@ -133,20 +130,19 @@ fun HomeScreen(
     onExportPresetJson: (String, Boolean) -> String?,
     onFeedback: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val colors = IrisTheme.colors
+    val actions = rememberPresetActionController(
+        onExportPresetJson = onExportPresetJson,
+        onDeletePreset = onDeletePreset,
+        onFeedback = onFeedback,
+        deleteDialogMessage = { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업에서 복원할 수 있습니다." },
+    )
 
     var sortMenuOpen by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf(PresetSortMode.LATEST) }
     var quickFilter by remember { mutableStateOf(HomeQuickFilter.ALL) }
     var selectedTag by remember { mutableStateOf<String?>(null) }
     var groupByStatus by remember { mutableStateOf(false) }
-
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var deleteTarget by remember { mutableStateOf<ClickPreset?>(null) }
-
-    var showQrDialog by remember { mutableStateOf(false) }
-    var qrTarget by remember { mutableStateOf<ClickPreset?>(null) }
 
     val collapsedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -155,8 +151,10 @@ fun HomeScreen(
     val todayRunsCount = remember(executionRuns, todayKey) {
         executionRuns.count { it.dateKey == todayKey }
     }
-    val attentionPresets = remember(activePresets, runtime.isAccessibilityEnabled) {
-        activePresets.filter { ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null }
+    val attentionPresets = remember(activePresets, runtime.isAccessibilityEnabled, existingTemplatePaths) {
+        activePresets.filter {
+            ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
+        }
     }
     val allTags = remember(activePresets) {
         activePresets.flatMap { it.tags }.distinct().sorted()
@@ -169,6 +167,7 @@ fun HomeScreen(
         quickFilter,
         selectedTag,
         runtime.isAccessibilityEnabled,
+        existingTemplatePaths,
     ) {
         val q = searchQuery.trim().lowercase()
         activePresets
@@ -179,7 +178,8 @@ fun HomeScreen(
                     preset.tags.any { it.lowercase().contains(q) }
                 val matchesQuick = when (quickFilter) {
                     HomeQuickFilter.ALL -> true
-                    HomeQuickFilter.ATTENTION -> ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled) != null
+                    HomeQuickFilter.ATTENTION ->
+                        ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
                     HomeQuickFilter.PINNED -> preset.isPinned
                 }
                 val matchesTag = selectedTag == null || selectedTag in preset.tags
@@ -416,16 +416,16 @@ fun HomeScreen(
                 "실행 중" to filteredPresets.filter { runtime.isClicking && runtime.activePresetId == it.id },
                 "점검 필요" to filteredPresets.filter {
                     !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null
+                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) != null
                 },
                 "고정됨" to filteredPresets.filter {
                     !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) == null &&
+                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
                         it.isPinned
                 },
                 "대기 중" to filteredPresets.filter {
                     !(runtime.isClicking && runtime.activePresetId == it.id) &&
-                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) == null &&
+                        ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled, existingTemplatePaths) == null &&
                         !it.isPinned
                 },
             ).filter { it.second.isNotEmpty() }
@@ -442,6 +442,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = spacing.lg, vertical = spacing.xxs)
+                            .semantics { stateDescription = if (isCollapsed) "접힘" else "펼쳐짐" }
                             .irisPressable(
                                 onClick = { collapsedGroups[groupTitle] = !isCollapsed },
                                 shape = IrisDesign.shapes.sm,
@@ -484,7 +485,7 @@ fun HomeScreen(
                                 MacroPresetSwipeCard(
                                     preset = preset,
                                     isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
-                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled),
+                                    issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
                                     isSelected = preset.id in selectedIds,
                                     isMultiSelectActive = isMultiSelectActive,
                                     onCardClick = {
@@ -492,19 +493,8 @@ fun HomeScreen(
                                         else onOpenDetailPreset(preset.id)
                                     },
                                     onLongClick = { onEnterMultiSelect(preset.id) },
-                                    onCopyCode = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("macro_code", preset.shortCode))
-                                        onFeedback("코드 ${preset.shortCode} 복사됨")
-                                    },
-                                    onCopyJson = {
-                                        val exported = onExportPresetJson(preset.id, true)
-                                        if (exported != null) {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("preset_json", exported))
-                                            onFeedback("프리셋 JSON을 복사했습니다.")
-                                        }
-                                    },
+                                    onCopyCode = { actions.copyCode(preset) },
+                                    onCopyJson = { actions.copyPresetJson(preset.id, true) },
                                     onTogglePin = {
                                         onTogglePin(preset.id)
                                         onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
@@ -513,18 +503,9 @@ fun HomeScreen(
                                         onToggleArchive(preset.id)
                                         onFeedback("보관함으로 이동했습니다.")
                                     },
-                                    onSharePngCard = {
-                                        val file = ShareCardGenerator.renderPresetSummaryPng(context, preset, colors.isDark)
-                                        ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
-                                    },
-                                    onShareQr = {
-                                        qrTarget = preset
-                                        showQrDialog = true
-                                    },
-                                    onDelete = {
-                                        deleteTarget = preset
-                                        showDeleteDialog = true
-                                    },
+                                    onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
+                                    onShareQr = { actions.requestQrShare(preset) },
+                                    onDelete = { actions.requestDelete(preset) },
                                 )
                             }
                         }
@@ -542,7 +523,7 @@ fun HomeScreen(
                         MacroPresetSwipeCard(
                             preset = preset,
                             isRunning = runtime.isClicking && runtime.activePresetId == preset.id,
-                            issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled),
+                            issueText = ReportCalculator.resolvePresetIssue(preset, runtime.isAccessibilityEnabled, existingTemplatePaths),
                             isSelected = preset.id in selectedIds,
                             isMultiSelectActive = isMultiSelectActive,
                             onCardClick = {
@@ -550,19 +531,8 @@ fun HomeScreen(
                                 else onOpenDetailPreset(preset.id)
                             },
                             onLongClick = { onEnterMultiSelect(preset.id) },
-                            onCopyCode = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("macro_code", preset.shortCode))
-                                onFeedback("코드 ${preset.shortCode} 복사됨")
-                            },
-                            onCopyJson = {
-                                val exported = onExportPresetJson(preset.id, true)
-                                if (exported != null) {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("preset_json", exported))
-                                    onFeedback("프리셋 JSON을 복사했습니다.")
-                                }
-                            },
+                            onCopyCode = { actions.copyCode(preset) },
+                            onCopyJson = { actions.copyPresetJson(preset.id, true) },
                             onTogglePin = {
                                 onTogglePin(preset.id)
                                 onFeedback(if (preset.isPinned) "고정을 해제했습니다." else "상단에 고정했습니다.")
@@ -571,18 +541,9 @@ fun HomeScreen(
                                 onToggleArchive(preset.id)
                                 onFeedback("보관함으로 이동했습니다.")
                             },
-                            onSharePngCard = {
-                                val file = ShareCardGenerator.renderPresetSummaryPng(context, preset, colors.isDark)
-                                ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
-                            },
-                            onShareQr = {
-                                qrTarget = preset
-                                showQrDialog = true
-                            },
-                            onDelete = {
-                                deleteTarget = preset
-                                showDeleteDialog = true
-                            },
+                            onSharePngCard = { actions.sharePngCard(preset, colors.isDark) },
+                            onShareQr = { actions.requestQrShare(preset) },
+                            onDelete = { actions.requestDelete(preset) },
                         )
                     }
                 }
@@ -590,31 +551,7 @@ fun HomeScreen(
         }
     }
 
-    IrisDialog(
-        visible = showDeleteDialog,
-        onDismissRequest = { showDeleteDialog = false },
-        title = "프리셋 삭제",
-        message = deleteTarget?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업에서 복원할 수 있습니다." },
-        confirmText = "삭제",
-        dismissText = "취소",
-        destructive = true,
-        onConfirm = {
-            deleteTarget?.let {
-                onDeletePreset(it.id)
-                onFeedback("프리셋을 삭제했습니다.")
-            }
-            showDeleteDialog = false
-        },
-    )
-
-    QrShareDialog(
-        visible = showQrDialog,
-        preset = qrTarget,
-        fullJson = qrTarget?.let { onExportPresetJson(it.id, true).orEmpty() }.orEmpty(),
-        compactJson = qrTarget?.let { onExportPresetJson(it.id, false).orEmpty() }.orEmpty(),
-        onDismiss = { showQrDialog = false },
-        onFeedback = onFeedback,
-    )
+    actions.Dialogs()
 }
 
 @Composable
@@ -628,7 +565,7 @@ private fun KpiMetricTile(
     val colors = IrisTheme.colors
     val spacing = IrisDesign.spacing
     IrisContainerCard(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {},
         onClick = onClick,
         contentPadding = PaddingValues(spacing.sm),
     ) {
@@ -1062,7 +999,7 @@ private fun MacroPresetSwipeCard(
                     if (!isMultiSelectActive) {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
+                                .size(48.dp)
                                 .irisPressable(
                                     onClick = onCopyCode,
                                     shape = IrisDesign.shapes.xs,
@@ -1155,7 +1092,7 @@ private fun MacroPresetSwipeCard(
                         onClick = { menuOpen = true },
                         contentDescription = "더보기",
                         style = IconButtonStyle.Plain,
-                        size = 36.dp,
+                        size = 48.dp,
                         tint = colors.contentSecondary,
                     )
                 }

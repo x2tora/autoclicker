@@ -160,7 +160,7 @@ private class ThumbMotion(initial: Float) {
 /**
  * Thick ColorOS slider, rebuilt from recordings of the volume rows of Settings and the Icons page of the theme app:
  *
- *  * The bar is 20 dp high inside a 28 dp touch area. The thumb is a white 12 dp dot whose center travels from 10 dp
+ *  * The bar is 20 dp high inside a 48 dp touch area. The thumb is a white 12 dp dot whose center travels from 10 dp
  *    inside the left end to 10 dp inside the right end; the accent fill always reaches 10 dp past it.
  *  * While it is held the thumb swells to 16 dp and a soft light spot (a color dodge of up to 54 % that falls
  *    off over about 60 dp) follows it, brightening the fill and the track. Both ease back after release.
@@ -246,7 +246,7 @@ fun IrisSlider(
         Box(
             Modifier
                 .weight(1f)
-                .height(28.dp)
+                .height(48.dp)
                 .pointerInput(enabled, valueRange, steps, hapticFeedback, showMarks) {
                     if (!enabled) return@pointerInput
                     val inset = 4.dp.toPx()
@@ -402,7 +402,7 @@ fun IrisSlider(
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .height(48.dp)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
             ) {
                 // The real seek bar is a 28 dp high view whose 20 dp bar is inset by 4 dp on both sides.

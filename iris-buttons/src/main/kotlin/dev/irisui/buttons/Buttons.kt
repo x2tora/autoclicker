@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
@@ -17,7 +18,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisIcon
@@ -25,8 +28,8 @@ import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.buttonRim
-import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.glass
 import dev.irisui.effects.persistentGlow
@@ -66,12 +69,27 @@ fun IrisPrimaryButton(
     leadingIcon: ImageVector? = null,
     color: Color = IrisTheme.colors.accent,
     glow: Boolean = true,
+    contentPadding: PaddingValues? = null,
+    compact: Boolean = false,
 ) {
     val colors = IrisTheme.colors
     val shape = IrisTheme.shapes.pill
+    val minHeight = if (compact) 44.dp else 50.dp
+    val resolvedPadding = contentPadding ?: if (compact) {
+        PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+    } else {
+        PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+    }
+    val iconSize = if (compact) 17.dp else 20.dp
+    val iconGap = if (compact) 5.dp else 6.dp
+    val labelStyle = if (compact) {
+        IrisTheme.typography.chip.copy(fontWeight = FontWeight.SemiBold)
+    } else {
+        IrisTheme.typography.button
+    }
     Box(
         modifier
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.4f)
             .touchMotion(
                 enabled = enabled,
@@ -83,12 +101,19 @@ fun IrisPrimaryButton(
             .buttonRim(shape, 0.32f)
             .touchGlow(strength = 0.28f, enabled = enabled && glow)
             .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
-            .padding(horizontal = 28.dp, vertical = 12.dp),
+            .padding(resolvedPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (leadingIcon != null) IrisIcon(leadingIcon, null, tint = colors.onAccent, size = 22.dp)
-            IrisText(text, style = IrisTheme.typography.button, color = colors.onAccent, textAlign = TextAlign.Center)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(iconGap)) {
+            if (leadingIcon != null) IrisIcon(leadingIcon, null, tint = colors.onAccent, size = iconSize)
+            IrisText(
+                text,
+                style = labelStyle,
+                color = colors.onAccent,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -103,11 +128,26 @@ fun IrisSecondaryButton(
     leadingIcon: ImageVector? = null,
     containerColor: Color = IrisTheme.colors.surfaceVariant,
     contentColor: Color = IrisTheme.colors.content,
+    contentPadding: PaddingValues? = null,
+    compact: Boolean = false,
 ) {
     val shape = IrisTheme.shapes.pill
+    val minHeight = if (compact) 44.dp else 50.dp
+    val resolvedPadding = contentPadding ?: if (compact) {
+        PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+    } else {
+        PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+    }
+    val iconSize = if (compact) 17.dp else 20.dp
+    val iconGap = if (compact) 5.dp else 6.dp
+    val labelStyle = if (compact) {
+        IrisTheme.typography.chip.copy(fontWeight = FontWeight.SemiBold)
+    } else {
+        IrisTheme.typography.button
+    }
     Box(
         modifier
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.4f)
             .touchMotion(enabled = enabled, shape = shape, highlightAlpha = 0f)
             .clip(shape)
@@ -115,12 +155,19 @@ fun IrisSecondaryButton(
             .buttonRim(shape, if (IrisTheme.colors.isDark) 0.14f else 0.8f)
             .touchGlow(strength = 0.14f, enabled = enabled)
             .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
-            .padding(horizontal = 28.dp, vertical = 12.dp),
+            .padding(resolvedPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (leadingIcon != null) IrisIcon(leadingIcon, null, tint = contentColor, size = 22.dp)
-            IrisText(text, style = IrisTheme.typography.button, color = contentColor, textAlign = TextAlign.Center)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(iconGap)) {
+            if (leadingIcon != null) IrisIcon(leadingIcon, null, tint = contentColor, size = iconSize)
+            IrisText(
+                text,
+                style = labelStyle,
+                color = contentColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -258,7 +305,7 @@ fun IrisTextButton(
             .alpha(if (enabled) 1f else 0.4f)
             .touchMotion(enabled = enabled, shape = shape, highlight = color)
             .clip(shape)
-            .irisClickable(onClick, enabled)
+            .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         style = IrisTheme.typography.button,
         color = color,

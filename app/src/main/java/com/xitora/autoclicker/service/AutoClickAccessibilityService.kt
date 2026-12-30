@@ -9,38 +9,55 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Path
+import android.graphics.Rect
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Looper
 import android.os.SystemClock
-import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.xitora.autoclicker.data.AutoClickerStateHolder
-import com.xitora.autoclicker.domain.ClickEngineCalculator
-import com.xitora.autoclicker.domain.ScenarioDetectGuard
+import com.xitora.autoclicker.domain.engine.BatteryProvider
+import com.xitora.autoclicker.domain.engine.ClickExecutionEngine
+import com.xitora.autoclicker.domain.engine.DetectionMatch
+import com.xitora.autoclicker.domain.engine.EngineClock
+import com.xitora.autoclicker.domain.engine.EngineHost
+import com.xitora.autoclicker.domain.engine.GestureDispatcher
+import com.xitora.autoclicker.domain.engine.OverlayVisibilityController
+import com.xitora.autoclicker.domain.engine.PixelRect
+import com.xitora.autoclicker.domain.engine.ScenarioRunner
+import com.xitora.autoclicker.domain.engine.ScreenCaptureProvider
+import com.xitora.autoclicker.model.AutoClickerDataState
 import com.xitora.autoclicker.model.ClickMode
+import com.xitora.autoclicker.model.MultiImageLogic
 import com.xitora.autoclicker.model.NormalizedRect
 import com.xitora.autoclicker.model.ScenarioStep
-import com.xitora.autoclicker.model.ScenarioStepType
-import kotlinx.coroutines.*
+import com.xitora.autoclicker.model.TargetPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
-import kotlin.random.Random
 
 class AutoClickAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var stateHolder: AutoClickerStateHolder
     private lateinit var overlayController: OverlayController
+    private lateinit var executionEngine: ClickExecutionEngine
 
     private var clickJob: Job? = null
     private var tickerJob: Job? = null
-    private var completedCycles = 0L
     private var runStartedEpochMs = 0L
     private var runStartedRealtimeMs = 0L
     private var lastVolDownPressMs = 0L
@@ -63,16 +80,186 @@ class AutoClickAccessibilityService : AccessibilityService() {
         }
     }
 
+    private val gestureDispatcher = object : GestureDispatcher {
+        override suspend fun tap(x: Float, y: Float, durationMs: Long): Boolean {
+            val safeDuration = durationMs.coerceIn(10L, 60_000L)
+            val path = Path().apply { moveTo(x, y) }
+            val stroke = GestureDescription.StrokeDescription(path, 0L, safeDuration)
+            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            return dispatchAwaitGesture(gesture, safeDuration + 1200L)
+        }
+
+        override suspend fun swipe(
+            startX: Float,
+            startY: Float,
+            endX: Float,
+            endY: Float,
+            durationMs: Long
+        ): Boolean {
+            val safeDuration = durationMs.coerceIn(80L, 5_000L)
+            val path = Path().apply {
+                moveTo(startX, startY)
+                lineTo(endX, endY)
+            }
+            val stroke = GestureDescription.StrokeDescription(path, 0L, safeDuration)
+            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            return dispatchAwaitGesture(gesture, safeDuration + 1500L)
+        }
+    }
+
+    private val screenCaptureProvider = object : ScreenCaptureProvider {
+        override suspend fun capture(cropRect: PixelRect): String? {
+            return ScreenDetector.captureAndCropTemplateImage(
+                service = this@AutoClickAccessibilityService,
+                cropRect = Rect(cropRect.left, cropRect.top, cropRect.right, cropRect.bottom)
+            )
+        }
+
+        override suspend fun matchTemplate(
+            primaryPath: String?,
+            extraPaths: List<String>,
+            matchLogic: MultiImageLogic,
+            similarityPercent: Int,
+            roiNorm: NormalizedRect?,
+            requestedIntervalMs: Long
+        ): DetectionMatch? {
+            val res = ScreenDetector.detectMultiImageInService(
+                service = this@AutoClickAccessibilityService,
+                primaryPath = primaryPath,
+                extraPaths = extraPaths,
+                matchLogic = matchLogic,
+                similarityPercent = similarityPercent,
+                roiNorm = roiNorm,
+                requestedIntervalMs = requestedIntervalMs
+            ) ?: return null
+            return DetectionMatch(
+                matched = res.matched,
+                bestScore = res.bestScore,
+                matchedRect = res.matchedRect?.let {
+                    PixelRect(it.left, it.top, it.right, it.bottom)
+                }
+            )
+        }
+
+        override suspend fun samplePixelColor(
+            xPx: Float,
+            yPx: Float,
+            requestedIntervalMs: Long,
+            enforceCooldown: Boolean
+        ): Long? {
+            return ScreenDetector.samplePixelColorInService(
+                service = this@AutoClickAccessibilityService,
+                xPx = xPx,
+                yPx = yPx,
+                requestedIntervalMs = requestedIntervalMs,
+                enforceCooldown = enforceCooldown
+            )
+        }
+    }
+
+    private val batteryProvider = object : BatteryProvider {
+        override fun currentPercent(): Int = cachedBatteryPercent
+    }
+
+    private val overlayVisibilityController = object : OverlayVisibilityController {
+        override suspend fun <T> withOverlaysHidden(settleDelayMs: Long, block: suspend () -> T): T {
+            withContext(Dispatchers.Main.immediate) {
+                overlayController.setAllOverlaysTemporarilyHidden(true)
+            }
+            try {
+                delay(settleDelayMs)
+                return block()
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    overlayController.setAllOverlaysTemporarilyHidden(false)
+                }
+            }
+        }
+    }
+
+    private val engineClock = object : EngineClock {
+        override fun nowMs(): Long = SystemClock.elapsedRealtime()
+        override suspend fun sleepMs(ms: Long) = delay(ms)
+    }
+
+    private val engineHost = object : EngineHost {
+        override fun isClicking(): Boolean = stateHolder.runtime.value.isClicking
+        override fun currentState(): AutoClickerDataState = stateHolder.state.value
+        override fun activeMode(): ClickMode = stateHolder.runtime.value.activeMode
+        override fun screenBounds(): Pair<Int, Int> = overlayController.screenBounds()
+        override fun targetScreenCenter(target: TargetPoint): Pair<Float, Float> =
+            overlayController.getTargetScreenCenter(target)
+        override fun stepScreenCenter(step: ScenarioStep): Pair<Float, Float> =
+            overlayController.getScenarioStepScreenCenter(step)
+        override fun dpToPx(dp: Float): Float = this@AutoClickAccessibilityService.dpToPx(dp)
+        override fun computeScreenshotCooldownMs(requestedIntervalMs: Long, consecutiveMisses: Int): Long =
+            ScreenDetector.computeScreenshotCooldownMs(
+                sdkInt = Build.VERSION.SDK_INT,
+                requestedIntervalMs = requestedIntervalMs,
+                consecutiveMissesOrErrors = consecutiveMisses
+            )
+
+        override fun onElapsedUpdated(elapsedMs: Long) {
+            stateHolder.updateRuntime { it.copy(elapsedMs = elapsedMs) }
+        }
+
+        override fun onClickSucceeded(elapsedMs: Long) {
+            stateHolder.updateRuntime { it.copy(clickCount = it.clickCount + 1L, elapsedMs = elapsedMs) }
+        }
+
+        override fun onScenarioStepChanged(order: Int) {
+            stateHolder.updateRuntime { it.copy(currentScenarioStepOrder = order) }
+        }
+
+        override fun onDetectScoreUpdated(score: Int) {
+            stateHolder.updateRuntime { it.copy(lastDetectScore = score) }
+        }
+
+        override fun onStatusReadout(completedCycles: Long) {
+            overlayController.updateStatusReadout(completedCycles)
+        }
+
+        override fun onStop(reason: String) {
+            stopClicking(reason)
+        }
+
+        override fun onToast(message: String) {
+            showToast(message)
+        }
+
+        override fun onMissingDetectionTarget(step: ScenarioStep, promptPicker: Boolean) {
+            if (promptPicker) {
+                promptDetectionTargetPicker(step = step, resumeAfterSave = true)
+            }
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         stateHolder = AutoClickerStateHolder.getInstance(applicationContext)
+        stateHolder.loadSync()
         overlayController = OverlayController(
             serviceContext = this,
             stateHolder = stateHolder,
             onToggleRun = { toggleClicking() },
             onPauseBeforeEdit = { stopClicking() },
             onCloseOverlay = { hideOverlay() }
+        )
+        val scenarioRunner = ScenarioRunner(
+            host = engineHost,
+            gestureDispatcher = gestureDispatcher,
+            screenCapture = screenCaptureProvider,
+            overlayVisibility = overlayVisibilityController,
+            clock = engineClock,
+            detectDispatcher = Dispatchers.Default
+        )
+        executionEngine = ClickExecutionEngine(
+            host = engineHost,
+            gestureDispatcher = gestureDispatcher,
+            batteryProvider = batteryProvider,
+            clock = engineClock,
+            scenarioRunner = scenarioRunner
         )
         registerBatteryReceiver()
         stateHolder.updateRuntime { it.copy(isAccessibilityEnabled = true) }
@@ -105,7 +292,8 @@ class AutoClickAccessibilityService : AccessibilityService() {
         super.onConfigurationChanged(newConfig)
         if (!::stateHolder.isInitialized || !::overlayController.isInitialized) return
         if (!stateHolder.runtime.value.isOverlayVisible) return
-        overlayController.onConfigurationChanged(completedCycles)
+        val cycles = if (::executionEngine.isInitialized) executionEngine.completedCycles else 0L
+        overlayController.onConfigurationChanged(cycles)
     }
 
     private fun syncKeyEventFilterFlag() {
@@ -228,7 +416,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
 
     fun showOverlay(mode: ClickMode) {
         stopClicking()
-        completedCycles = 0L
+        if (::executionEngine.isInitialized) executionEngine.resetCycles()
         stateHolder.updateRuntime {
             it.copy(
                 isOverlayVisible = true,
@@ -256,13 +444,18 @@ class AutoClickAccessibilityService : AccessibilityService() {
     }
 
     fun syncFromState() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            serviceScope.launch { syncFromState() }
+            return
+        }
         syncKeyEventFilterFlag()
         val rt = stateHolder.runtime.value
         if (!rt.isOverlayVisible) return
         if (!rt.isClicking) {
             overlayController.rebuildTargets(rt.activeMode)
         }
-        overlayController.updateStatusReadout(completedCycles)
+        val cycles = if (::executionEngine.isInitialized) executionEngine.completedCycles else 0L
+        overlayController.updateStatusReadout(cycles)
     }
 
     fun toggleClicking() {
@@ -275,10 +468,10 @@ class AutoClickAccessibilityService : AccessibilityService() {
 
     fun startClicking() {
         val rt = stateHolder.runtime.value
-        if (!rt.isOverlayVisible || rt.isClicking) return
+        if (!rt.isOverlayVisible || rt.isClicking || !::executionEngine.isInitialized) return
 
         overlayController.dismissModal()
-        completedCycles = 0L
+        executionEngine.resetCycles()
         val startRealtime = SystemClock.elapsedRealtime()
         runStartedRealtimeMs = startRealtime
         runStartedEpochMs = System.currentTimeMillis()
@@ -292,506 +485,23 @@ class AutoClickAccessibilityService : AccessibilityService() {
             )
         }
         overlayController.setTargetsTouchThrough(true)
-        overlayController.updateStatusReadout(completedCycles)
+        overlayController.updateStatusReadout(0L)
 
         tickerJob?.cancel()
         tickerJob = serviceScope.launch {
-            while (isActive && stateHolder.runtime.value.isClicking) {
-                val elapsed = SystemClock.elapsedRealtime() - startRealtime
-                stateHolder.updateRuntime { it.copy(elapsedMs = elapsed) }
-                overlayController.updateStatusReadout(completedCycles)
-
-                val data = stateHolder.state.value
-                val mode = stateHolder.runtime.value.activeMode
-                val cfg = when (mode) {
-                    ClickMode.SINGLE -> data.singleConfig
-                    ClickMode.MULTI -> data.multiConfig
-                    ClickMode.SCENARIO -> data.scenarioConfig
-                }
-                if (ClickEngineCalculator.shouldStopByRepeatRule(cfg, completedCycles, elapsed)) {
-                    stopClicking("반복 규칙 완료")
-                    break
-                }
-                if (data.settings.maxRunMinutes > 0 && elapsed >= data.settings.maxRunMinutes * 60_000L) {
-                    stopClicking("최대 실행 시간 도달")
-                    break
-                }
-                if (data.settings.batteryStopPercent > 0) {
-                    val pct = cachedBatteryPercent
-                    if (pct in 1..data.settings.batteryStopPercent) {
-                        stopClicking("배터리 보호 중지")
-                        break
-                    }
-                }
-                delay(200L)
-            }
+            executionEngine.runTickerLoop(startRealtime)
         }
 
         clickJob?.cancel()
         clickJob = serviceScope.launch {
-            // Brief yield so WindowManager applies FLAG_NOT_TOUCHABLE before the very first tap
-            delay(50L)
-            var lastBreakRealtime = SystemClock.elapsedRealtime()
-
-            while (isActive && stateHolder.runtime.value.isClicking) {
-                yield()
-                val data = stateHolder.state.value
-                val mode = stateHolder.runtime.value.activeMode
-                val activeConfig = when (mode) {
-                    ClickMode.SINGLE -> data.singleConfig
-                    ClickMode.MULTI -> data.multiConfig
-                    ClickMode.SCENARIO -> data.scenarioConfig
-                }
-                val elapsed = SystemClock.elapsedRealtime() - startRealtime
-
-                if (ClickEngineCalculator.shouldStopByRepeatRule(activeConfig, completedCycles, elapsed)) {
-                    stopClicking("반복 규칙 완료")
-                    break
-                }
-
-                when (mode) {
-                    ClickMode.SINGLE -> {
-                        val target = data.singleTarget
-                        val (cx, cy) = overlayController.getTargetScreenCenter(target)
-                        val (sw, sh) = overlayController.screenBounds()
-                        val radiusPx = dpToPx(activeConfig.randomRadiusDp.toFloat())
-                        val (tapX, tapY) = ClickEngineCalculator.computeClickCoordinate(
-                            xPx = cx,
-                            yPx = cy,
-                            antiBotEnabled = activeConfig.antiBotRandomEnabled,
-                            radiusPx = radiusPx,
-                            screenWidth = sw,
-                            screenHeight = sh
-                        )
-                        val baseDurationMs = ClickEngineCalculator.resolveDurationMs(
-                            activeConfig.durationValue,
-                            activeConfig.durationUnit
-                        )
-                        val durationMs = ClickEngineCalculator.applyDurationJitterMs(
-                            baseDurationMs,
-                            activeConfig.durationJitterMs
-                        )
-                        val baseIntervalMs = ClickEngineCalculator.resolveIntervalMs(
-                            activeConfig.intervalValue,
-                            activeConfig.intervalUnit
-                        )
-                        val intervalMs = ClickEngineCalculator.applyJitterMs(
-                            baseIntervalMs,
-                            activeConfig.intervalJitterPercent
-                        )
-
-                        val tapped = performTapGesture(tapX, tapY, durationMs)
-                        if (!stateHolder.runtime.value.isClicking) break
-
-                        completedCycles++
-                        val nowElapsed = SystemClock.elapsedRealtime() - startRealtime
-                        if (tapped) {
-                            stateHolder.updateRuntime {
-                                it.copy(clickCount = it.clickCount + 1L, elapsedMs = nowElapsed)
-                            }
-                        } else {
-                            stateHolder.updateRuntime { it.copy(elapsedMs = nowElapsed) }
-                        }
-                        overlayController.updateStatusReadout(completedCycles)
-
-                        if (ClickEngineCalculator.shouldStopByRepeatRule(activeConfig, completedCycles, nowElapsed)) {
-                            stopClicking("반복 규칙 완료")
-                            break
-                        }
-                        if (activeConfig.breakEveryMinutes > 0 &&
-                            SystemClock.elapsedRealtime() - lastBreakRealtime >= activeConfig.breakEveryMinutes * 60_000L
-                        ) {
-                            lastBreakRealtime = SystemClock.elapsedRealtime()
-                            delay(activeConfig.breakDurationSec.coerceIn(2, 120) * 1000L)
-                        } else {
-                            delay(intervalMs)
-                        }
-                    }
-                    ClickMode.MULTI -> {
-                        val targets = data.multiTargets
-                        if (targets.isEmpty()) {
-                            stopClicking()
-                            break
-                        }
-                        for (pt in targets) {
-                            if (!isActive || !stateHolder.runtime.value.isClicking) break
-                            val (cx, cy) = overlayController.getTargetScreenCenter(pt)
-                            val (sw, sh) = overlayController.screenBounds()
-                            val radiusPx = dpToPx(pt.randomRadiusDp.toFloat())
-                            val (tapX, tapY) = ClickEngineCalculator.computeClickCoordinate(
-                                xPx = cx,
-                                yPx = cy,
-                                antiBotEnabled = pt.antiBotRandomEnabled,
-                                radiusPx = radiusPx,
-                                screenWidth = sw,
-                                screenHeight = sh
-                            )
-                            val baseDurationMs = ClickEngineCalculator.resolveDurationMs(
-                                pt.durationValue,
-                                pt.durationUnit
-                            )
-                            val durationMs = ClickEngineCalculator.applyDurationJitterMs(
-                                baseDurationMs,
-                                activeConfig.durationJitterMs
-                            )
-                            val baseIntervalMs = ClickEngineCalculator.resolveIntervalMs(
-                                pt.intervalValue,
-                                pt.intervalUnit
-                            )
-                            val intervalMs = ClickEngineCalculator.applyJitterMs(
-                                baseIntervalMs,
-                                activeConfig.intervalJitterPercent
-                            )
-
-                            val tapped = performTapGesture(tapX, tapY, durationMs)
-                            if (!stateHolder.runtime.value.isClicking) break
-
-                            if (tapped) {
-                                val stepElapsed = SystemClock.elapsedRealtime() - startRealtime
-                                stateHolder.updateRuntime {
-                                    it.copy(clickCount = it.clickCount + 1L, elapsedMs = stepElapsed)
-                                }
-                                overlayController.updateStatusReadout(completedCycles)
-                            }
-
-                            if (ClickEngineCalculator.shouldStopByRepeatRule(activeConfig, completedCycles, SystemClock.elapsedRealtime() - startRealtime)) {
-                                break
-                            }
-                            delay(intervalMs)
-                        }
-                        if (!isActive || !stateHolder.runtime.value.isClicking) break
-                        completedCycles++
-                        val cycleElapsed = SystemClock.elapsedRealtime() - startRealtime
-                        if (ClickEngineCalculator.shouldStopByRepeatRule(activeConfig, completedCycles, cycleElapsed)) {
-                            stopClicking("반복 규칙 완료")
-                            break
-                        }
-                    }
-                    ClickMode.SCENARIO -> {
-                        val steps = data.scenarioSteps
-                        if (steps.isEmpty()) {
-                            stopClicking()
-                            break
-                        }
-                        if (!ClickEngineCalculator.hasRunnableScenarioSteps(steps)) {
-                            showToast("활성화된 시나리오 단계가 없습니다.")
-                            stopClicking("활성화된 시나리오 단계 없음")
-                            break
-                        }
-                        var stepIdx = 0
-                        var cycleDispatches = 0
-                        var executedAnyStepInCycle = false
-                        val maxDispatchesPerCycle = (steps.size * 6).coerceAtLeast(12)
-                        while (stepIdx in steps.indices && isActive && stateHolder.runtime.value.isClicking && cycleDispatches < maxDispatchesPerCycle) {
-                            yield()
-                            cycleDispatches++
-                            val step = steps[stepIdx]
-                            val liveStep = stateHolder.state.value.scenarioSteps.firstOrNull { it.id == step.id } ?: step
-                            if (!liveStep.enabled) {
-                                stepIdx++
-                                continue
-                            }
-                            executedAnyStepInCycle = true
-                            stateHolder.updateRuntime { it.copy(currentScenarioStepOrder = liveStep.order) }
-                            overlayController.updateStatusReadout(completedCycles)
-
-                            val (cx, cy) = overlayController.getScenarioStepScreenCenter(liveStep)
-                            val (sw, sh) = overlayController.screenBounds()
-                            val radiusPx = dpToPx(liveStep.randomRadiusDp.toFloat())
-                            var jumpOrder: Int? = null
-
-                            when (liveStep.type) {
-                                ScenarioStepType.REPEAT_UNTIL_DETECT -> {
-                                    if (!ScreenDetector.hasValidDetectionTarget(liveStep)) {
-                                        stopClicking()
-                                        promptDetectionTargetPicker(
-                                            step = liveStep,
-                                            resumeAfterSave = true
-                                        )
-                                        return@launch
-                                    }
-                                    val tapsInStep = AtomicInteger(0)
-                                    val detectGuard = ScenarioDetectGuard()
-                                    val detectPollMs = liveStep.detectCheckIntervalMs.coerceAtLeast(200L)
-                                    val repeatDelayMs = liveStep.repeatIntervalMs.coerceAtLeast(20L)
-                                    val tapMs = liveStep.tapDurationMs.coerceIn(10L, 60_000L)
-                                    val stepStartMs = SystemClock.elapsedRealtime()
-                                    val conditionMatched = AtomicBoolean(false)
-                                    val timedOut = AtomicBoolean(false)
-
-                                    val detectJob = serviceScope.launch(Dispatchers.Default) {
-                                        var lastScreenshotCheckMs = 0L
-                                        var consecutiveMisses = 0
-                                        while (isActive && stateHolder.runtime.value.isClicking && !conditionMatched.get() && !timedOut.get()) {
-                                            val currentTaps = tapsInStep.get()
-                                            val nowMs = SystemClock.elapsedRealtime()
-                                            if (liveStep.detectTimeoutMs > 0L && nowMs - stepStartMs >= liveStep.detectTimeoutMs) {
-                                                timedOut.set(true)
-                                                break
-                                            }
-                                            var detected = false
-                                            var evaluated = false
-                                            val effectiveCooldownMs = ScreenDetector.computeScreenshotCooldownMs(
-                                                sdkInt = Build.VERSION.SDK_INT,
-                                                requestedIntervalMs = liveStep.detectCheckIntervalMs,
-                                                consecutiveMissesOrErrors = consecutiveMisses
-                                            )
-                                            if (nowMs - lastScreenshotCheckMs >= effectiveCooldownMs) {
-                                                val matchResult = withOverlaysHiddenForCapture(settleDelayMs = 45L) {
-                                                    ScreenDetector.detectMultiImageInService(
-                                                        service = this@AutoClickAccessibilityService,
-                                                        primaryPath = liveStep.targetImagePath,
-                                                        extraPaths = liveStep.extraImagePaths,
-                                                        matchLogic = liveStep.matchLogic,
-                                                        similarityPercent = liveStep.imageSimilarityPercent,
-                                                        roiNorm = liveStep.detectRoiRectNorm,
-                                                        requestedIntervalMs = effectiveCooldownMs
-                                                    )
-                                                }
-                                                lastScreenshotCheckMs = SystemClock.elapsedRealtime()
-                                                if (matchResult != null) {
-                                                    stateHolder.updateRuntime { it.copy(lastDetectScore = matchResult.bestScore) }
-                                                    evaluated = true
-                                                    detected = if (liveStep.invertCondition) !matchResult.matched else matchResult.matched
-                                                    consecutiveMisses = if (detected) 0 else (consecutiveMisses + 1).coerceAtMost(4)
-                                                } else {
-                                                    consecutiveMisses = (consecutiveMisses + 1).coerceAtMost(4)
-                                                }
-                                            }
-                                            if (evaluated && detectGuard.onConditionEvaluated(detected, currentTaps)) {
-                                                conditionMatched.set(true)
-                                                break
-                                            }
-                                            delay(detectPollMs)
-                                        }
-                                    }
-
-                                    try {
-                                        while (isActive && stateHolder.runtime.value.isClicking && !conditionMatched.get() && !timedOut.get()) {
-                                            if (liveStep.detectTimeoutMs > 0L && SystemClock.elapsedRealtime() - stepStartMs >= liveStep.detectTimeoutMs) {
-                                                timedOut.set(true)
-                                                break
-                                            }
-                                            val (tapX, tapY) = ClickEngineCalculator.computeClickCoordinate(
-                                                xPx = cx,
-                                                yPx = cy,
-                                                antiBotEnabled = liveStep.antiBotRandomEnabled,
-                                                radiusPx = radiusPx,
-                                                screenWidth = sw,
-                                                screenHeight = sh
-                                            )
-                                            val tapped = performTapGesture(
-                                                tapX,
-                                                tapY,
-                                                ClickEngineCalculator.applyDurationJitterMs(tapMs, activeConfig.durationJitterMs)
-                                            )
-                                            if (!stateHolder.runtime.value.isClicking || conditionMatched.get() || timedOut.get()) break
-
-                                            if (tapped) {
-                                                tapsInStep.incrementAndGet()
-                                                val loopElapsed = SystemClock.elapsedRealtime() - startRealtime
-                                                stateHolder.updateRuntime {
-                                                    it.copy(clickCount = it.clickCount + 1L, elapsedMs = loopElapsed)
-                                                }
-                                                overlayController.updateStatusReadout(completedCycles)
-                                            }
-                                            val jitterPct = maxOf(liveStep.intervalJitterPercent, activeConfig.intervalJitterPercent)
-                                            delay(ClickEngineCalculator.applyJitterMs(repeatDelayMs, jitterPct, minMs = 20L))
-                                        }
-                                    } finally {
-                                        detectJob.cancel()
-                                    }
-                                    if (isActive && stateHolder.runtime.value.isClicking) {
-                                        jumpOrder = if (timedOut.get()) liveStep.onTimeoutJumpOrder else liveStep.onMatchJumpOrder
-                                        if (conditionMatched.get()) {
-                                            delay(liveStep.postDelayMs.coerceAtLeast(20L))
-                                        }
-                                    }
-                                }
-                                ScenarioStepType.WAIT_FOR_IMAGE,
-                                ScenarioStepType.TAP_DETECTED_IMAGE,
-                                ScenarioStepType.COLOR_MATCH -> {
-                                    if (!ScreenDetector.hasValidDetectionTarget(liveStep)) {
-                                        stopClicking()
-                                        if (liveStep.type != ScenarioStepType.COLOR_MATCH) {
-                                            promptDetectionTargetPicker(step = liveStep, resumeAfterSave = true)
-                                        }
-                                        return@launch
-                                    }
-                                    val pollMs = liveStep.detectCheckIntervalMs.coerceAtLeast(250L)
-                                    val stepStartMs = SystemClock.elapsedRealtime()
-                                    var matched = false
-                                    var timedOut = false
-                                    var consecutiveMisses = 0
-                                    val matchedRectRef = AtomicReference<android.graphics.Rect?>(null)
-
-                                    while (isActive && stateHolder.runtime.value.isClicking) {
-                                        val nowMs = SystemClock.elapsedRealtime()
-                                        if (liveStep.detectTimeoutMs > 0L && nowMs - stepStartMs >= liveStep.detectTimeoutMs) {
-                                            timedOut = true
-                                            break
-                                        }
-                                        val effectiveCooldownMs = ScreenDetector.computeScreenshotCooldownMs(
-                                            sdkInt = Build.VERSION.SDK_INT,
-                                            requestedIntervalMs = pollMs,
-                                            consecutiveMissesOrErrors = consecutiveMisses
-                                        )
-                                        val res = withOverlaysHiddenForCapture(settleDelayMs = 45L) {
-                                            if (liveStep.type == ScenarioStepType.COLOR_MATCH) {
-                                                ScreenDetector.detectPixelColorInService(
-                                                    service = this@AutoClickAccessibilityService,
-                                                    xPx = cx,
-                                                    yPx = cy,
-                                                    targetColorHex = liveStep.targetColorHex,
-                                                    tolerance = liveStep.colorTolerance,
-                                                    requestedIntervalMs = effectiveCooldownMs
-                                                )
-                                            } else {
-                                                ScreenDetector.detectMultiImageInService(
-                                                    service = this@AutoClickAccessibilityService,
-                                                    primaryPath = liveStep.targetImagePath,
-                                                    extraPaths = liveStep.extraImagePaths,
-                                                    matchLogic = liveStep.matchLogic,
-                                                    similarityPercent = liveStep.imageSimilarityPercent,
-                                                    roiNorm = liveStep.detectRoiRectNorm,
-                                                    requestedIntervalMs = effectiveCooldownMs
-                                                )
-                                            }
-                                        }
-                                        if (res != null) {
-                                            stateHolder.updateRuntime { it.copy(lastDetectScore = res.bestScore) }
-                                            val effectiveMatch = if (liveStep.invertCondition) !res.matched else res.matched
-                                            if (effectiveMatch) {
-                                                matched = true
-                                                matchedRectRef.set(res.matchedRect)
-                                                break
-                                            }
-                                            consecutiveMisses = (consecutiveMisses + 1).coerceAtMost(4)
-                                        } else {
-                                            consecutiveMisses = (consecutiveMisses + 1).coerceAtMost(4)
-                                        }
-                                        delay(effectiveCooldownMs)
-                                    }
-                                    if (!isActive || !stateHolder.runtime.value.isClicking) break
-                                    if (matched && liveStep.type == ScenarioStepType.TAP_DETECTED_IMAGE) {
-                                        val rect = matchedRectRef.get()
-                                        val tx = rect?.exactCenterX() ?: cx
-                                        val ty = rect?.exactCenterY() ?: cy
-                                        val (tapX, tapY) = ClickEngineCalculator.computeClickCoordinate(
-                                            xPx = tx,
-                                            yPx = ty,
-                                            antiBotEnabled = liveStep.antiBotRandomEnabled,
-                                            radiusPx = radiusPx,
-                                            screenWidth = sw,
-                                            screenHeight = sh
-                                        )
-                                        val tapped = performTapGesture(
-                                            tapX,
-                                            tapY,
-                                            ClickEngineCalculator.applyDurationJitterMs(liveStep.tapDurationMs, activeConfig.durationJitterMs)
-                                        )
-                                        if (tapped) {
-                                            val stepElapsed = SystemClock.elapsedRealtime() - startRealtime
-                                            stateHolder.updateRuntime {
-                                                it.copy(clickCount = it.clickCount + 1L, elapsedMs = stepElapsed)
-                                            }
-                                            overlayController.updateStatusReadout(completedCycles)
-                                        }
-                                    }
-                                    jumpOrder = if (timedOut) liveStep.onTimeoutJumpOrder else liveStep.onMatchJumpOrder
-                                    if (matched) {
-                                        delay(liveStep.postDelayMs.coerceAtLeast(20L))
-                                    }
-                                }
-                                ScenarioStepType.SINGLE_TAP,
-                                ScenarioStepType.LONG_PRESS -> {
-                                    val (tapX, tapY) = ClickEngineCalculator.computeClickCoordinate(
-                                        xPx = cx,
-                                        yPx = cy,
-                                        antiBotEnabled = liveStep.antiBotRandomEnabled,
-                                        radiusPx = radiusPx,
-                                        screenWidth = sw,
-                                        screenHeight = sh
-                                    )
-                                    val baseTapDur = if (liveStep.type == ScenarioStepType.LONG_PRESS) {
-                                        liveStep.tapDurationMs.coerceAtLeast(300L)
-                                    } else {
-                                        liveStep.tapDurationMs.coerceIn(10L, 60_000L)
-                                    }
-                                    val tapped = performTapGesture(
-                                        tapX,
-                                        tapY,
-                                        ClickEngineCalculator.applyDurationJitterMs(baseTapDur, activeConfig.durationJitterMs)
-                                    )
-                                    if (!stateHolder.runtime.value.isClicking) break
-
-                                    if (tapped) {
-                                        val stepElapsed = SystemClock.elapsedRealtime() - startRealtime
-                                        stateHolder.updateRuntime {
-                                            it.copy(clickCount = it.clickCount + 1L, elapsedMs = stepElapsed)
-                                        }
-                                        overlayController.updateStatusReadout(completedCycles)
-                                    }
-                                    delay(liveStep.postDelayMs.coerceAtLeast(20L))
-                                }
-                                ScenarioStepType.DELAY_RANDOM -> {
-                                    val low = liveStep.delayMinMs.coerceAtLeast(50L)
-                                    val high = liveStep.delayMaxMs.coerceAtLeast(low)
-                                    val waitMs = if (low == high) low else Random.nextLong(low, high + 1L)
-                                    delay(waitMs)
-                                }
-                                ScenarioStepType.SCROLL -> {
-                                    val distancePx = dpToPx(liveStep.scrollDistanceDp.toFloat())
-                                    val (startPt, endPt) = ClickEngineCalculator.computeSwipePoints(
-                                        centerX = cx,
-                                        centerY = cy,
-                                        direction = liveStep.scrollDirection,
-                                        distancePx = distancePx,
-                                        screenWidth = sw,
-                                        screenHeight = sh
-                                    )
-                                    val swiped = performSwipeGesture(
-                                        startX = startPt.first,
-                                        startY = startPt.second,
-                                        endX = endPt.first,
-                                        endY = endPt.second,
-                                        durationMs = liveStep.scrollDurationMs
-                                    )
-                                    if (!stateHolder.runtime.value.isClicking) break
-
-                                    if (swiped) {
-                                        val stepElapsed = SystemClock.elapsedRealtime() - startRealtime
-                                        stateHolder.updateRuntime {
-                                            it.copy(clickCount = it.clickCount + 1L, elapsedMs = stepElapsed)
-                                        }
-                                        overlayController.updateStatusReadout(completedCycles)
-                                    }
-                                    delay(liveStep.postDelayMs.coerceAtLeast(20L))
-                                }
-                            }
-                            stepIdx = ClickEngineCalculator.resolveNextStepIndex(stepIdx, steps.size, jumpOrder)
-                        }
-                        if (!isActive || !stateHolder.runtime.value.isClicking) break
-                        if (!executedAnyStepInCycle) {
-                            showToast("활성화된 시나리오 단계가 없습니다.")
-                            stopClicking("활성화된 시나리오 단계 없음")
-                            break
-                        }
-                        completedCycles++
-                        val cycleElapsed = SystemClock.elapsedRealtime() - startRealtime
-                        if (ClickEngineCalculator.shouldStopByRepeatRule(activeConfig, completedCycles, cycleElapsed)) {
-                            stopClicking("반복 규칙 완료")
-                            break
-                        }
-                    }
-                }
-            }
+            executionEngine.runClickLoop(startRealtime)
         }
     }
 
     fun stopClicking(reason: String = "사용자 중지") {
         val wasClicking = ::stateHolder.isInitialized && stateHolder.runtime.value.isClicking
         val snapshotRuntime = if (::stateHolder.isInitialized) stateHolder.runtime.value else null
+        val cycles = if (::executionEngine.isInitialized) executionEngine.completedCycles else 0L
         clickJob?.cancel()
         clickJob = null
         tickerJob?.cancel()
@@ -809,7 +519,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
                     endedAtMs = endEpoch,
                     durationMs = durationMs,
                     totalClicks = snapshotRuntime.clickCount,
-                    completedCycles = completedCycles,
+                    completedCycles = cycles,
                     stopReason = reason
                 )
             }
@@ -821,15 +531,10 @@ class AutoClickAccessibilityService : AccessibilityService() {
         }
         if (::overlayController.isInitialized) {
             overlayController.setTargetsTouchThrough(stateHolder.state.value.settings.isOverlayLocked)
-            overlayController.updateStatusReadout(completedCycles)
+            overlayController.updateStatusReadout(cycles)
         }
     }
 
-    /**
-     * Displays an interactive overlay so the user can drag over the target area to detect,
-     * saving it as a cropped image template ([ScenarioStep.targetImagePath]) and optionally
-     * resuming scenario execution immediately.
-     */
     fun promptDetectionTargetPicker(step: ScenarioStep, resumeAfterSave: Boolean) {
         if (!::overlayController.isInitialized) return
         overlayController.openDetectionTargetPicker(
@@ -837,10 +542,9 @@ class AutoClickAccessibilityService : AccessibilityService() {
             resumeAfterSave = resumeAfterSave,
             onSaveCropRect = { cropRect, useRoi ->
                 serviceScope.launch {
-                    val savedPath = withOverlaysHiddenForCapture(settleDelayMs = 180L) {
-                        ScreenDetector.captureAndCropTemplateImage(
-                            service = this@AutoClickAccessibilityService,
-                            cropRect = cropRect
+                    val savedPath = overlayVisibilityController.withOverlaysHidden(settleDelayMs = 180L) {
+                        screenCaptureProvider.capture(
+                            PixelRect(cropRect.left, cropRect.top, cropRect.right, cropRect.bottom)
                         )
                     }
                     if (savedPath != null) {
@@ -872,7 +576,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
     fun testScenarioStepDetection(step: ScenarioStep) {
         if (!::overlayController.isInitialized) return
         serviceScope.launch {
-            val result = withOverlaysHiddenForCapture(settleDelayMs = 180L) {
+            val result = overlayVisibilityController.withOverlaysHidden(settleDelayMs = 180L) {
                 ScreenDetector.detectImageWithScoreInService(
                     service = this@AutoClickAccessibilityService,
                     imagePath = step.targetImagePath,
@@ -888,12 +592,8 @@ class AutoClickAccessibilityService : AccessibilityService() {
         if (!::overlayController.isInitialized) return
         serviceScope.launch {
             val (cx, cy) = overlayController.getScenarioStepScreenCenter(step)
-            val sampledHex = withOverlaysHiddenForCapture(settleDelayMs = 120L) {
-                ScreenDetector.samplePixelColorInService(
-                    service = this@AutoClickAccessibilityService,
-                    xPx = cx,
-                    yPx = cy
-                )
+            val sampledHex = overlayVisibilityController.withOverlaysHidden(settleDelayMs = 120L) {
+                screenCaptureProvider.samplePixelColor(xPx = cx, yPx = cy, enforceCooldown = false)
             }
             if (sampledHex != null) {
                 stateHolder.updateScenarioStep(step.copy(targetColorHex = sampledHex))
@@ -905,52 +605,10 @@ class AutoClickAccessibilityService : AccessibilityService() {
         }
     }
 
-    private suspend fun <T> withOverlaysHiddenForCapture(
-        settleDelayMs: Long = 45L,
-        block: suspend () -> T
-    ): T {
-        withContext(Dispatchers.Main.immediate) {
-            overlayController.setAllOverlaysTemporarilyHidden(true)
-        }
-        try {
-            delay(settleDelayMs)
-            return block()
-        } finally {
-            withContext(NonCancellable + Dispatchers.Main.immediate) {
-                overlayController.setAllOverlaysTemporarilyHidden(false)
-            }
-        }
-    }
-
     private fun showToast(message: String) {
         runCatching {
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private suspend fun performTapGesture(x: Float, y: Float, durationMs: Long): Boolean {
-        val safeDuration = durationMs.coerceIn(10L, 60_000L)
-        val path = Path().apply { moveTo(x, y) }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, safeDuration)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return dispatchAwaitGesture(gesture, safeDuration + 1200L)
-    }
-
-    private suspend fun performSwipeGesture(
-        startX: Float,
-        startY: Float,
-        endX: Float,
-        endY: Float,
-        durationMs: Long
-    ): Boolean {
-        val safeDuration = durationMs.coerceIn(80L, 5_000L)
-        val path = Path().apply {
-            moveTo(startX, startY)
-            lineTo(endX, endY)
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0L, safeDuration)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return dispatchAwaitGesture(gesture, safeDuration + 1500L)
     }
 
     private suspend fun dispatchAwaitGesture(gesture: GestureDescription, timeoutMs: Long): Boolean {
@@ -975,9 +633,6 @@ class AutoClickAccessibilityService : AccessibilityService() {
             }
         } ?: false
     }
-
-    private fun dpToPx(dp: Float): Float =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics)
 
     companion object {
         @Volatile

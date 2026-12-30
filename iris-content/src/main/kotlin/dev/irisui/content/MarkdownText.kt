@@ -2,8 +2,10 @@ package dev.irisui.content
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -21,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -522,53 +527,67 @@ fun IrisMarkdownText(
 
                 is MarkdownBlock.Table -> {
                     val shape = SmoothRoundedCornerShape(10.dp)
-                    Column(
+                    val colCount = block.headers.size.coerceAtLeast(1)
+                    val minColWidth = 96.dp
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shape)
                             .border(0.5.dp, dividerColor, shape),
                     ) {
-                        // Header row
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(codeBg.copy(alpha = 0.7f))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        ) {
-                            block.headers.forEach { cell ->
-                                BasicText(
-                                    text = buildMarkdownAnnotatedString(cell, accentColor, codeBg),
-                                    style = TextStyle(
-                                        fontFamily = bodyFont,
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = textColor,
-                                    ),
-                                    modifier = Modifier.weight(1f).padding(end = 4.dp),
-                                )
-                            }
+                        val colWidth = if (constraints.hasBoundedWidth && maxWidth / colCount >= minColWidth) {
+                            maxWidth / colCount
+                        } else {
+                            minColWidth
                         }
-                        // Data rows
-                        block.rows.forEach { row ->
-                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(dividerColor))
+                        val tableWidth = colWidth * colCount
+                        Column(
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .width(tableWidth),
+                        ) {
+                            // Header row
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .width(tableWidth)
+                                    .background(codeBg.copy(alpha = 0.7f))
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                             ) {
-                                row.forEach { cell ->
+                                block.headers.forEach { cell ->
                                     BasicText(
                                         text = buildMarkdownAnnotatedString(cell, accentColor, codeBg),
                                         style = TextStyle(
                                             fontFamily = bodyFont,
                                             fontSize = 12.sp,
                                             lineHeight = 16.sp,
-                                            color = secondaryColor,
-                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textColor,
                                         ),
-                                        modifier = Modifier.weight(1f).padding(end = 4.dp),
+                                        modifier = Modifier.width(colWidth - 16.dp / colCount).padding(end = 6.dp),
                                     )
+                                }
+                            }
+                            // Data rows
+                            block.rows.forEach { row ->
+                                Box(Modifier.width(tableWidth).height(0.5.dp).background(dividerColor))
+                                Row(
+                                    modifier = Modifier
+                                        .width(tableWidth)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                ) {
+                                    row.forEach { cell ->
+                                        BasicText(
+                                            text = buildMarkdownAnnotatedString(cell, accentColor, codeBg),
+                                            style = TextStyle(
+                                                fontFamily = bodyFont,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                color = secondaryColor,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            modifier = Modifier.width(colWidth - 16.dp / colCount).padding(end = 6.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -641,16 +660,28 @@ private fun buildMarkdownAnnotatedString(
                     )
                 }
                 is MarkdownInline.Link -> {
-                    val start = length
-                    append(node.label)
-                    addStyle(
-                        SpanStyle(
-                            color = accentColor,
-                            textDecoration = TextDecoration.Underline,
-                        ),
-                        start,
-                        length,
+                    val safeUrl = node.url.trim()
+                    val isOpenable = safeUrl.startsWith("https://", ignoreCase = true) ||
+                        safeUrl.startsWith("http://", ignoreCase = true) ||
+                        safeUrl.startsWith("mailto:", ignoreCase = true)
+                    val linkStyle = SpanStyle(
+                        color = accentColor,
+                        textDecoration = TextDecoration.Underline,
                     )
+                    if (isOpenable) {
+                        pushLink(
+                            LinkAnnotation.Url(
+                                url = safeUrl,
+                                styles = TextLinkStyles(style = linkStyle),
+                            ),
+                        )
+                        append(node.label)
+                        pop()
+                    } else {
+                        val start = length
+                        append(node.label)
+                        addStyle(linkStyle, start, length)
+                    }
                 }
             }
         }

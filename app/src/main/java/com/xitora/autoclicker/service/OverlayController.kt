@@ -414,7 +414,7 @@ class OverlayController(
         } else {
             "설정한 간격·지속시간·반복·봇 방지 옵션이 바로 적용됩니다."
         }
-        val modal = OverlayModalFactory.buildTimingModal(
+        val modal = TimingEditorOverlay.build(
             context = serviceContext,
             title = title,
             subtitle = subtitle,
@@ -441,7 +441,7 @@ class OverlayController(
         if (rt.activeMode == ClickMode.SCENARIO) {
             val step = stateHolder.state.value.scenarioSteps.firstOrNull { it.id == target.id } ?: return
             val canDelete = stateHolder.state.value.scenarioSteps.size > 1
-            val modal = OverlayModalFactory.buildScenarioStepModal(
+            val modal = ScenarioStepEditorOverlay.build(
                 context = serviceContext,
                 step = step,
                 isDark = isEffectiveDark(),
@@ -491,7 +491,7 @@ class OverlayController(
             )
         }
         val canDelete = !isSingleMode && stateHolder.state.value.multiTargets.size > 1
-        val modal = OverlayModalFactory.buildTimingModal(
+        val modal = TimingEditorOverlay.build(
             context = serviceContext,
             title = if (isSingleMode) "타겟 지점 설정" else "타겟 #${target.order} 개별 설정",
             subtitle = "이 지점의 클릭 간격, 지속시간 및 봇 방지 랜덤 반경을 설정합니다.",
@@ -531,7 +531,7 @@ class OverlayController(
         onSaveCropRect: (Rect, Boolean) -> Unit
     ) {
         dismissModal()
-        val pickerView = OverlayModalFactory.buildScreenDetectionPickerOverlay(
+        val pickerView = DetectionPickerOverlay.build(
             context = serviceContext,
             step = step,
             isDark = isEffectiveDark(),
@@ -550,7 +550,7 @@ class OverlayController(
         result: ScreenDetector.ImageMatchResult?
     ) {
         dismissModal()
-        val overlay = OverlayModalFactory.buildImageMatchTestOverlay(
+        val overlay = ImageMatchTestOverlay.build(
             context = serviceContext,
             step = step,
             result = result,
@@ -563,7 +563,7 @@ class OverlayController(
     fun openTouchRecorder() {
         onPauseBeforeEdit()
         dismissModal()
-        val recorder = OverlayModalFactory.buildTouchRecorderOverlay(
+        val recorder = TouchRecorderOverlay.build(
             context = serviceContext,
             isDark = isEffectiveDark(),
             onFinish = { recorded ->

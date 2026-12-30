@@ -35,9 +35,25 @@ class SmoothRoundedCornerShape(
 ) : Shape {
     constructor(radius: Dp, smoothing: Float = 0.55f) : this(radius, radius, radius, radius, smoothing)
 
+    private val cacheLock = Any()
+    private val cacheKeys = LongArray(8)
+    private val cacheDensities = IntArray(8)
+    private val cacheOutlines = arrayOfNulls<Outline>(8)
+    private var cacheWriteIdx = 0
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val w = size.width
         val h = size.height
+        val sizeKey = (w.toRawBits().toLong() shl 32) or (h.toRawBits().toLong() and 0xFFFFFFFFL)
+        val densKey = density.density.toRawBits()
+        synchronized(cacheLock) {
+            for (i in 0 until 8) {
+                val cached = cacheOutlines[i]
+                if (cached != null && cacheKeys[i] == sizeKey && cacheDensities[i] == densKey) {
+                    return cached
+                }
+            }
+        }
         val budget = min(w, h) / 2f
         val tl = with(density) { topStart.toPx() }.coerceIn(0f, budget)
         val tr = with(density) { topEnd.toPx() }.coerceIn(0f, budget)
@@ -101,7 +117,15 @@ class SmoothRoundedCornerShape(
         corner(br, w, h, 0f, 1f, -1f, 0f)
         corner(bl, 0f, h, -1f, 0f, 0f, -1f)
         path.close()
-        return Outline.Generic(path)
+        val built = Outline.Generic(path)
+        synchronized(cacheLock) {
+            val idx = cacheWriteIdx
+            cacheKeys[idx] = sizeKey
+            cacheDensities[idx] = densKey
+            cacheOutlines[idx] = built
+            cacheWriteIdx = (idx + 1) and 7
+        }
+        return built
     }
 
     override fun equals(other: Any?): Boolean =
@@ -128,13 +152,34 @@ class SmoothRoundedCornerShape(
  */
 @Immutable
 class SmoothPillShape(private val smoothing: Float = 1.0f) : Shape {
+    private val cacheLock = Any()
+    private val cacheKeys = LongArray(8)
+    private val cacheOutlines = arrayOfNulls<Outline>(8)
+    private var cacheWriteIdx = 0
+
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val sizeKey = (size.width.toRawBits().toLong() shl 32) or (size.height.toRawBits().toLong() and 0xFFFFFFFFL)
+        synchronized(cacheLock) {
+            for (i in 0 until 8) {
+                val cached = cacheOutlines[i]
+                if (cached != null && cacheKeys[i] == sizeKey) {
+                    return cached
+                }
+            }
+        }
         val vertical = size.height > size.width
         val a = if (vertical) size.height else size.width
         val b = if (vertical) size.width else size.height
         val r = b / 2f
         if (r < 0.5f || smoothing <= 0f || a <= b * 1.001f) {
-            return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r)))
+            val rounded = Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r)))
+            synchronized(cacheLock) {
+                val idx = cacheWriteIdx
+                cacheKeys[idx] = sizeKey
+                cacheOutlines[idx] = rounded
+                cacheWriteIdx = (idx + 1) and 7
+            }
+            return rounded
         }
         val cap = PillCap.forFit(smoothing.toDouble(), a / (2.0 * r))
         val n = PillCap.STEPS
@@ -160,7 +205,14 @@ class SmoothPillShape(private val smoothing: Float = 1.0f) : Shape {
             path.lineTo(q.x, q.y)
         }
         path.close()
-        return Outline.Generic(path)
+        val built = Outline.Generic(path)
+        synchronized(cacheLock) {
+            val idx = cacheWriteIdx
+            cacheKeys[idx] = sizeKey
+            cacheOutlines[idx] = built
+            cacheWriteIdx = (idx + 1) and 7
+        }
+        return built
     }
 
     override fun equals(other: Any?): Boolean = other is SmoothPillShape && smoothing == other.smoothing
@@ -232,8 +284,30 @@ private class PillCap(val xs: DoubleArray, val ys: DoubleArray, val width: Doubl
             return Pair(t[i].k0 + (t[i + 1].k0 - t[i].k0) * f, t[i].width + (t[i + 1].width - t[i].width) * f)
         }
 
+        private val defaultCap: PillCap by lazy { computeCap(1.0) }
+
+        private fun computeCap(wanted: Double): PillCap {
+            val t = table
+            val pos = (wanted / MAX_RAMP * (TABLE - 1)).coerceIn(0.0, (TABLE - 1).toDouble())
+            val cacheKey = (pos * 1000.0).toLong()
+            capCache[cacheKey]?.let { return it }
+            val k0 = interp(t, pos).first
+            val ramp = pos / (TABLE - 1) * MAX_RAMP
+            val xs = DoubleArray(STEPS + 1)
+            val ys = DoubleArray(STEPS + 1)
+            val end = integrate(k0, ramp, STEPS, xs, ys)
+            val fy = 1.0 / end[1]
+            for (i in ys.indices) ys[i] = ys[i] * fy
+            val built = PillCap(xs, ys, end[0])
+            if (capCache.size < 64) {
+                capCache.putIfAbsent(cacheKey, built)
+            }
+            return built
+        }
+
         /** Builds the cap for [wanted] ramp radii, shortened so the cap width does not exceed [halfLength] radii. */
         fun forFit(wanted: Double, halfLength: Double): PillCap {
+            if (wanted == 1.0 && halfLength >= defaultCap.width) return defaultCap
             val t = table
             var pos = (wanted / MAX_RAMP * (TABLE - 1)).coerceIn(0.0, (TABLE - 1).toDouble())
             if (interp(t, pos).second > halfLength) {

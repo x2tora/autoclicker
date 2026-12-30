@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +39,11 @@ fun IrisProgressBar(
     color: Color = IrisTheme.colors.accent,
     trackColor: Color = IrisTheme.colors.trackEmpty,
 ) {
-    val shown by animateFloatAsState(progress.coerceIn(0f, 1f), tween(300), label = "progress")
+    val shown by animateFloatAsState(
+        progress.coerceIn(0f, 1f),
+        spring(dampingRatio = 0.86f, stiffness = 340f),
+        label = "progress",
+    )
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val corner = CornerRadius(size.height / 2f)
         drawRoundRect(trackColor, size = size, cornerRadius = corner)
@@ -108,7 +113,11 @@ fun IrisCircularProgress(
     trackColor: Color = IrisTheme.colors.trackEmpty,
     strokeWidth: Dp = 4.dp,
 ) {
-    val shown by animateFloatAsState(progress.coerceIn(0f, 1f), tween(300), label = "ringProgress")
+    val shown by animateFloatAsState(
+        progress.coerceIn(0f, 1f),
+        spring(dampingRatio = 0.86f, stiffness = 340f),
+        label = "ringProgress",
+    )
     Canvas(modifier.size(size)) {
         val stroke = strokeWidth.toPx()
         val topLeft = Offset(stroke / 2f, stroke / 2f)

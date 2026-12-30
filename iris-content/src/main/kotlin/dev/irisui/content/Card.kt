@@ -1,11 +1,15 @@
 package dev.irisui.content
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -22,17 +26,29 @@ import dev.irisui.effects.touchMotion
  * while held (large cards barely, small ones more) and gets lighter. A card is not a glass button, so it does not follow
  * a dragging finger and never claims a drag: a page scrolls from a card.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IrisCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     color: Color = IrisTheme.colors.surface,
     shape: Shape = IrisTheme.shapes.card,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val touchable = if (onClick != null) {
+    val touchable = if (onClick != null || onLongClick != null) {
         val overlay = IrisTheme.colors.pressOverlay
+        val clickMod = if (onLongClick != null) {
+            Modifier.combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onClick?.invoke() },
+                onLongClick = onLongClick,
+            )
+        } else {
+            Modifier.irisClickable(onClick!!, haptic = null, role = null)
+        }
         modifier
             // Cards light up like list rows: a flat 20 % white overlay that comes in with the press spring.
             .touchMotion(
@@ -46,7 +62,7 @@ fun IrisCard(
             )
             .clip(shape)
             .background(color)
-            .irisClickable(onClick, haptic = null, role = null)
+            .then(clickMod)
     } else {
         modifier.clip(shape).background(color)
     }

@@ -73,7 +73,7 @@ fun IrisChip(
                 .height(32.dp)
                 .clip(IrisTheme.shapes.pill)
                 .background(fill)
-                .irisClickable(onClick, enabled, haptic = IrisHaptic.Tick)
+                .irisClickable(onClick, enabled, haptic = IrisHaptic.Selection)
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {

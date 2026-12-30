@@ -1,8 +1,5 @@
 package com.xitora.autoclicker.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -40,8 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +56,7 @@ import com.xitora.autoclicker.model.RepeatMode
 import com.xitora.autoclicker.model.ScenarioStepType
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisStatusPill
-import com.xitora.autoclicker.ui.components.QrShareDialog
+import com.xitora.autoclicker.ui.components.rememberPresetActionController
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
@@ -68,7 +65,6 @@ import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
-import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.buttons.IrisPrimaryButton
@@ -89,7 +85,6 @@ import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.IrisSegmentedTabs
 import dev.irisui.navigation.titleScrollOffset
 import dev.irisui.popups.IrisBottomSheet
-import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisMenuDivider
 import dev.irisui.popups.IrisMenuItem
 import dev.irisui.popups.IrisPopupMenuBox
@@ -105,6 +100,7 @@ private data class ReadinessStage(
 fun MacroDetailScreen(
     target: DetailTarget,
     state: AutoClickerDataState,
+    existingTemplatePaths: Set<String>,
     runtime: OverlayRuntimeState,
     executionRuns: List<ExecutionRunRecord>,
     onBack: () -> Unit,
@@ -126,13 +122,19 @@ fun MacroDetailScreen(
     onOpenAccessibilitySettings: () -> Unit,
     onFeedback: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val colors = IrisTheme.colors
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     val motion = IrisDesign.motion
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
+    val actions = rememberPresetActionController(
+        onExportPresetJson = onExportPresetJson,
+        onDeletePreset = onDeletePreset,
+        onFeedback = onFeedback,
+        deleteDialogMessage = { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업이 저장됩니다." },
+        deleteFeedbackMessage = "",
+    )
 
     val isPreset = target is DetailTarget.Preset
     val livePreset = if (target is DetailTarget.Preset) {
@@ -178,7 +180,7 @@ fun MacroDetailScreen(
         shortCode = effectiveCode,
     )
 
-    val issueText = ReportCalculator.resolvePresetIssue(syntheticPreset, runtime.isAccessibilityEnabled)
+    val issueText = ReportCalculator.resolvePresetIssue(syntheticPreset, runtime.isAccessibilityEnabled, existingTemplatePaths)
     val intervalMs = ClickEngineCalculator.resolveIntervalMs(effectiveTiming.intervalValue, effectiveTiming.intervalUnit)
     val durationMs = ClickEngineCalculator.resolveDurationMs(effectiveTiming.durationValue, effectiveTiming.durationUnit)
 
@@ -193,8 +195,6 @@ fun MacroDetailScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showEditTimingSheet by remember { mutableStateOf(false) }
     var showAddStepSheet by remember { mutableStateOf(false) }
-    var showQrDialog by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
     var selectedStageIdx by remember { mutableStateOf<Int?>(null) }
 
     val stages = remember(
@@ -269,7 +269,7 @@ fun MacroDetailScreen(
                             text = "삭제",
                             icon = SolarIcons.Trash,
                             destructive = true,
-                            onClick = { showDeleteConfirm = true },
+                            onClick = { actions.requestDelete(preset) },
                         )
                     },
                 ) {
@@ -357,13 +357,9 @@ fun MacroDetailScreen(
                                             )
                                             Box(
                                                 modifier = Modifier
-                                                    .size(24.dp)
+                                                    .size(48.dp)
                                                     .irisPressable(
-                                                        onClick = {
-                                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                            cm.setPrimaryClip(ClipData.newPlainText("macro_code", effectiveCode))
-                                                            onFeedback("코드 $effectiveCode 복사됨")
-                                                        },
+                                                        onClick = { actions.copyCodeText(effectiveCode) },
                                                         shape = IrisDesign.shapes.xs,
                                                         pressedScale = 0.92f,
                                                         haptic = IrisHaptic.Tap,
@@ -569,7 +565,7 @@ fun MacroDetailScreen(
                                     ) {
                                         IrisIcon(
                                             imageVector = if (st.ok) SolarIcons.Check else SolarIcons.Warning,
-                                            contentDescription = null,
+                                            contentDescription = if (st.ok) "완료" else "점검 필요",
                                             tint = when {
                                                 isSelected -> colors.onAccent
                                                 st.ok -> semantic.success
@@ -637,31 +633,33 @@ fun MacroDetailScreen(
                     IrisCompactButton(
                         text = "PNG 카드",
                         leadingIcon = SolarIcons.ImageCard,
-                        onClick = {
-                            val file = ShareCardGenerator.renderPresetSummaryPng(context, syntheticPreset, colors.isDark)
-                            ShareCardGenerator.shareFile(context, file, "image/png", "요약 카드 공유")
-                        },
+                        onClick = { actions.sharePngCard(syntheticPreset, colors.isDark) },
                         modifier = Modifier.weight(1f),
                     )
                     IrisCompactButton(
                         text = "QR 공유",
                         leadingIcon = SolarIcons.QrCode,
-                        onClick = { showQrDialog = true },
+                        onClick = {
+                            if (preset != null) {
+                                actions.requestQrShare(preset)
+                            } else {
+                                actions.requestQrShare(syntheticPreset) {
+                                    val encoded = AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
+                                    encoded to encoded
+                                }
+                            }
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     IrisCompactButton(
                         text = "JSON",
                         leadingIcon = SolarIcons.Copy,
                         onClick = {
-                            val raw = if (preset != null) {
-                                onExportPresetJson(preset.id, true)
+                            if (preset != null) {
+                                actions.copyPresetJson(preset.id, true)
                             } else {
-                                AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
-                            }
-                            if (raw != null) {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("preset_json", raw))
-                                onFeedback("JSON을 클립보드에 복사했습니다.")
+                                val raw = AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
+                                actions.copyJsonText(raw)
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -702,7 +700,7 @@ fun MacroDetailScreen(
                                         onClick = { onRemoveMultiTarget(pt.id) },
                                         contentDescription = "삭제",
                                         style = IconButtonStyle.Plain,
-                                        size = 32.dp,
+                                        size = 48.dp,
                                         tint = colors.contentTertiary,
                                     )
                                 }
@@ -760,7 +758,7 @@ fun MacroDetailScreen(
                                                 onClick = { onToggleScenarioStepEnabled(step.id) },
                                                 contentDescription = if (step.enabled) "비활성화" else "활성화",
                                                 style = IconButtonStyle.Plain,
-                                                size = 32.dp,
+                                                size = 48.dp,
                                                 tint = if (step.enabled) semantic.success else colors.contentTertiary,
                                             )
                                             if (effectiveSteps.size > 1) {
@@ -769,7 +767,7 @@ fun MacroDetailScreen(
                                                     onClick = { onRemoveScenarioStep(step.id) },
                                                     contentDescription = "삭제",
                                                     style = IconButtonStyle.Plain,
-                                                    size = 32.dp,
+                                                    size = 48.dp,
                                                     tint = colors.contentTertiary,
                                                 )
                                             }
@@ -878,38 +876,7 @@ fun MacroDetailScreen(
         }
     }
 
-    val fullJson = remember(preset, syntheticPreset, showQrDialog) {
-        if (!showQrDialog) ""
-        else if (preset != null) onExportPresetJson(preset.id, true).orEmpty()
-        else AutoClickerRepository.encodeSinglePresetJson(syntheticPreset)
-    }
-    val compactJson = remember(preset, fullJson, showQrDialog) {
-        if (!showQrDialog) ""
-        else if (preset != null) onExportPresetJson(preset.id, false).orEmpty()
-        else fullJson
-    }
-    QrShareDialog(
-        visible = showQrDialog,
-        preset = syntheticPreset,
-        fullJson = fullJson,
-        compactJson = compactJson,
-        onDismiss = { showQrDialog = false },
-        onFeedback = onFeedback,
-    )
-
-    IrisDialog(
-        visible = showDeleteConfirm && preset != null,
-        onDismissRequest = { showDeleteConfirm = false },
-        title = "프리셋 삭제",
-        message = preset?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업이 저장됩니다." },
-        confirmText = "삭제",
-        dismissText = "취소",
-        destructive = true,
-        onConfirm = {
-            showDeleteConfirm = false
-            preset?.let { onDeletePreset(it.id) }
-        },
-    )
+    actions.Dialogs()
 }
 
 @Composable
@@ -922,6 +889,7 @@ private fun SpecCell(
     val spacing = IrisDesign.spacing
     Column(
         modifier = modifier
+            .semantics(mergeDescendants = true) {}
             .clip(IrisDesign.shapes.xs)
             .background(colors.surfaceVariant)
             .padding(horizontal = spacing.sm, vertical = spacing.xs),

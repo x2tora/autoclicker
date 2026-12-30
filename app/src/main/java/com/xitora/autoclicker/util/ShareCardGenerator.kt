@@ -28,6 +28,24 @@ object ShareCardGenerator {
     }
 
     /**
+     * Removes stale temporary PNG/CSV files from cacheDir/shares/.
+     */
+    fun cleanupShareCache(context: Context, prefix: String? = null, maxAgeMs: Long = 3_600_000L) {
+        runCatching {
+            val dir = File(context.cacheDir, "shares")
+            if (!dir.exists() || !dir.isDirectory) return
+            val cutoff = System.currentTimeMillis() - maxAgeMs.coerceAtLeast(0L)
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val matchesPrefix = prefix == null || file.name.startsWith(prefix)
+                if (matchesPrefix && (maxAgeMs == 0L || file.lastModified() < cutoff)) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
+    /**
      * Renders a crisp ColorOS 17 Iris summary PNG card (1080 x 680) for sharing.
      */
     fun renderPresetSummaryPng(
