@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.xitora.autoclicker.domain.MonthKey
 import com.xitora.autoclicker.domain.ReportCalculator
 import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.ui.components.AppUpdateDialog
@@ -32,28 +32,26 @@ import com.xitora.autoclicker.ui.components.QuickRegisterBottomSheet
 import com.xitora.autoclicker.ui.components.rememberIrisToastState
 import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.util.ShareCardGenerator
 import com.xitora.autoclicker.viewmodel.AutoClickerViewModel
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
-import dev.irisui.buttons.IrisRoundPlusButton
 import dev.irisui.buttons.IrisTextButton
 import dev.irisui.core.IrisTheme
-import kotlinx.coroutines.launch
 import dev.irisui.navigation.IrisBottomNavPill
 import dev.irisui.navigation.IrisLargeTitleScaffold
 import dev.irisui.navigation.IrisPageHost
+import dev.irisui.navigation.NavCenterAction
 import dev.irisui.navigation.NavItem
 import dev.irisui.navigation.rememberPageStack
 import dev.irisui.navigation.titleScrollOffset
 import dev.irisui.popups.IrisDialog
 import dev.irisui.popups.IrisFloatingToolbar
-import dev.irisui.popups.IrisMenuDivider
-import dev.irisui.popups.IrisMenuItem
-import dev.irisui.popups.IrisPopupMenuBox
 import dev.irisui.popups.ToolbarAction
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 sealed interface DetailTarget {
     data class Preset(val presetId: String) : DetailTarget
@@ -102,16 +100,16 @@ fun MainScaffoldScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val pageStack = rememberPageStack<AppScreenRoute>(AppScreenRoute.Main)
-    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = 매크로, 1 = 기록·리포트
-    var historyModeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = 기록, 1 = 월별 리포트
-    var selectedMonth by remember { mutableStateOf(MonthKey.current()) }
+    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = 홈, 1 = 프리셋, 2 = 기록, 3 = 도구
 
-    var searchExpanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var toolsMenuOpen by remember { mutableStateOf(false) }
+    var homeSearchExpanded by remember { mutableStateOf(false) }
+    var homeSearchQuery by remember { mutableStateOf("") }
+    var presetsSearchExpanded by remember { mutableStateOf(false) }
+    var presetsSearchQuery by remember { mutableStateOf("") }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
 
     var showQuickRegisterSheet by remember { mutableStateOf(false) }
+    var quickRegisterInitialMode by remember { mutableStateOf(ClickMode.SINGLE) }
     var showAccessibilityDialog by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
@@ -123,13 +121,29 @@ fun MainScaffoldScreen(
         pageStack.push(route)
     }
 
+    fun openQuickRegister(mode: ClickMode = ClickMode.SINGLE) {
+        quickRegisterInitialMode = mode
+        showQuickRegisterSheet = true
+    }
+
     fun launchOverlaySafely(mode: ClickMode, presetId: String? = null) {
         val ok = viewModel.startOverlay(mode, presetId)
         if (!ok) {
             showAccessibilityDialog = true
         } else {
-            toastState.show("${mode.label} 오버레이를 실행했습니다.")
+            toastState.show("${mode.uiTitle()} 오버레이를 실행했습니다.")
         }
+    }
+
+    fun exportExecutionCsv() {
+        if (executionRuns.isEmpty()) {
+            toastState.show("내보낼 실행 기록이 없습니다.")
+            return
+        }
+        val csv = viewModel.buildExecutionHistoryCsv()
+        val fname = "autoclicker_history_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.csv"
+        val file = ShareCardGenerator.writeCsvFile(context, csv, fname)
+        ShareCardGenerator.shareFile(context, file, "text/csv", "CSV 내보내기")
     }
 
     // Only intercept back at root so IrisPageHost's PredictiveBackHandler drives pushed pages.
@@ -154,8 +168,10 @@ fun MainScaffoldScreen(
 
     val navItems = remember {
         listOf(
-            NavItem("매크로", SolarIcons.Home, SolarIcons.HomeFilled),
-            NavItem("기록·리포트", SolarIcons.History, SolarIcons.HistoryFilled),
+            NavItem("홈", SolarIcons.Home, SolarIcons.HomeFilled),
+            NavItem("프리셋", SolarIcons.Presets, SolarIcons.Presets),
+            NavItem("기록", SolarIcons.History, SolarIcons.HistoryFilled),
+            NavItem("도구", SolarIcons.Tools, SolarIcons.Tools),
         )
     }
 
@@ -164,26 +180,36 @@ fun MainScaffoldScreen(
             when (route) {
                 AppScreenRoute.Main -> {
                     val homeListState = rememberLazyListState()
+                    val presetsListState = rememberLazyListState()
                     val historyListState = rememberLazyListState()
+                    val toolsListState = rememberLazyListState()
 
-                    val activeIds = state.presets.filterNot { it.isArchived }.map { it.id }.toSet()
+                    val activePresets = remember(state.presets) { state.presets.filterNot { it.isArchived } }
+                    val activeIds = remember(activePresets) { activePresets.map { it.id }.toSet() }
                     val allSelected = selectedIds.size >= activeIds.size && activeIds.isNotEmpty()
+                    val singleCount = remember(activePresets) { activePresets.count { it.mode == ClickMode.SINGLE } }
+                    val multiCount = remember(activePresets) { activePresets.count { it.mode == ClickMode.MULTI } }
+                    val scenarioCount = remember(activePresets) { activePresets.count { it.mode == ClickMode.SCENARIO } }
 
                     val title = when {
                         isMultiSelectActive -> "${selectedIds.size}개 선택"
-                        activeTab == 0 -> "매크로"
-                        else -> "기록 · 리포트"
+                        activeTab == 0 -> "홈"
+                        activeTab == 1 -> "프리셋"
+                        activeTab == 2 -> "기록"
+                        else -> "도구"
                     }
                     val subtitle = when {
                         isMultiSelectActive -> null
-                        activeTab == 0 -> if (runtime.isAccessibilityEnabled) "접근성 준비됨" else "접근성 권한 필요"
-                        historyModeTab == 0 -> "실행 기록 ${executionRuns.size}건 · 보관 ${state.presets.count { it.isArchived }}개"
-                        else -> selectedMonth.label()
+                        activeTab == 0 -> if (runtime.isAccessibilityEnabled) "접근성 켜짐" else "접근성 권한 필요"
+                        activeTab == 1 -> "단일 $singleCount · 다중 $multiCount · 시나리오 $scenarioCount"
+                        activeTab == 2 -> "최근 실행 ${executionRuns.size}건"
+                        else -> "테스트 · 권한 · 빠른 도구"
                     }
-                    val scrollOffset = if (activeTab == 0) {
-                        homeListState.titleScrollOffset()
-                    } else {
-                        historyListState.titleScrollOffset()
+                    val scrollOffset = when (activeTab) {
+                        0 -> homeListState.titleScrollOffset()
+                        1 -> presetsListState.titleScrollOffset()
+                        2 -> historyListState.titleScrollOffset()
+                        else -> toolsListState.titleScrollOffset()
                     }
 
                     IrisLargeTitleScaffold(
@@ -209,67 +235,26 @@ fun MainScaffoldScreen(
                                     },
                                     color = colors.accentText,
                                 )
-                            } else if (activeTab == 0) {
-                                IrisIconButton(
-                                    icon = SolarIcons.Search,
-                                    onClick = {
-                                        searchExpanded = !searchExpanded
-                                        if (!searchExpanded) searchQuery = ""
-                                    },
-                                    tint = if (searchExpanded) colors.accent else colors.content,
-                                    contentDescription = "검색",
-                                )
-                                IrisPopupMenuBox(
-                                    expanded = toolsMenuOpen,
-                                    onDismissRequest = { toolsMenuOpen = false },
-                                    menu = {
-                                        IrisMenuItem(
-                                            text = "터치 테스트",
-                                            icon = SolarIcons.Touch,
-                                            onClick = { navigateTo(AppScreenRoute.TouchTest) },
-                                        )
-                                        IrisMenuItem(
-                                            text = "권한 가이드",
-                                            icon = SolarIcons.Guide,
-                                            onClick = { navigateTo(AppScreenRoute.Guide) },
-                                        )
-                                        IrisMenuDivider()
-                                        IrisMenuItem(
-                                            text = "상태 새로고침",
-                                            icon = SolarIcons.Refresh,
-                                            onClick = {
-                                                viewModel.refreshAll()
-                                                toastState.show("상태를 동기화했습니다.")
-                                            },
-                                        )
-                                    },
-                                ) {
-                                    IrisIconButton(
-                                        icon = SolarIcons.Tools,
-                                        onClick = { toolsMenuOpen = true },
-                                        contentDescription = "빠른 도구",
-                                    )
-                                }
-                                IrisIconButton(
-                                    icon = SolarIcons.Settings,
-                                    onClick = { navigateTo(AppScreenRoute.Settings) },
-                                    contentDescription = "설정",
-                                )
                             } else {
-                                if (historyModeTab == 0) {
+                                if (activeTab == 0) {
                                     IrisIconButton(
-                                        icon = SolarIcons.Export,
+                                        icon = SolarIcons.Search,
                                         onClick = {
-                                            if (executionRuns.isEmpty()) {
-                                                toastState.show("내보낼 실행 기록이 없습니다.")
-                                                return@IrisIconButton
-                                            }
-                                            val csv = viewModel.buildExecutionHistoryCsv()
-                                            val fname = "autoclicker_history_${ReportCalculator.formatDateKey(System.currentTimeMillis())}.csv"
-                                            val file = ShareCardGenerator.writeCsvFile(context, csv, fname)
-                                            ShareCardGenerator.shareFile(context, file, "text/csv", "CSV 내보내기")
+                                            homeSearchExpanded = !homeSearchExpanded
+                                            if (!homeSearchExpanded) homeSearchQuery = ""
                                         },
-                                        contentDescription = "CSV 내보내기",
+                                        tint = if (homeSearchExpanded) colors.accent else colors.content,
+                                        contentDescription = "검색",
+                                    )
+                                } else if (activeTab == 1) {
+                                    IrisIconButton(
+                                        icon = SolarIcons.Search,
+                                        onClick = {
+                                            presetsSearchExpanded = !presetsSearchExpanded
+                                            if (!presetsSearchExpanded) presetsSearchQuery = ""
+                                        },
+                                        tint = if (presetsSearchExpanded) colors.accent else colors.content,
+                                        contentDescription = "검색",
                                     )
                                 }
                                 IrisIconButton(
@@ -314,29 +299,29 @@ fun MainScaffoldScreen(
                                 IrisBottomNavPill(
                                     items = navItems,
                                     selectedIndex = activeTab,
-                                    onSelectedChange = {
+                                    modifier = Modifier.widthIn(max = 344.dp),
+                                    centerAction = NavCenterAction(
+                                        onClick = { openQuickRegister(ClickMode.SINGLE) },
+                                        contentDescription = "새 프리셋",
+                                    ),
+                                    onSelectedChange = { nextTab ->
                                         selectedIds = emptySet()
-                                        activeTab = it
+                                        activeTab = nextTab
                                     },
-                                    onReselect = { tab ->
+                                    onReselected = { tab ->
                                         coroutineScope.launch {
-                                            if (tab == 0) homeListState.animateScrollToItem(0)
-                                            else historyListState.animateScrollToItem(0)
+                                            when (tab) {
+                                                0 -> homeListState.animateScrollToItem(0)
+                                                1 -> presetsListState.animateScrollToItem(0)
+                                                2 -> historyListState.animateScrollToItem(0)
+                                                else -> toolsListState.animateScrollToItem(0)
+                                            }
                                         }
                                     },
                                 )
                             }
                         },
-                        floatingActionButton = if (isMultiSelectActive) {
-                            null
-                        } else {
-                            {
-                                IrisRoundPlusButton(
-                                    onClick = { showQuickRegisterSheet = true },
-                                    contentDescription = "빠른 등록",
-                                )
-                            }
-                        },
+                        floatingActionButton = null,
                     ) { padding ->
                         val motion = IrisDesign.motion
                         AnimatedContent(
@@ -344,8 +329,8 @@ fun MainScaffoldScreen(
                             transitionSpec = { motion.stateTransition() },
                             label = "mainTabContent",
                         ) { tab ->
-                            if (tab == 0) {
-                                HomeScreen(
+                            when (tab) {
+                                0 -> HomeScreen(
                                     state = state,
                                     runtime = runtime,
                                     liveRuntimeFlow = viewModel.runtime,
@@ -353,9 +338,9 @@ fun MainScaffoldScreen(
                                     listState = homeListState,
                                     contentPadding = padding,
                                     largeTitle = { LargeTitle() },
-                                    searchExpanded = searchExpanded,
-                                    searchQuery = searchQuery,
-                                    onSearchQueryChange = { searchQuery = it },
+                                    searchExpanded = homeSearchExpanded,
+                                    searchQuery = homeSearchQuery,
+                                    onSearchQueryChange = { homeSearchQuery = it },
                                     selectedIds = selectedIds,
                                     isMultiSelectActive = isMultiSelectActive,
                                     onToggleSelect = { id ->
@@ -376,36 +361,63 @@ fun MainScaffoldScreen(
                                     },
                                     onHideOverlay = { viewModel.hideOverlay() },
                                     onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
-                                    onOpenQuickRegister = { showQuickRegisterSheet = true },
+                                    onOpenQuickRegister = { openQuickRegister(ClickMode.SINGLE) },
                                     onTogglePin = { viewModel.togglePresetPinned(it) },
                                     onToggleArchive = { viewModel.togglePresetArchived(it) },
                                     onDeletePreset = { viewModel.deletePreset(it) },
                                     onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
                                     onFeedback = { toastState.show(it) },
                                 )
-                            } else {
-                                HistoryReportScreen(
+                                1 -> PresetsScreen(
                                     state = state,
+                                    runtime = runtime,
+                                    listState = presetsListState,
+                                    contentPadding = padding,
+                                    largeTitle = { LargeTitle() },
+                                    searchExpanded = presetsSearchExpanded,
+                                    searchQuery = presetsSearchQuery,
+                                    onSearchQueryChange = { presetsSearchQuery = it },
+                                    onOpenDetailPreset = { presetId ->
+                                        navigateTo(AppScreenRoute.Detail(DetailTarget.Preset(presetId)))
+                                    },
+                                    onLaunchOverlay = { mode, presetId -> launchOverlaySafely(mode, presetId) },
+                                    onCreatePresetForMode = { mode -> openQuickRegister(mode) },
+                                    onTogglePin = { viewModel.togglePresetPinned(it) },
+                                    onToggleArchive = { viewModel.togglePresetArchived(it) },
+                                    onRestoreArchived = { presetId ->
+                                        viewModel.togglePresetArchived(presetId)
+                                        toastState.show("프리셋을 목록으로 복원했습니다.")
+                                    },
+                                    onDeletePreset = { viewModel.deletePreset(it) },
+                                    onExportPresetJson = { id, includeImg -> viewModel.exportSinglePresetJson(id, includeImg) },
+                                    onFeedback = { toastState.show(it) },
+                                )
+                                2 -> RunHistoryScreen(
                                     executionRuns = executionRuns,
                                     listState = historyListState,
                                     contentPadding = padding,
                                     largeTitle = { LargeTitle() },
-                                    modeTab = historyModeTab,
-                                    onModeTabChange = { historyModeTab = it },
-                                    selectedMonth = selectedMonth,
-                                    onSelectMonth = { selectedMonth = it },
-                                    onRestoreArchived = { presetId ->
-                                        viewModel.togglePresetArchived(presetId)
-                                        toastState.show("프리셋을 인박스로 복원했습니다.")
-                                    },
-                                    onDeletePreset = { presetId ->
-                                        viewModel.deletePreset(presetId)
-                                        toastState.show("프리셋을 삭제했습니다.")
-                                    },
+                                    onExportCsv = { exportExecutionCsv() },
                                     onDeleteRun = { runId ->
                                         viewModel.deleteExecutionRun(runId)
                                         toastState.show("실행 기록을 삭제했습니다.")
                                     },
+                                )
+                                else -> ToolsScreen(
+                                    runtime = runtime,
+                                    listState = toolsListState,
+                                    contentPadding = padding,
+                                    largeTitle = { LargeTitle() },
+                                    onOpenTouchTest = { navigateTo(AppScreenRoute.TouchTest) },
+                                    onOpenGuide = { navigateTo(AppScreenRoute.Guide) },
+                                    onOpenAccessibilitySettings = { viewModel.openAccessibilitySettings() },
+                                    onOpenSettings = { navigateTo(AppScreenRoute.Settings) },
+                                    onImportJson = { raw -> viewModel.importSinglePresetJson(raw) },
+                                    onRefresh = {
+                                        viewModel.refreshAll()
+                                        toastState.show("상태를 새로고침했습니다.")
+                                    },
+                                    onFeedback = { toastState.show(it) },
                                 )
                             }
                         }
@@ -461,12 +473,12 @@ fun MainScaffoldScreen(
                         onUpdateVolumeKey = { viewModel.updateVolumeKeyControlEnabled(it) },
                         onUpdateAutoSwitchApp = { viewModel.updateAutoSwitchPresetByApp(it) },
                         onCreateSnapshot = {
-                            viewModel.createManualSnapshot("수동 스냅샷 백업")
-                            toastState.show("현재 상태를 스냅샷으로 저장했습니다.")
+                            viewModel.createManualSnapshot("수동 백업")
+                            toastState.show("현재 상태를 백업했습니다.")
                         },
                         onRestoreSnapshot = { id ->
                             viewModel.restoreSnapshot(id)
-                                .onSuccess { toastState.show("선택한 스냅샷으로 복원했습니다.") }
+                                .onSuccess { toastState.show("선택한 백업으로 복원했습니다.") }
                                 .onFailure { toastState.show(it.message ?: "복원에 실패했습니다.") }
                         },
                         onExportAllJson = { viewModel.exportBackupJson() },
@@ -506,6 +518,7 @@ fun MainScaffoldScreen(
 
     QuickRegisterBottomSheet(
         visible = showQuickRegisterSheet,
+        initialMode = quickRegisterInitialMode,
         onDismiss = { showQuickRegisterSheet = false },
         onCreatePreset = { name, mode, timing, tags, launchNow ->
             val created = viewModel.savePreset(name, mode, timing, tags)
@@ -513,7 +526,7 @@ fun MainScaffoldScreen(
                 viewModel.applyPreset(created)
                 launchOverlaySafely(created.mode, created.id)
             } else {
-                toastState.show("'${created.name}' 프리셋을 등록했습니다.")
+                toastState.show("'${created.name}' 프리셋을 저장했습니다.")
             }
         },
         onImportJson = { raw -> viewModel.importSinglePresetJson(raw) },
@@ -537,7 +550,7 @@ fun MainScaffoldScreen(
         visible = showBatchDeleteConfirm,
         onDismissRequest = { showBatchDeleteConfirm = false },
         title = "선택 항목 삭제",
-        message = "선택한 ${selectedIds.size}개 프리셋을 삭제합니다. 삭제 전 자동 스냅샷이 저장됩니다.",
+        message = "선택한 ${selectedIds.size}개 프리셋을 삭제합니다. 삭제 전 자동 백업이 저장됩니다.",
         confirmText = "삭제",
         dismissText = "취소",
         destructive = true,

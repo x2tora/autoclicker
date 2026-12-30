@@ -42,7 +42,6 @@ import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
-import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisListItem
@@ -65,7 +64,6 @@ fun TouchTestScreen(
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     val motion = IrisDesign.motion
-    val semantic = rememberAppSemanticColors()
     val haptics = LocalColorOSHaptics.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -116,7 +114,7 @@ fun TouchTestScreen(
                             contentPadding = PaddingValues(spacing.sm),
                         ) {
                             IrisText(
-                                text = "누적 터치",
+                                text = "터치 횟수",
                                 style = IrisDesign.type.caption,
                                 color = colors.contentSecondary,
                             )
@@ -124,7 +122,7 @@ fun TouchTestScreen(
                             IrisOdometerText(
                                 text = tapCount.toString(),
                                 style = IrisDesign.type.numericDisplay.copy(fontWeight = FontWeight.Bold),
-                                color = colors.accentText,
+                                color = surfaces.actionStart,
                             )
                         }
                         IrisContainerCard(
@@ -132,7 +130,7 @@ fun TouchTestScreen(
                             contentPadding = PaddingValues(spacing.sm),
                         ) {
                             IrisText(
-                                text = "최근 간격",
+                                text = "클릭 간격",
                                 style = IrisDesign.type.caption,
                                 color = colors.contentSecondary,
                             )
@@ -140,7 +138,7 @@ fun TouchTestScreen(
                             IrisOdometerText(
                                 text = if (lastIntervalMs > 0L) "${lastIntervalMs}ms" else "-",
                                 style = IrisDesign.type.numericDisplay.copy(fontWeight = FontWeight.Bold),
-                                color = semantic.success,
+                                color = colors.accentText,
                             )
                         }
                     }
@@ -148,7 +146,7 @@ fun TouchTestScreen(
                     IrisHairlineGroup {
                         item {
                             IrisListItem(
-                                headline = "마지막 터치 좌표",
+                                headline = "최근 터치 위치",
                                 trailing = {
                                     IrisText(
                                         text = lastCoord,
@@ -162,7 +160,7 @@ fun TouchTestScreen(
 
                     val padAmbient = when {
                         tapCount > 0 -> Modifier.persistentGlow(
-                            color = colors.accent,
+                            color = surfaces.actionStart,
                             spread = 14.dp,
                             offsetY = 4.dp,
                             alpha = if (surfaces.isDark) 0.22f else 0.14f,
@@ -216,12 +214,12 @@ fun TouchTestScreen(
                             if (lastTapOffset != Offset.Unspecified && p < 1f) {
                                 val radius = 16.dp.toPx() + p * 96.dp.toPx()
                                 drawCircle(
-                                    color = colors.accent.copy(alpha = (1f - p) * 0.12f),
+                                    color = surfaces.actionStart.copy(alpha = (1f - p) * 0.12f),
                                     radius = radius,
                                     center = lastTapOffset,
                                 )
                                 drawCircle(
-                                    color = colors.accent.copy(alpha = (1f - p) * 0.36f),
+                                    color = surfaces.actionStart.copy(alpha = (1f - p) * 0.36f),
                                     radius = radius,
                                     center = lastTapOffset,
                                     style = Stroke(width = (1f - p) * 3.dp.toPx() + 0.5.dp.toPx()),
@@ -235,7 +233,7 @@ fun TouchTestScreen(
                         ) {
                             IrisIconTile(
                                 icon = SolarIcons.Touch,
-                                color = colors.accent,
+                                color = surfaces.actionStart,
                                 size = 56.dp,
                                 shape = IrisDesign.shapes.pill,
                                 modifier = Modifier.graphicsLayer {
@@ -245,7 +243,7 @@ fun TouchTestScreen(
                                 },
                             )
                             IrisText(
-                                text = "이 영역을 터치하거나 오버레이를 실행해 테스트하세요",
+                                text = "이 영역을 탭하거나 오버레이를 켜서 터치 반응을 확인하세요",
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 textAlign = TextAlign.Center,
@@ -254,7 +252,7 @@ fun TouchTestScreen(
                     }
 
                     IrisSecondaryButton(
-                        text = "카운터 초기화",
+                        text = "기록 초기화",
                         leadingIcon = SolarIcons.Refresh,
                         onClick = {
                             tapCount = 0

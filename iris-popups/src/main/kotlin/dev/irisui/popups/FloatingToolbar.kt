@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,6 +32,7 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.Backdrop
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalBackdrop
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
@@ -46,6 +48,7 @@ class ToolbarAction(
     val enabled: Boolean = true,
     /** Shown in the warning colour (a delete action). */
     val destructive: Boolean = false,
+    val tint: Color = Color.Unspecified,
 )
 
 private val ItemWidth = 72.dp
@@ -98,7 +101,7 @@ fun IrisFloatingToolbar(
                 .touchGlow(strength = 0.135f, radius = 140.dp)
                 .padding(horizontal = ToolbarInset),
         ) {
-            shown.forEach { action -> ToolbarItem(action.label, action.icon, action.enabled, action.destructive, Modifier, action.onClick) }
+            shown.forEach { action -> ToolbarItem(action.label, action.icon, action.enabled, action.destructive, action.tint, Modifier, action.onClick) }
             if (overflow) {
                 IrisPopupMenuBox(
                     expanded = moreOpen,
@@ -116,7 +119,7 @@ fun IrisFloatingToolbar(
                         }
                     },
                 ) {
-                    ToolbarItem("더보기", IrisIcons.More, true, false, Modifier.fillMaxHeight()) { moreOpen = true }
+                    ToolbarItem("더보기", IrisIcons.More, true, false, Color.Unspecified, Modifier.fillMaxHeight()) { moreOpen = true }
                 }
             }
         }
@@ -129,24 +132,26 @@ private fun ToolbarItem(
     icon: ImageVector,
     enabled: Boolean,
     destructive: Boolean,
+    tint: Color,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val colors = IrisTheme.colors
-    val tint = when {
+    val effectiveTint = when {
         !enabled -> colors.contentTertiary
         destructive -> colors.destructive
+        tint != Color.Unspecified -> tint
         else -> colors.content
     }
     Column(
         modifier
             .width(ItemWidth)
             .fillMaxHeight()
-            .irisClickable(onClick, enabled, role = Role.Button),
+            .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap, role = Role.Button),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IrisIcon(icon, null, tint = tint, size = 24.dp)
-        IrisText(label, style = IrisTheme.typography.tabLabel, color = tint, maxLines = 1)
+        IrisIcon(icon, null, tint = effectiveTint, size = 24.dp)
+        IrisText(label, style = IrisTheme.typography.tabLabel, color = effectiveTint, maxLines = 1)
     }
 }

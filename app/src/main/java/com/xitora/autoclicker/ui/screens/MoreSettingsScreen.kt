@@ -154,7 +154,7 @@ fun MoreSettingsScreen(
                                 onSelectedChange = { onUpdateTheme(ThemeOption.entries[it]) },
                             )
                             IrisText(
-                                text = "다크 모드는 ColorOS 17 순수 블랙 배경을 사용합니다.",
+                                text = "다크 모드는 미드나잇 네이비 팔레트를 사용합니다.",
                                 style = IrisDesign.type.caption,
                                 color = colors.contentSecondary,
                             )
@@ -228,8 +228,8 @@ fun MoreSettingsScreen(
                         }
                         item {
                             IrisListItem(
-                                headline = "안티봇 반경 가이드 표시",
-                                supporting = "랜덤 클릭 범위를 점선 원으로 표시합니다.",
+                                headline = "랜덤 터치 범위 표시",
+                                supporting = "랜덤으로 터치되는 범위를 점선 원으로 표시합니다.",
                                 trailing = {
                                     IrisSwitch(
                                         checked = settings.showAntiBotZoneGuide,
@@ -301,7 +301,6 @@ fun MoreSettingsScreen(
                             IrisPopupMenuBox(
                                 expanded = maxRunMenuOpen,
                                 onDismissRequest = { maxRunMenuOpen = false },
-                                centerOnScreen = true,
                                 menu = {
                                     maxRunOptions.forEach { (minutes, label) ->
                                         IrisMenuItem(
@@ -326,7 +325,6 @@ fun MoreSettingsScreen(
                             IrisPopupMenuBox(
                                 expanded = batteryMenuOpen,
                                 onDismissRequest = { batteryMenuOpen = false },
-                                centerOnScreen = true,
                                 menu = {
                                     batteryOptions.forEach { (percent, label) ->
                                         IrisMenuItem(
@@ -360,8 +358,8 @@ fun MoreSettingsScreen(
                     IrisHairlineGroup(dividerStart = 56.dp) {
                         item {
                             IrisListItem(
-                                headline = "스냅샷 저장",
-                                supporting = "현재 설정과 프리셋을 로컬 스냅샷으로 저장",
+                                headline = "현재 상태 백업",
+                                supporting = "현재 설정과 프리셋을 기기에 백업합니다.",
                                 leading = { IrisListIcon(SolarIcons.Database, colors.accent) },
                                 showChevron = true,
                                 onClick = onCreateSnapshot,
@@ -402,7 +400,7 @@ fun MoreSettingsScreen(
                         item {
                             IrisListItem(
                                 headline = "모든 데이터 초기화",
-                                supporting = "초기화 직전 자동 스냅샷이 저장됩니다.",
+                                supporting = "초기화 직전 자동 백업이 저장됩니다.",
                                 leading = { IrisListIcon(SolarIcons.Trash, colors.destructive) },
                                 onClick = { showResetConfirm = true },
                             )
@@ -411,9 +409,9 @@ fun MoreSettingsScreen(
                 }
             }
 
-            // 5) Snapshots (recent 7)
+            // 5) Auto backups (recent 7)
             item(key = "section_snapshots") {
-                IrisSectionHeader("자동 스냅샷 (최근 7개)")
+                IrisSectionHeader("자동 백업 (최근 7개)")
             }
             item(key = "group_snapshots") {
                 Box(Modifier.padding(horizontal = spacing.md)) {
@@ -421,7 +419,7 @@ fun MoreSettingsScreen(
                         if (snapshots.isEmpty()) {
                             item {
                                 IrisListItem(
-                                    headline = "저장된 로컬 스냅샷이 없습니다.",
+                                    headline = "저장된 자동 백업이 없습니다.",
                                     enabled = false,
                                 )
                             }
@@ -430,7 +428,7 @@ fun MoreSettingsScreen(
                                 item {
                                     IrisListItem(
                                         headline = snap.reason,
-                                        supporting = "${ReportCalculator.formatShortDateTime(snap.createdAtMs)} · 프리셋 ${snap.presetCount}개 · 이력 ${snap.runCount}건",
+                                        supporting = "${ReportCalculator.formatShortDateTime(snap.createdAtMs)} · 프리셋 ${snap.presetCount}개 · 기록 ${snap.runCount}건",
                                         trailing = {
                                             IrisCompactButton(
                                                 text = "복원",
@@ -515,7 +513,7 @@ fun MoreSettingsScreen(
     IrisDialog(
         visible = showRestoreConfirm,
         onDismissRequest = { showRestoreConfirm = false },
-        title = "스냅샷 복원",
+        title = "백업 복원",
         message = restoreTarget?.let {
             "'${it.reason}' (${ReportCalculator.formatShortDateTime(it.createdAtMs)}) 시점으로 데이터를 복원합니다."
         },
@@ -531,7 +529,7 @@ fun MoreSettingsScreen(
         visible = showResetConfirm,
         onDismissRequest = { showResetConfirm = false },
         title = "전체 데이터 초기화",
-        message = "저장된 모든 프리셋과 워크스페이스 설정이 초기화됩니다. 초기화 직전 자동 스냅샷이 저장됩니다.",
+        message = "저장된 모든 프리셋과 기본 설정이 초기화됩니다. 초기화 직전 자동 백업이 저장됩니다.",
         confirmText = "초기화",
         dismissText = "취소",
         destructive = true,

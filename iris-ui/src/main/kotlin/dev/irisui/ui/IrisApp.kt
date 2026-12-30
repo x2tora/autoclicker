@@ -9,11 +9,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.irisui.core.IrisColors
 import dev.irisui.core.IrisTheme
+import dev.irisui.core.IrisTypography
 import dev.irisui.core.irisDarkColors
 import dev.irisui.core.irisLightColors
 import dev.irisui.effects.IrisOverscrollFactory
@@ -36,6 +38,7 @@ fun IrisApp(
     modifier: Modifier = Modifier,
     darkTheme: Boolean = isSystemInDarkTheme(),
     colors: IrisColors = if (darkTheme) irisDarkColors() else irisLightColors(),
+    typography: IrisTypography = remember { IrisTypography() },
     overscrollFactory: OverscrollFactory? = IrisOverscrollFactory,
     content: @Composable () -> Unit,
 ) {
@@ -48,7 +51,7 @@ fun IrisApp(
             controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
-    IrisTheme(darkTheme = darkTheme, colors = colors) {
+    IrisTheme(darkTheme = darkTheme, colors = colors, typography = typography) {
         val haptics = rememberColorOSHaptics()
         CompositionLocalProvider(
             LocalColorOSHaptics provides haptics,

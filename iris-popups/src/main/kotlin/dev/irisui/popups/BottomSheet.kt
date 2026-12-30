@@ -12,14 +12,20 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,81 +104,102 @@ fun IrisBottomSheet(
                     .background(colors.scrim)
                     .pointerInput(Unit) { detectTapGestures { onDismissRequest() } },
             )
-            Column(
-                modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .then(if (fullHeight) Modifier.fillMaxHeight().statusBarsPadding() else Modifier.statusBarsPadding().padding(top = 24.dp))
-                    .onSizeChanged { sheetHeight = it.height.toFloat() }
-                    .layout { measurable, constraints ->
-                        val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight + bottomSkirtPx else constraints.maxHeight
-                        val minH = if (constraints.hasFixedHeight) constraints.minHeight + bottomSkirtPx else constraints.minHeight
-                        val placeable = measurable.measure(constraints.copy(minHeight = minH, maxHeight = maxH))
-                        val visibleH = (placeable.height - bottomSkirtPx).coerceAtLeast(0)
-                        layout(placeable.width, visibleH) {
-                            placeable.place(0, 0)
+            val sheetShape = IrisTheme.shapes.sheet
+            val sheetStyle = GlassDefaults.bottomSheet()
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    modifier
+                        .fillMaxWidth()
+                        .then(if (fullHeight) Modifier.fillMaxHeight().statusBarsPadding() else Modifier.statusBarsPadding().padding(top = 24.dp))
+                        .onSizeChanged { sheetHeight = it.height.toFloat() }
+                        .layout { measurable, constraints ->
+                            val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight + bottomSkirtPx else constraints.maxHeight
+                            val minH = if (constraints.hasFixedHeight) constraints.minHeight + bottomSkirtPx else constraints.minHeight
+                            val placeable = measurable.measure(constraints.copy(minHeight = minH, maxHeight = maxH))
+                            val visibleH = (placeable.height - bottomSkirtPx).coerceAtLeast(0)
+                            layout(placeable.width, visibleH) {
+                                placeable.place(0, 0)
+                            }
                         }
-                    }
-                    .graphicsLayer {
-                        val h = if (sheetHeight > 0f) sheetHeight else 2400f
-                        translationY = (1f - transition.progress.value) * h + dragOffset.value
-                    }
-                    // The real sheet is glass: the page behind it blurred with the strongest radius of the system.
-                    .glass(IrisTheme.shapes.sheet, GlassDefaults.bottomSheet())
-                    .clip(IrisTheme.shapes.sheet)
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val tracker = VelocityTracker()
-                            tracker.addPosition(down.uptimeMillis, down.position)
-                            val slop = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                            if (slop != null) {
-                                rawDrag = dragOffset.value
-                                verticalDrag(slop.id) { change ->
-                                    // Read the movement before consuming: positionChange() is zero for a consumed change
-                                    val dy = change.position.y - change.previousPosition.y
-                                    change.consume()
-                                    tracker.addPosition(change.uptimeMillis, change.position)
-                                    rawDrag += dy
-                                    val shown = if (rawDrag >= 0f) rawDrag else -rubberBand(-rawDrag, overscrollLimit)
-                                    scope.launch { dragOffset.snapTo(shown) }
-                                }
-                                val velocity = tracker.calculateVelocity().y
-                                // Real sheets only dismiss by position: 39 % of the height springs back, 60 % goes, and not even an 11 px/ms fling does
-                                val shouldDismiss = dragOffset.value > sheetHeight * 0.5f
-                                haptics.perform(if (shouldDismiss) IrisHaptic.DragEnd else IrisHaptic.Tick)
-                                scope.launch {
-                                    if (shouldDismiss) {
-                                        onDismissRequest()
-                                    } else {
-                                        dragOffset.animateTo(
-                                            0f,
-                                            spring(dampingRatio = 1.2f, stiffness = 169f),
-                                            initialVelocity = velocity,
-                                        )
+                        .graphicsLayer {
+                            val h = if (sheetHeight > 0f) sheetHeight else 2400f
+                            translationY = (1f - transition.progress.value) * h + dragOffset.value
+                        }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val tracker = VelocityTracker()
+                                tracker.addPosition(down.uptimeMillis, down.position)
+                                val slop = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                                if (slop != null) {
+                                    rawDrag = dragOffset.value
+                                    verticalDrag(slop.id) { change ->
+                                        // Read the movement before consuming: positionChange() is zero for a consumed change
+                                        val dy = change.position.y - change.previousPosition.y
+                                        change.consume()
+                                        tracker.addPosition(change.uptimeMillis, change.position)
+                                        rawDrag += dy
+                                        val shown = if (rawDrag >= 0f) rawDrag else -rubberBand(-rawDrag, overscrollLimit)
+                                        scope.launch { dragOffset.snapTo(shown) }
+                                    }
+                                    val velocity = tracker.calculateVelocity().y
+                                    // Real sheets only dismiss by position: 39 % of the height springs back, 60 % goes, and not even an 11 px/ms fling does
+                                    val shouldDismiss = dragOffset.value > sheetHeight * 0.5f
+                                    haptics.perform(if (shouldDismiss) IrisHaptic.DragEnd else IrisHaptic.Tick)
+                                    scope.launch {
+                                        if (shouldDismiss) {
+                                            onDismissRequest()
+                                        } else {
+                                            dragOffset.animateTo(
+                                                0f,
+                                                spring(dampingRatio = 1.2f, stiffness = 169f),
+                                                initialVelocity = velocity,
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
-                    },
-            ) {
-                if (showHandle) {
+                        },
+                ) {
+                    // Separate cached glass surface sibling so text-input redraws inside content never re-run the blur shader.
                     Box(
                         Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(top = 10.dp, bottom = 6.dp)
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(IrisTheme.shapes.pill)
-                            .background(colors.content.copy(alpha = 0.22f)),
+                            .matchParentSize()
+                            .graphicsLayer()
+                            .glass(sheetShape, sheetStyle),
                     )
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .then(if (fullHeight) Modifier.fillMaxHeight() else Modifier)
+                            .clip(sheetShape),
+                    ) {
+                        if (showHandle) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .padding(top = 10.dp, bottom = 6.dp)
+                                    .width(36.dp)
+                                    .height(4.dp)
+                                    .clip(IrisTheme.shapes.pill)
+                                    .background(colors.content.copy(alpha = 0.22f)),
+                            )
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .then(if (fullHeight) Modifier.weight(1f) else Modifier)
+                                .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime).only(WindowInsetsSides.Bottom))
+                                .padding(bottom = bottomSkirtDp),
+                            content = content,
+                        )
+                    }
                 }
-                Column(
-                    Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = bottomSkirtDp),
-                    content = content,
-                )
             }
         }
     }

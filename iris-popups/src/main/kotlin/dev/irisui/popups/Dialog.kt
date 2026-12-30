@@ -161,7 +161,9 @@ fun IrisDialogContainer(
                     .background(colors.scrim)
                     .pointerInput(Unit) { detectTapGestures { onDismissRequest() } },
             )
-            Column(
+            val dialogShape = IrisTheme.shapes.dialog
+            val dialogStyle = GlassDefaults.dialog()
+            Box(
                 modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(
@@ -178,11 +180,21 @@ fun IrisDialogContainer(
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .fillMaxWidth()
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .glass(IrisTheme.shapes.dialog, GlassDefaults.dialog())
-                    .clip(IrisTheme.shapes.dialog),
-                content = content,
-            )
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer()
+                        .glass(dialogShape, dialogStyle),
+                )
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(dialogShape),
+                    content = content,
+                )
+            }
         }
     }
 }

@@ -71,12 +71,12 @@ fun IrisScaffold(
     val topBarHeight = if (topBar != null) IrisTopBarDefaults.Height else 0.dp
     val hasBottom = bottomBar != null || floatingActionButton != null
     val fabAbove = fabAbovePill && floatingActionButton != null && bottomBar != null
-    val bottomArea = if (hasBottom) 56.dp + 16.dp + 16.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
+    val bottomArea = if (hasBottom) 66.dp + 16.dp + 16.dp + (if (fabAbove) 64.dp else 0.dp) else 0.dp
 
     Box(modifier.fillMaxSize().background(colors.background)) {
         // The background lives inside the source so the blurred copy is opaque and fully covers
         // the sharp content underneath the glass.
-        Box(Modifier.fillMaxSize().backdropSource(backdrop).background(colors.background)) {
+        Box(Modifier.fillMaxSize().graphicsLayer().backdropSource(backdrop).background(colors.background)) {
             content(PaddingValues(top = statusTop + topBarHeight, bottom = navBottom + bottomArea))
         }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.xitora.autoclicker.model.ClickMode
 import dev.irisui.core.IrisColors
 import dev.irisui.core.IrisTypography
 import dev.irisui.core.SmoothPillShape
@@ -43,6 +44,8 @@ data class IrisSurfacePalette(
     val dividerSoft: Color,
     val heroRimTop: Color,
     val heroRimBottom: Color,
+    val heroGradientTop: Color,
+    val heroGradientBottom: Color,
     val shadowAmbient: Color,
     val shimmerBase: Color,
     val shimmerHighlight: Color,
@@ -52,6 +55,16 @@ data class IrisSurfacePalette(
     val warningSoft: Color,
     val accentSoft: Color,
     val destructiveSoft: Color,
+    val actionStart: Color,
+    val actionStartSoft: Color,
+    val actionWarning: Color,
+    val actionWarningSoft: Color,
+    val modeSingle: Color,
+    val modeSingleSoft: Color,
+    val modeMulti: Color,
+    val modeMultiSoft: Color,
+    val modeScenario: Color,
+    val modeScenarioSoft: Color,
     val qrPaper: Color = Color(0xFFFFFFFF),
     val qrInk: Color = Color(0xFF000000),
 )
@@ -60,6 +73,11 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
     val isDark = iris.isDark
     val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
     val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE68A00)
+    val actionStart = if (isDark) Color(0xFF20B263) else Color(0xFF1A9853)
+    val actionWarning = if (isDark) Color(0xFFE58A00) else Color(0xFFD47A00)
+    val modeSingle = iris.accent
+    val modeMulti = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE07C00)
+    val modeScenario = if (isDark) Color(0xFF8B6EFF) else Color(0xFF6B4CE6)
     val softAlpha = if (isDark) 0.18f else 0.12f
     return IrisSurfacePalette(
         isDark = isDark,
@@ -69,12 +87,14 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
         surfaceVariant = iris.surfaceVariant,
         surfaceGlassTint = iris.glass,
         surfaceOverlay = iris.scrim,
-        hairline = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f),
-        hairlineStrong = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f),
-        dividerSoft = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f),
-        heroRimTop = if (isDark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.90f),
-        heroRimBottom = if (isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.07f),
-        shadowAmbient = if (isDark) Color.Black.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.10f),
+        hairline = if (isDark) Color(0x14FFFFFF) else Color(0x0F000000),
+        hairlineStrong = if (isDark) Color(0x24FFFFFF) else Color(0x1A000000),
+        dividerSoft = if (isDark) Color(0x12FFFFFF) else Color(0x0D000000),
+        heroRimTop = if (isDark) Color(0x24FFFFFF) else Color(0xCCFFFFFF),
+        heroRimBottom = if (isDark) Color(0x14FFFFFF) else Color(0x0F000000),
+        heroGradientTop = if (isDark) Color(0xFF1C2434) else Color(0xFFFFFFFF),
+        heroGradientBottom = if (isDark) Color(0xFF121722) else Color(0xFFF5F8FD),
+        shadowAmbient = if (isDark) Color(0x52000000) else Color(0x140F172A),
         shimmerBase = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f),
         shimmerHighlight = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
         success = success,
@@ -83,7 +103,31 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors): IrisSurfacePalette {
         warningSoft = warning.copy(alpha = softAlpha),
         accentSoft = iris.accent.copy(alpha = softAlpha),
         destructiveSoft = iris.destructiveContainer.copy(alpha = softAlpha),
+        actionStart = actionStart,
+        actionStartSoft = actionStart.copy(alpha = softAlpha),
+        actionWarning = actionWarning,
+        actionWarningSoft = actionWarning.copy(alpha = softAlpha),
+        modeSingle = modeSingle,
+        modeSingleSoft = modeSingle.copy(alpha = softAlpha),
+        modeMulti = modeMulti,
+        modeMultiSoft = modeMulti.copy(alpha = softAlpha),
+        modeScenario = modeScenario,
+        modeScenarioSoft = modeScenario.copy(alpha = softAlpha),
     )
+}
+
+/** Korean display titles kept in UI layer so serializable domain models remain untouched. */
+fun ClickMode.uiTitle(): String = when (this) {
+    ClickMode.SINGLE -> "단일 클릭"
+    ClickMode.MULTI -> "다중 클릭"
+    ClickMode.SCENARIO -> "시나리오"
+}
+
+/** Short helper description for mode sections in Presets and forms. */
+fun ClickMode.uiDescription(): String = when (this) {
+    ClickMode.SINGLE -> "한 지점을 일정 간격으로 반복 터치"
+    ClickMode.MULTI -> "여러 위치를 순서대로 번갈아 터치"
+    ClickMode.SCENARIO -> "이미지 감지·스크롤 등 복합 자동화"
 }
 
 /**

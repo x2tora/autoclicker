@@ -68,6 +68,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
+import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
@@ -92,8 +93,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class PresetSortMode(val label: String) {
-    LATEST("최신 등록순"),
-    MOST_RUN("실행 많은 순"),
+    LATEST("최신순"),
+    MOST_RUN("자주 실행한 순"),
     NAME("이름순"),
 }
 
@@ -235,14 +236,14 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 KpiMetricTile(
-                    label = "활성 매크로",
+                    label = "활성 프리셋",
                     value = activePresets.size.toString(),
                     accentColor = colors.accentText,
                     modifier = Modifier.weight(1f),
                     onClick = { quickFilter = HomeQuickFilter.ALL },
                 )
                 KpiMetricTile(
-                    label = "주의 필요",
+                    label = "점검 필요",
                     value = attentionPresets.size.toString(),
                     accentColor = if (attentionPresets.isNotEmpty()) semantic.warning else colors.contentTertiary,
                     modifier = Modifier.weight(1f),
@@ -280,9 +281,9 @@ fun HomeScreen(
             }
         }
 
-        // 3) Default Workspace Strip
+        // 3) Quick Start Strip
         item(key = "section_workspaces") {
-            IrisSectionHeader("기본 워크스페이스", topPadding = spacing.lg)
+            IrisSectionHeader("빠른 시작", topPadding = spacing.lg)
         }
         item(key = "workspace_strip") {
             Row(
@@ -299,7 +300,7 @@ fun HomeScreen(
                 )
                 WorkspaceQuickTile(
                     mode = ClickMode.MULTI,
-                    subtitle = "${state.multiTargets.size}타겟",
+                    subtitle = "${state.multiTargets.size}개 위치",
                     onClick = { onOpenDetailWorkspace(ClickMode.MULTI) },
                     modifier = Modifier.weight(1f),
                 )
@@ -340,7 +341,7 @@ fun HomeScreen(
                     item(key = "attention_chip") {
                         val cnt = attentionPresets.size
                         IrisChip(
-                            text = if (cnt > 0) "주의 $cnt" else "주의",
+                            text = if (cnt > 0) "점검 $cnt" else "점검",
                             selected = quickFilter == HomeQuickFilter.ATTENTION,
                             onClick = {
                                 quickFilter = if (quickFilter == HomeQuickFilter.ATTENTION) {
@@ -367,7 +368,7 @@ fun HomeScreen(
                     }
                     item(key = "group_chip") {
                         IrisChip(
-                            text = "상태별 묶기",
+                            text = "상태별 보기",
                             selected = groupByStatus,
                             onClick = { groupByStatus = !groupByStatus },
                         )
@@ -393,11 +394,11 @@ fun HomeScreen(
                         icon = SolarIcons.Presets,
                         title = if (activePresets.isEmpty()) "저장된 프리셋이 없습니다" else "조건에 맞는 프리셋이 없습니다",
                         description = if (activePresets.isEmpty()) {
-                            "우측 하단 + 버튼으로 새 매크로를 빠르게 등록하거나 위 기본 워크스페이스를 바로 실행하세요."
+                            "하단 중앙 + 버튼으로 새 프리셋을 추가하거나 위 빠른 시작으로 바로 실행하세요."
                         } else {
                             "필터나 검색어를 초기화하면 전체 목록이 표시됩니다."
                         },
-                        actionLabel = if (activePresets.isEmpty()) "빠른 등록 열기" else "필터 초기화",
+                        actionLabel = if (activePresets.isEmpty()) "새 프리셋 추가" else "필터 초기화",
                         onAction = {
                             if (activePresets.isEmpty()) {
                                 onOpenQuickRegister()
@@ -413,7 +414,7 @@ fun HomeScreen(
         } else if (groupByStatus) {
             val groups = listOf(
                 "실행 중" to filteredPresets.filter { runtime.isClicking && runtime.activePresetId == it.id },
-                "주의 필요" to filteredPresets.filter {
+                "점검 필요" to filteredPresets.filter {
                     !(runtime.isClicking && runtime.activePresetId == it.id) &&
                         ReportCalculator.resolvePresetIssue(it, runtime.isAccessibilityEnabled) != null
                 },
@@ -593,7 +594,7 @@ fun HomeScreen(
         visible = showDeleteDialog,
         onDismissRequest = { showDeleteDialog = false },
         title = "프리셋 삭제",
-        message = deleteTarget?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 스냅샷에서 복원할 수 있습니다." },
+        message = deleteTarget?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업에서 복원할 수 있습니다." },
         confirmText = "삭제",
         dismissText = "취소",
         destructive = true,
@@ -680,9 +681,9 @@ private fun UrgentBriefingCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize(motion.smoothIntSize),
-                    containerColor = if (runtime.isClicking) surfaces.accentSoft else surfaces.surfaceBase,
-                    glowColor = if (runtime.isClicking) colors.accent else null,
-                    borderColor = if (runtime.isClicking) colors.accent.copy(alpha = 0.45f) else null,
+                    containerColor = if (runtime.isClicking) surfaces.actionStartSoft else surfaces.surfaceBase,
+                    glowColor = if (runtime.isClicking) surfaces.actionStart else null,
+                    borderColor = if (runtime.isClicking) surfaces.actionStart.copy(alpha = 0.45f) else null,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -692,13 +693,13 @@ private fun UrgentBriefingCard(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisStatusPill(
                                 text = if (runtime.isClicking) "실행 중" else "오버레이 대기",
-                                containerColor = if (runtime.isClicking) colors.accent else colors.surfaceVariant,
+                                containerColor = if (runtime.isClicking) surfaces.actionStart else colors.surfaceVariant,
                                 contentColor = if (runtime.isClicking) colors.onAccent else colors.contentSecondary,
                                 dotColor = if (runtime.isClicking) colors.onAccent else colors.contentTertiary,
                             )
                             val liveRuntime by liveRuntimeFlow.collectAsStateWithLifecycle()
                             IrisText(
-                                text = "${runtime.activeMode.shortLabel} · ${ReportCalculator.formatDuration(liveRuntime.elapsedMs)} · ${liveRuntime.clickCount}회",
+                                text = "${runtime.activeMode.uiTitle()} · ${ReportCalculator.formatDuration(liveRuntime.elapsedMs)} · ${liveRuntime.clickCount}회",
                                 style = IrisDesign.type.numericBodySmall,
                                 color = colors.content,
                                 maxLines = 1,
@@ -709,6 +710,7 @@ private fun UrgentBriefingCard(
                             IrisCompactButton(
                                 text = if (runtime.isClicking) "일시정지" else "시작",
                                 isPrimary = true,
+                                containerColor = if (runtime.isClicking) surfaces.actionWarning else surfaces.actionStart,
                                 onClick = onToggleClicking,
                             )
                             IrisCompactButton(
@@ -722,8 +724,8 @@ private fun UrgentBriefingCard(
             "permission" -> {
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = surfaces.warningSoft,
-                    glowColor = surfaces.warning,
+                    containerColor = surfaces.actionWarningSoft,
+                    glowColor = surfaces.actionWarning,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -732,7 +734,7 @@ private fun UrgentBriefingCard(
                     ) {
                         IrisIconTile(
                             icon = SolarIcons.Warning,
-                            color = surfaces.warning,
+                            color = surfaces.actionWarning,
                             size = 40.dp,
                             shape = IrisDesign.shapes.xs,
                         )
@@ -752,8 +754,9 @@ private fun UrgentBriefingCard(
                             )
                         }
                         IrisCompactButton(
-                            text = "열기",
+                            text = "권한 설정",
                             isPrimary = true,
+                            containerColor = surfaces.actionWarning,
                             onClick = onOpenAccessibilitySettings,
                         )
                     }
@@ -762,7 +765,7 @@ private fun UrgentBriefingCard(
             "attention" -> {
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    borderColor = surfaces.warning.copy(alpha = 0.35f),
+                    borderColor = surfaces.actionWarning.copy(alpha = 0.4f),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -771,13 +774,13 @@ private fun UrgentBriefingCard(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                             IrisText(
-                                text = "점검이 필요한 매크로 ${attentionCount}개",
+                                text = "점검이 필요한 프리셋 ${attentionCount}개",
                                 style = IrisDesign.type.numericHeadline,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             IrisText(
-                                text = "감지 이미지 또는 시나리오 단계를 확인해 주세요.",
+                                text = "감지 이미지나 시나리오 단계를 확인해 주세요.",
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 maxLines = 1,
@@ -785,9 +788,9 @@ private fun UrgentBriefingCard(
                             )
                         }
                         IrisCompactButton(
-                            text = "보기",
-                            containerColor = surfaces.accentSoft,
-                            contentColor = colors.accentText,
+                            text = "확인하기",
+                            containerColor = surfaces.actionWarningSoft,
+                            contentColor = surfaces.actionWarning,
                             onClick = onFilterAttention,
                         )
                     }
@@ -808,7 +811,7 @@ private fun UrgentBriefingCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             IrisText(
-                                text = "최근 모드: ${runtime.activeMode.label}",
+                                text = "최근 방식: ${runtime.activeMode.uiTitle()}",
                                 style = IrisDesign.type.bodySmall,
                                 color = colors.contentSecondary,
                                 maxLines = 1,
@@ -819,6 +822,7 @@ private fun UrgentBriefingCard(
                             text = "실행",
                             leadingIcon = SolarIcons.Play,
                             isPrimary = true,
+                            containerColor = surfaces.actionStart,
                             onClick = onLaunchActiveOverlay,
                         )
                     }
@@ -845,7 +849,7 @@ private fun WorkspaceQuickTile(
     ) {
         IrisIconTile(icon = icon, color = tileColor, size = 32.dp, shape = IrisDesign.shapes.xs)
         Spacer(Modifier.height(spacing.xs))
-        IrisText(text = mode.shortLabel, style = IrisDesign.type.headline, maxLines = 1)
+        IrisText(text = mode.uiTitle(), style = IrisDesign.type.headline, maxLines = 1)
         IrisText(
             text = subtitle,
             style = IrisDesign.type.numericCaption,
@@ -858,12 +862,21 @@ private fun WorkspaceQuickTile(
 
 @Composable
 fun modeVisual(mode: ClickMode): Pair<ImageVector, Color> {
-    val colors = IrisTheme.colors
-    val semantic = rememberAppSemanticColors()
+    val surfaces = IrisDesign.surfaces
     return when (mode) {
-        ClickMode.SINGLE -> SolarIcons.SingleTarget to colors.accent
-        ClickMode.MULTI -> SolarIcons.MultiTarget to semantic.warning
-        ClickMode.SCENARIO -> SolarIcons.Scenario to semantic.success
+        ClickMode.SINGLE -> SolarIcons.SingleTarget to surfaces.modeSingle
+        ClickMode.MULTI -> SolarIcons.MultiTarget to surfaces.modeMulti
+        ClickMode.SCENARIO -> SolarIcons.Scenario to surfaces.modeScenario
+    }
+}
+
+@Composable
+fun modeSoftColor(mode: ClickMode): Color {
+    val surfaces = IrisDesign.surfaces
+    return when (mode) {
+        ClickMode.SINGLE -> surfaces.modeSingleSoft
+        ClickMode.MULTI -> surfaces.modeMultiSoft
+        ClickMode.SCENARIO -> surfaces.modeScenarioSoft
     }
 }
 
@@ -950,8 +963,8 @@ private fun MacroPresetSwipeCard(
 
         val borderMod = when {
             isSelected -> Modifier.border(1.5.dp, colors.accent, cardShape)
-            isRunning -> Modifier.border(1.2.dp, colors.accent.copy(alpha = 0.5f), cardShape)
-            issueText != null -> Modifier.border(1.dp, semantic.warning.copy(alpha = 0.4f), cardShape)
+            isRunning -> Modifier.border(1.2.dp, surfaces.actionStart.copy(alpha = 0.55f), cardShape)
+            issueText != null -> Modifier.border(1.dp, surfaces.actionWarning.copy(alpha = 0.4f), cardShape)
             else -> Modifier.border(0.5.dp, surfaces.hairline, cardShape)
         }
 
@@ -1091,9 +1104,9 @@ private fun MacroPresetSwipeCard(
                     when {
                         isRunning -> IrisStatusPill(
                             text = "실행 중",
-                            containerColor = semantic.accentSoft,
-                            contentColor = colors.accentText,
-                            dotColor = colors.accent,
+                            containerColor = surfaces.actionStartSoft,
+                            contentColor = surfaces.actionStart,
+                            dotColor = surfaces.actionStart,
                         )
                         issueText != null -> IrisStatusPill(
                             text = issueText,

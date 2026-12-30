@@ -39,13 +39,14 @@ fun GuideScreen(
     onOpenAppInfoSettings: () -> Unit,
 ) {
     val colors = IrisTheme.colors
+    val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     val semantic = rememberAppSemanticColors()
     val listState = rememberLazyListState()
 
     IrisLargeTitleScaffold(
-        title = "가이드",
-        subtitle = "안정적인 자동 클릭 동작을 위한 필수 설정",
+        title = "권한 가이드",
+        subtitle = "자동 클릭이 정상 동작하도록 필수 설정을 확인하세요",
         scrollOffset = listState.titleScrollOffset(),
         navigationIcon = { IrisBackButton(onBack) },
     ) { padding ->
@@ -99,11 +100,20 @@ fun GuideScreen(
                             )
                         }
                         Spacer(Modifier.height(spacing.md))
-                        IrisPrimaryButton(
-                            text = "접근성 설정 열기",
-                            onClick = onOpenAccessibilitySettings,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (!isAccessibilityEnabled) {
+                            IrisPrimaryButton(
+                                text = "접근성 설정 열기",
+                                color = surfaces.actionWarning,
+                                onClick = onOpenAccessibilitySettings,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            IrisSecondaryButton(
+                                text = "접근성 설정 다시 열기",
+                                onClick = onOpenAccessibilitySettings,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

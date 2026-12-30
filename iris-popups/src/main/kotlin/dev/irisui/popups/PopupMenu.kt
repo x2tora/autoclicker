@@ -245,6 +245,8 @@ fun IrisPopupMenuBox(
     val window = LocalWindowInfo.current.containerSize
     val alignEnd = anchorBounds.center.x > window.width / 2f
     val below = anchorBounds.center.y < window.height * 0.62f
+    var placedAlignEnd by remember { mutableStateOf(alignEnd) }
+    var placedBelow by remember { mutableStateOf(below) }
     val currentDismiss by rememberUpdatedState(onDismissRequest)
     val controller = remember { MenuController { currentDismiss() } }
 
@@ -262,22 +264,35 @@ fun IrisPopupMenuBox(
                 }
             },
         ) {
-            PopupPositionLayout(anchorBounds, alignEnd, below, centerOnScreen, onPlaced = { flight.from = it }) {
+            PopupPositionLayout(
+                anchorBounds,
+                alignEnd,
+                below,
+                centerOnScreen,
+                onPlaced = { offset, effectiveAlignEnd, openBelow ->
+                    flight.from = offset
+                    placedAlignEnd = effectiveAlignEnd
+                    placedBelow = openBelow
+                },
+            ) {
                 CompositionLocalProvider(LocalMenuController provides controller) {
-                    // The whole stack of cards flies out of the anchor and back into it.
+                    val slidePx = with(LocalDensity.current) { 10.dp.toPx() }
                     MenuStack(
                         controller,
                         Modifier.graphicsLayer {
                             alpha = transition.progress.value.coerceIn(0f, 1f)
-                            val s = flight.scale.value.coerceAtLeast(0f)
+                            val s = 0.84f + 0.16f * flight.scale.value.coerceAtLeast(0f)
                             scaleX = s
                             scaleY = s
-                            val way = flight.offset()
-                            translationX = way.x
-                            translationY = way.y
+                            transformOrigin = TransformOrigin(
+                                if (placedAlignEnd) 1f else 0f,
+                                if (placedBelow) 0f else 1f,
+                            )
+                            translationX = 0f
+                            translationY = (1f - flight.path.value) * if (placedBelow) -slidePx else slidePx
                         },
                         // Cards shrink towards the side the anchor is on.
-                        originX = if (alignEnd) 1f else 0f,
+                        originX = if (placedAlignEnd) 1f else 0f,
                         content = menu,
                     )
                 }
@@ -610,33 +625,40 @@ private fun PopupPositionLayout(
     alignEnd: Boolean,
     below: Boolean,
     centerOnScreen: Boolean,
-    onPlaced: (Offset) -> Unit,
+    onPlaced: (offset: Offset, effectiveAlignEnd: Boolean, openBelow: Boolean) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
     val margin = with(LocalDensity.current) { 16.dp.roundToPx() }
+    val rowEndInset = with(LocalDensity.current) { 12.dp.roundToPx() }
     Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
         val placeable = measurables.first().measure(
             // Never more than half the screen; longer menus scroll.
             Constraints(maxWidth = constraints.maxWidth - margin * 2, maxHeight = constraints.maxHeight / 2),
         )
         layout(constraints.maxWidth, constraints.maxHeight) {
+            val isFullWidthAnchor = anchor.width > constraints.maxWidth * 0.55f
+            val effectiveAlignEnd = isFullWidthAnchor || (!centerOnScreen && alignEnd)
+            val spaceBelow = constraints.maxHeight - margin - (anchor.bottom.roundToInt() + gap)
+            val spaceAbove = anchor.top.roundToInt() - margin - gap
+            val openBelow = spaceBelow >= placeable.height || spaceBelow >= spaceAbove
             val x = when {
+                isFullWidthAnchor -> anchor.right.roundToInt() - placeable.width - rowEndInset
                 centerOnScreen -> (constraints.maxWidth - placeable.width) / 2
-                alignEnd -> anchor.right.roundToInt() - placeable.width
+                effectiveAlignEnd -> anchor.right.roundToInt() - placeable.width
                 else -> anchor.left.roundToInt()
             }
             val y = when {
-                centerOnScreen -> anchor.center.y.roundToInt()
-                below -> anchor.bottom.roundToInt() + gap
+                openBelow -> anchor.bottom.roundToInt() + gap
                 else -> anchor.top.roundToInt() - gap - placeable.height
             }
             val left = x.coerceIn(margin, (constraints.maxWidth - margin - placeable.width).coerceAtLeast(margin))
             val top = y.coerceIn(margin, (constraints.maxHeight - margin - placeable.height).coerceAtLeast(margin))
             val middle = Offset(left + placeable.width / 2f, top + placeable.height / 2f)
             // The card starts at the edge of the anchor that faces it.
-            val edge = if (middle.y > anchor.center.y) anchor.bottom else anchor.top
-            onPlaced(Offset(anchor.center.x, edge) - middle)
+            val edge = if (openBelow) anchor.bottom else anchor.top
+            val anchorX = if (isFullWidthAnchor) (left + placeable.width).toFloat() else anchor.center.x
+            onPlaced(Offset(anchorX, edge) - middle, effectiveAlignEnd, openBelow)
             placeable.place(left, top)
         }
     }
@@ -741,7 +763,7 @@ private fun MenuRow(
         IrisText(text, Modifier.weight(1f), style = IrisTheme.typography.menuItem, color = tint)
         if (checked) {
             Spacer(Modifier.width(8.dp))
-            IrisIcon(IrisIcons.Check, null, tint = tint, size = 24.dp)
+            IrisIcon(IrisIcons.Check, null, tint = if (destructive) tint else colors.accent, size = 20.dp)
         }
         if (trailing != null) {
             Spacer(Modifier.width(4.dp))

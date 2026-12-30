@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -66,6 +67,7 @@ fun Modifier.softShadow(
     val cachedW = ceil(size.width).toInt() + 2 * pad
     val cachedH = ceil(size.height).toInt() + 2 * pad
     val cached = obtainGraphicsLayer()
+    cached.compositingStrategy = CompositingStrategy.Offscreen
     val shadowSize = size
     cached.record(size = IntSize(cachedW, cachedH)) {
         fun drawLayerShape(grow: Float, alpha: Float) {

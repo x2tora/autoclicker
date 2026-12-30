@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +67,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
+import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import com.xitora.autoclicker.util.ShareCardGenerator
 import dev.irisui.buttons.IconButtonStyle
@@ -146,7 +147,7 @@ fun MacroDetailScreen(
         else -> ClickMode.SINGLE
     }
 
-    val effectiveName = preset?.name ?: "${effectiveMode.label} 워크스페이스"
+    val effectiveName = preset?.name ?: "${effectiveMode.uiTitle()} 기본 설정"
     val effectiveCode = preset?.shortCode?.ifBlank {
         ReportCalculator.generateShortCode(preset.id, preset.mode)
     } ?: when (effectiveMode) {
@@ -235,7 +236,7 @@ fun MacroDetailScreen(
                 else "실행 버튼을 누르면 플로팅 오버레이가 표시됩니다.",
                 runtime.isOverlayVisible && runtime.activeMode == effectiveMode,
             ),
-            ReadinessStage("종료규칙", ruleText, true),
+            ReadinessStage("종료", ruleText, true),
         )
     }
 
@@ -243,7 +244,7 @@ fun MacroDetailScreen(
 
     IrisLargeTitleScaffold(
         title = effectiveName,
-        subtitle = "$effectiveCode · ${effectiveMode.label}",
+        subtitle = "$effectiveCode · ${effectiveMode.uiTitle()}",
         scrollOffset = listState.titleScrollOffset(),
         navigationIcon = { IrisBackButton(onBack) },
         actions = {
@@ -296,8 +297,8 @@ fun MacroDetailScreen(
                     IrisHeroCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(0.dp),
-                        glowColor = if (isHeroRunning) colors.accent else null,
-                        borderColor = if (isHeroRunning) colors.accent.copy(alpha = 0.45f) else null,
+                        glowColor = if (isHeroRunning) surfaces.actionStart else null,
+                        borderColor = if (isHeroRunning) surfaces.actionStart.copy(alpha = 0.45f) else null,
                     ) {
                         Column(
                             modifier = Modifier.padding(spacing.md),
@@ -365,17 +366,17 @@ fun MacroDetailScreen(
                                 IrisStatusPill(
                                     text = when {
                                         isHeroRunning -> "실행 중"
-                                        issueText != null -> "주의"
+                                        issueText != null -> "점검"
                                         else -> "준비됨"
                                     },
                                     containerColor = when {
-                                        isHeroRunning -> semantic.accentSoft
-                                        issueText != null -> semantic.warningSoft
+                                        isHeroRunning -> surfaces.actionStartSoft
+                                        issueText != null -> surfaces.actionWarningSoft
                                         else -> semantic.successSoft
                                     },
                                     contentColor = when {
-                                        isHeroRunning -> colors.accentText
-                                        issueText != null -> semantic.warning
+                                        isHeroRunning -> surfaces.actionStart
+                                        issueText != null -> surfaces.actionWarning
                                         else -> semantic.success
                                     },
                                 )
@@ -424,11 +425,11 @@ fun MacroDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             ) {
                                 SpecCell("클릭 간격", "${intervalMs}ms", Modifier.weight(1f))
-                                SpecCell("누름 시간", "${durationMs}ms", Modifier.weight(1f))
+                                SpecCell("유지 시간", "${durationMs}ms", Modifier.weight(1f))
                                 SpecCell(
                                     label = when (effectiveMode) {
-                                        ClickMode.SINGLE -> "반복 규칙"
-                                        ClickMode.MULTI -> "타겟 수"
+                                        ClickMode.SINGLE -> "반복 설정"
+                                        ClickMode.MULTI -> "위치 수"
                                         ClickMode.SCENARIO -> "단계 수"
                                     },
                                     value = when (effectiveMode) {
@@ -448,6 +449,7 @@ fun MacroDetailScreen(
                                     text = "오버레이 실행",
                                     leadingIcon = SolarIcons.Play,
                                     isPrimary = true,
+                                    containerColor = surfaces.actionStart,
                                     onClick = {
                                         if (preset != null) onApplyPreset(preset)
                                         onLaunchOverlay(effectiveMode, preset?.id)
@@ -496,8 +498,9 @@ fun MacroDetailScreen(
                                     )
                                 }
                                 IrisCompactButton(
-                                    text = if (!runtime.isAccessibilityEnabled) "권한 열기" else "해결",
+                                    text = if (!runtime.isAccessibilityEnabled) "권한 설정" else "해결하기",
                                     isPrimary = true,
+                                    containerColor = surfaces.actionWarning,
                                     onClick = {
                                         if (!runtime.isAccessibilityEnabled) onOpenAccessibilitySettings()
                                         else if (effectiveMode == ClickMode.SCENARIO) showAddStepSheet = true
@@ -514,7 +517,7 @@ fun MacroDetailScreen(
             item(key = "stage_track") {
                 Box(Modifier.padding(start = spacing.md, end = spacing.md, top = spacing.sm)) {
                     IrisContainerCard(modifier = Modifier.fillMaxWidth().animateContentSize(motion.smoothIntSize)) {
-                        IrisText(text = "준비 단계 트랙", style = IrisDesign.type.headline)
+                        IrisText(text = "실행 전 점검", style = IrisDesign.type.headline)
                         Spacer(Modifier.height(spacing.md))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -666,14 +669,14 @@ fun MacroDetailScreen(
             if (effectiveMode == ClickMode.MULTI && !isPreset) {
                 item(key = "multi_hdr") {
                     IrisSectionHeader(
-                        text = "다중 타겟 목록 (${effectiveTargets.size}개)",
+                        text = "클릭 위치 목록 (${effectiveTargets.size}개)",
                         topPadding = 22.dp,
                         trailing = {
                             IrisCompactButton(
                                 text = "타겟 추가",
                                 leadingIcon = SolarIcons.Plus,
-                                containerColor = semantic.accentSoft,
-                                contentColor = colors.accentText,
+                                containerColor = surfaces.modeMultiSoft,
+                                contentColor = surfaces.modeMulti,
                                 onClick = onAddMultiTarget,
                             )
                         },
@@ -684,10 +687,10 @@ fun MacroDetailScreen(
                         TimelineRowCard(
                             leftLabel = "#${pt.order}",
                             leftSub = "${pt.xPx.toInt()},${pt.yPx.toInt()}",
-                            title = "타겟 ${pt.order}",
-                            subtitle = "${ClickEngineCalculator.resolveIntervalMs(pt.intervalValue, pt.intervalUnit)}ms · 누름 ${ClickEngineCalculator.resolveDurationMs(pt.durationValue, pt.durationUnit)}ms",
+                            title = "위치 ${pt.order}",
+                            subtitle = "간격 ${ClickEngineCalculator.resolveIntervalMs(pt.intervalValue, pt.intervalUnit)}ms · 유지 ${ClickEngineCalculator.resolveDurationMs(pt.durationValue, pt.durationUnit)}ms",
                             isLast = idx == effectiveTargets.lastIndex,
-                            accentColor = semantic.warning,
+                            accentColor = surfaces.modeMulti,
                             trailing = if (effectiveTargets.size > 1) {
                                 {
                                     IrisIconButton(
@@ -708,15 +711,15 @@ fun MacroDetailScreen(
             if (effectiveMode == ClickMode.SCENARIO) {
                 item(key = "scenario_hdr") {
                     IrisSectionHeader(
-                        text = "시나리오 타임라인 (${effectiveSteps.size}단계)",
+                        text = "시나리오 단계 (${effectiveSteps.size}단계)",
                         topPadding = 22.dp,
                         trailing = if (!isPreset) {
                             {
                                 IrisCompactButton(
                                     text = "단계 추가",
                                     leadingIcon = SolarIcons.Plus,
-                                    containerColor = semantic.accentSoft,
-                                    contentColor = colors.accentText,
+                                    containerColor = surfaces.modeScenarioSoft,
+                                    contentColor = surfaces.modeScenario,
                                     onClick = { showAddStepSheet = true },
                                 )
                             }
@@ -744,7 +747,7 @@ fun MacroDetailScreen(
                                 title = step.title,
                                 subtitle = "${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})",
                                 isLast = idx == effectiveSteps.lastIndex,
-                                accentColor = if (step.enabled) semantic.success else colors.contentTertiary,
+                                accentColor = if (step.enabled) surfaces.modeScenario else colors.contentTertiary,
                                 trailing = if (!isPreset) {
                                     {
                                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -777,7 +780,7 @@ fun MacroDetailScreen(
 
             // 6) Recent Execution History 2-Column Timeline
             item(key = "run_history_hdr") {
-                IrisSectionHeader("최근 실행 이력 (${relatedRuns.size}건)", topPadding = 22.dp)
+                IrisSectionHeader("최근 실행 기록 (${relatedRuns.size}건)", topPadding = 22.dp)
             }
             if (relatedRuns.isEmpty()) {
                 item(key = "run_history_empty") {
@@ -800,7 +803,7 @@ fun MacroDetailScreen(
                             title = "${ReportCalculator.formatCompactNumber(run.totalClicks)}회 클릭 · ${ReportCalculator.formatDuration(run.durationMs)}",
                             subtitle = "${run.stopReason} · 사이클 ${run.completedCycles}회",
                             isLast = idx == relatedRuns.lastIndex,
-                            accentColor = colors.accent,
+                            accentColor = modeColor,
                         )
                     }
                 }
@@ -894,7 +897,7 @@ fun MacroDetailScreen(
         visible = showDeleteConfirm && preset != null,
         onDismissRequest = { showDeleteConfirm = false },
         title = "프리셋 삭제",
-        message = preset?.let { "'${it.name}'을(를) 삭제하시겠습니까?" },
+        message = preset?.let { "'${it.name}'을(를) 삭제합니다. 삭제 전 자동 백업이 저장됩니다." },
         confirmText = "삭제",
         dismissText = "취소",
         destructive = true,
@@ -1015,6 +1018,37 @@ private fun TimelineRowCard(
     }
 }
 
+@Stable
+private class EditTimingFormState(
+    initialName: String?,
+    initialTags: List<String>,
+    initialTiming: ClickTimingConfig,
+) {
+    var name by mutableStateOf(initialName ?: "")
+    var tagsRaw by mutableStateOf(initialTags.joinToString(", "))
+    var intervalStr by mutableStateOf(initialTiming.intervalValue.toString())
+    var durationStr by mutableStateOf(initialTiming.durationValue.toString())
+    var repeatIdx by mutableIntStateOf(initialTiming.repeatMode.ordinal)
+    var repeatCountStr by mutableStateOf(initialTiming.repeatCount.toString())
+    var repeatDurationStr by mutableStateOf(initialTiming.repeatDurationValue.toString())
+    var antiBot by mutableStateOf(initialTiming.antiBotRandomEnabled)
+
+    fun reset(
+        initialName: String?,
+        initialTags: List<String>,
+        initialTiming: ClickTimingConfig,
+    ) {
+        name = initialName ?: ""
+        tagsRaw = initialTags.joinToString(", ")
+        intervalStr = initialTiming.intervalValue.toString()
+        durationStr = initialTiming.durationValue.toString()
+        repeatIdx = initialTiming.repeatMode.ordinal
+        repeatCountStr = initialTiming.repeatCount.toString()
+        repeatDurationStr = initialTiming.repeatDurationValue.toString()
+        antiBot = initialTiming.antiBotRandomEnabled
+    }
+}
+
 @Composable
 private fun EditTimingBottomSheet(
     visible: Boolean,
@@ -1024,160 +1058,221 @@ private fun EditTimingBottomSheet(
     onDismiss: () -> Unit,
     onSave: (name: String?, tags: List<String>, timing: ClickTimingConfig) -> Unit,
 ) {
-    val colors = IrisTheme.colors
-    val surfaces = IrisDesign.surfaces
-    val spacing = IrisDesign.spacing
-    val motion = IrisDesign.motion
-    var name by remember { mutableStateOf(initialName ?: "") }
-    var tagsRaw by remember { mutableStateOf(initialTags.joinToString(", ")) }
-    var intervalStr by remember { mutableStateOf(initialTiming.intervalValue.toString()) }
-    var durationStr by remember { mutableStateOf(initialTiming.durationValue.toString()) }
-    var repeatIdx by remember { mutableIntStateOf(initialTiming.repeatMode.ordinal) }
-    var repeatCountStr by remember { mutableStateOf(initialTiming.repeatCount.toString()) }
-    var repeatDurationStr by remember { mutableStateOf(initialTiming.repeatDurationValue.toString()) }
-    var antiBot by remember { mutableStateOf(initialTiming.antiBotRandomEnabled) }
-
-    LaunchedEffect(visible, initialName, initialTags, initialTiming) {
-        if (visible) {
-            name = initialName ?: ""
-            tagsRaw = initialTags.joinToString(", ")
-            intervalStr = initialTiming.intervalValue.toString()
-            durationStr = initialTiming.durationValue.toString()
-            repeatIdx = initialTiming.repeatMode.ordinal
-            repeatCountStr = initialTiming.repeatCount.toString()
-            repeatDurationStr = initialTiming.repeatDurationValue.toString()
-            antiBot = initialTiming.antiBotRandomEnabled
-        }
-    }
-
     IrisBottomSheet(
         visible = visible,
         onDismissRequest = onDismiss,
         showHandle = true,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.lg, vertical = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        EditTimingSheetBody(
+            visible = visible,
+            initialName = initialName,
+            initialTags = initialTags,
+            initialTiming = initialTiming,
+            onDismiss = onDismiss,
+            onSave = onSave,
+        )
+    }
+}
+
+@Composable
+private fun EditTimingSheetBody(
+    visible: Boolean,
+    initialName: String?,
+    initialTags: List<String>,
+    initialTiming: ClickTimingConfig,
+    onDismiss: () -> Unit,
+    onSave: (name: String?, tags: List<String>, timing: ClickTimingConfig) -> Unit,
+) {
+    val surfaces = IrisDesign.surfaces
+    val spacing = IrisDesign.spacing
+    val form = remember { EditTimingFormState(initialName, initialTags, initialTiming) }
+
+    LaunchedEffect(visible, initialName, initialTags, initialTiming) {
+        if (visible) form.reset(initialName, initialTags, initialTiming)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        IrisText(
+            text = if (initialName != null) "프리셋 설정" else "기본 설정 편집",
+            style = IrisDesign.type.titleLarge,
+        )
+
+        if (initialName != null) {
+            TimingNameField(form)
+            TimingTagsField(form)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            TimingIntervalField(
+                form = form,
+                unitSymbol = initialTiming.intervalUnit.symbol,
+                modifier = Modifier.weight(1f),
+            )
+            TimingDurationField(
+                form = form,
+                unitSymbol = initialTiming.durationUnit.symbol,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        TimingRepeatSection(
+            form = form,
+            repeatDurationUnitSymbol = initialTiming.repeatDurationUnit.symbol,
+        )
+
+        IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
+            item {
+                TimingAntiBotRow(form = form, randomRadiusDp = initialTiming.randomRadiusDp)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            IrisText(text = "매크로 설정 편집", style = IrisDesign.type.titleLarge)
-
-            if (initialName != null) {
-                IrisTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = "프리셋 이름",
-                    placeholder = "프리셋 이름",
-                )
-                IrisTextField(
-                    value = tagsRaw,
-                    onValueChange = { tagsRaw = it },
-                    label = "태그 (쉼표 구분)",
-                    placeholder = "예: 게임, 일일퀘스트",
-                    leadingIcon = SolarIcons.Tag,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                IrisTextField(
-                    value = intervalStr,
-                    onValueChange = { intervalStr = it.filter(Char::isDigit) },
-                    label = "간격 (${initialTiming.intervalUnit.symbol})",
-                    placeholder = "100",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-                IrisTextField(
-                    value = durationStr,
-                    onValueChange = { durationStr = it.filter(Char::isDigit) },
-                    label = "누름 (${initialTiming.durationUnit.symbol})",
-                    placeholder = "40",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                IrisText(
-                    text = "반복 규칙",
-                    style = IrisDesign.type.sectionHeader,
-                    color = colors.contentSecondary,
-                    modifier = Modifier.padding(start = spacing.xxs),
-                )
-                IrisSegmentedTabs(
-                    options = RepeatMode.entries.map { it.shortLabel },
-                    selectedIndex = repeatIdx,
-                    onSelectedChange = { repeatIdx = it },
-                )
-            }
-
-            AnimatedContent(
-                targetState = RepeatMode.entries[repeatIdx],
-                transitionSpec = { motion.stateTransition() },
-                label = "repeatModeField",
-            ) { mode ->
-                when (mode) {
-                    RepeatMode.COUNT -> IrisTextField(
-                        value = repeatCountStr,
-                        onValueChange = { repeatCountStr = it.filter(Char::isDigit) },
-                        label = "반복 횟수",
-                        placeholder = "예: 100",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            IrisSecondaryButton(
+                text = "취소",
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+            )
+            IrisPrimaryButton(
+                text = "저장",
+                onClick = {
+                    val updated = initialTiming.copy(
+                        intervalValue = form.intervalStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.intervalValue,
+                        durationValue = form.durationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.durationValue,
+                        repeatMode = RepeatMode.entries[form.repeatIdx],
+                        repeatCount = form.repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: initialTiming.repeatCount,
+                        repeatDurationValue = form.repeatDurationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.repeatDurationValue,
+                        antiBotRandomEnabled = form.antiBot,
                     )
-                    RepeatMode.DURATION -> IrisTextField(
-                        value = repeatDurationStr,
-                        onValueChange = { repeatDurationStr = it.filter(Char::isDigit) },
-                        label = "실행 시간 (${initialTiming.repeatDurationUnit.symbol})",
-                        placeholder = "예: 5",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                    RepeatMode.INFINITE -> Spacer(Modifier.height(0.dp))
-                }
-            }
+                    val parsedTags = form.tagsRaw.split(',', ' ')
+                        .map { it.trim().removePrefix("#") }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                    onSave(if (initialName != null) form.name else null, parsedTags, updated)
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(spacing.xs))
+    }
+}
 
-            IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
-                item {
-                    IrisListItem(
-                        headline = "안티봇 랜덤 좌표",
-                        supporting = "반경 ${initialTiming.randomRadiusDp}dp 내 무작위 오프셋",
-                        trailing = { IrisSwitch(checked = antiBot, onCheckedChange = { antiBot = it }) },
-                    )
-                }
-            }
+@Composable
+private fun TimingNameField(form: EditTimingFormState) {
+    IrisTextField(
+        value = form.name,
+        onValueChange = { form.name = it },
+        label = "프리셋 이름",
+        placeholder = "프리셋 이름",
+    )
+}
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                IrisSecondaryButton(
-                    text = "취소",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-                IrisPrimaryButton(
-                    text = "저장",
-                    onClick = {
-                        val updated = initialTiming.copy(
-                            intervalValue = intervalStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.intervalValue,
-                            durationValue = durationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.durationValue,
-                            repeatMode = RepeatMode.entries[repeatIdx],
-                            repeatCount = repeatCountStr.toIntOrNull()?.coerceAtLeast(1) ?: initialTiming.repeatCount,
-                            repeatDurationValue = repeatDurationStr.toLongOrNull()?.coerceAtLeast(1L) ?: initialTiming.repeatDurationValue,
-                            antiBotRandomEnabled = antiBot,
-                        )
-                        val parsedTags = tagsRaw.split(',', ' ')
-                            .map { it.trim().removePrefix("#") }
-                            .filter { it.isNotEmpty() }
-                            .distinct()
-                        onSave(if (initialName != null) name else null, parsedTags, updated)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(spacing.xs))
+@Composable
+private fun TimingTagsField(form: EditTimingFormState) {
+    IrisTextField(
+        value = form.tagsRaw,
+        onValueChange = { form.tagsRaw = it },
+        label = "태그 (쉼표 구분)",
+        placeholder = "예: 게임, 일일퀘스트",
+        leadingIcon = SolarIcons.Tag,
+    )
+}
+
+@Composable
+private fun TimingIntervalField(
+    form: EditTimingFormState,
+    unitSymbol: String,
+    modifier: Modifier = Modifier,
+) {
+    IrisTextField(
+        value = form.intervalStr,
+        onValueChange = { form.intervalStr = it.filter(Char::isDigit) },
+        label = "클릭 간격 ($unitSymbol)",
+        placeholder = "100",
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TimingDurationField(
+    form: EditTimingFormState,
+    unitSymbol: String,
+    modifier: Modifier = Modifier,
+) {
+    IrisTextField(
+        value = form.durationStr,
+        onValueChange = { form.durationStr = it.filter(Char::isDigit) },
+        label = "유지 시간 ($unitSymbol)",
+        placeholder = "40",
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TimingRepeatSection(
+    form: EditTimingFormState,
+    repeatDurationUnitSymbol: String,
+) {
+    val colors = IrisTheme.colors
+    val spacing = IrisDesign.spacing
+    val motion = IrisDesign.motion
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        IrisText(
+            text = "반복 설정",
+            style = IrisDesign.type.sectionHeader,
+            color = colors.contentSecondary,
+            modifier = Modifier.padding(start = spacing.xxs),
+        )
+        IrisSegmentedTabs(
+            options = RepeatMode.entries.map { it.shortLabel },
+            selectedIndex = form.repeatIdx,
+            onSelectedChange = { form.repeatIdx = it },
+        )
+    }
+
+    AnimatedContent(
+        targetState = RepeatMode.entries[form.repeatIdx],
+        transitionSpec = { motion.stateTransition() },
+        label = "repeatModeField",
+    ) { mode ->
+        when (mode) {
+            RepeatMode.COUNT -> IrisTextField(
+                value = form.repeatCountStr,
+                onValueChange = { form.repeatCountStr = it.filter(Char::isDigit) },
+                label = "반복 횟수",
+                placeholder = "예: 100",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            RepeatMode.DURATION -> IrisTextField(
+                value = form.repeatDurationStr,
+                onValueChange = { form.repeatDurationStr = it.filter(Char::isDigit) },
+                label = "실행 시간 ($repeatDurationUnitSymbol)",
+                placeholder = "예: 5",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            RepeatMode.INFINITE -> Spacer(Modifier.height(0.dp))
         }
     }
+}
+
+@Composable
+private fun TimingAntiBotRow(
+    form: EditTimingFormState,
+    randomRadiusDp: Int,
+) {
+    IrisListItem(
+        headline = "랜덤 위치 터치 (안티봇)",
+        supporting = "반경 ${randomRadiusDp}dp 내 무작위 오프셋",
+        trailing = { IrisSwitch(checked = form.antiBot, onCheckedChange = { form.antiBot = it }) },
+    )
 }

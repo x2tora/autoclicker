@@ -101,8 +101,7 @@ fun IrisTextField(
                     Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp)
-                        .clip(IrisTheme.shapes.field)
-                        .background(colors.field)
+                        .background(colors.field, IrisTheme.shapes.field)
                         .border(1.5.dp, borderColor, IrisTheme.shapes.field)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
