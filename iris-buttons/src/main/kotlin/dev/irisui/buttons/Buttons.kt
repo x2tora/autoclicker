@@ -1,7 +1,6 @@
 package dev.irisui.buttons
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,12 +26,11 @@ import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
-import dev.irisui.effects.buttonRim
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.glass
-import dev.irisui.effects.persistentGlow
+import dev.irisui.effects.softShadow
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
 
@@ -98,7 +96,6 @@ fun IrisPrimaryButton(
             )
             .clip(shape)
             .background(accentGradient(color))
-            .buttonRim(shape, 0.32f)
             .touchGlow(strength = 0.28f, enabled = enabled && glow)
             .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
             .padding(resolvedPadding),
@@ -152,7 +149,6 @@ fun IrisSecondaryButton(
             .touchMotion(enabled = enabled, shape = shape, highlightAlpha = 0f)
             .clip(shape)
             .background(containerColor)
-            .buttonRim(shape, if (IrisTheme.colors.isDark) 0.14f else 0.8f)
             .touchGlow(strength = 0.14f, enabled = enabled)
             .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap)
             .padding(resolvedPadding),
@@ -228,10 +224,15 @@ fun IrisIconButton(
                 shape = shape,
                 highlightAlpha = 0f,
             )
-            .persistentGlow(colors.accent, spread = 18.dp, offsetY = 4.dp, alpha = 0.5f)
+            .softShadow(
+                shape = shape,
+                blur = 12.dp,
+                color = Color.Black.copy(alpha = if (colors.isDark) 0.36f else 0.16f),
+                offsetY = 4.dp,
+                cutOut = false,
+            )
             .clip(shape)
             .background(fabGradient(colors.accent))
-            .buttonRim(shape, 0.32f)
             .touchGlow(strength = 0.28f, radius = 50.dp)
 
         IconButtonStyle.Plain -> base
@@ -275,11 +276,15 @@ fun IrisRoundPlusButton(
                 cancelOnLeave = false,
                 highlightAlpha = 0f,
             )
-            // The real glow is a short, narrow ellipse right under the button: 0.3 alpha at the bottom edge, gone after about 8 dp.
-            .persistentGlow(color, spread = 10.dp, offsetY = 2.dp, alpha = 0.34f, halfWidth = 21.dp * (size.value / 56f))
+            .softShadow(
+                shape = shape,
+                blur = 12.dp,
+                color = Color.Black.copy(alpha = if (colors.isDark) 0.38f else 0.18f),
+                offsetY = 4.dp,
+                cutOut = false,
+            )
             .clip(shape)
             .background(fabGradient(color))
-            .buttonRim(shape, 0.32f)
             .touchGlow(strength = 0.3f, radius = 70.dp)
             // The Clock add button is one of the few things that vibrate on tap.
             .irisClickable(onClick, haptic = IrisHaptic.Tap),

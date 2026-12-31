@@ -253,20 +253,17 @@ data class GlassStyle(
  */
 object GlassDefaults {
     private fun surfaceRim(dark: Boolean, highlight: Color, shade: Color) = GlassStyle(
-        rimHighlight = highlight,
-        rimShade = shade,
-        rimWidth = 0.7.dp,
-        // Measured on the Clock pill over black: 2 levels of light along the top and the sides (fading over ~10 dp) and about
-        // 12 levels along the bottom edge that reach ~17 dp inwards.
-        edgeGlowTop = Color.White.copy(alpha = if (dark) 0.02f else 0.12f),
-        edgeGlowBottom = Color.White.copy(alpha = if (dark) 0.02f else 0.12f),
-        edgeGlowRadius = 8.dp,
-        bottomGlow = Color.White.copy(alpha = if (dark) 0.10f else 0.3f),
-        bottomGlowRadius = 13.3.dp,
-        // Measured under the Clock pill over black: 27 levels at the edge, falling to 0 within 14 px, only below the straight part.
-        outerGlow = Color.White.copy(alpha = if (dark) 0.112f else 0.3f),
-        outerGlowOffset = 2.1.dp,
-        outerGlowRadius = 1.4.dp,
+        rimHighlight = Color.Transparent,
+        rimShade = Color.Transparent,
+        rimWidth = 0.dp,
+        edgeGlowTop = Color.Transparent,
+        edgeGlowBottom = Color.Transparent,
+        edgeGlowRadius = 0.dp,
+        bottomGlow = Color.Transparent,
+        bottomGlowRadius = 0.dp,
+        outerGlow = Color.Transparent,
+        outerGlowOffset = 0.dp,
+        outerGlowRadius = 0.dp,
     )
 
     /** Floating surfaces with a flat tint: round glass buttons in custom layouts, demo panels. */
@@ -292,52 +289,48 @@ object GlassDefaults {
     fun toolbarButton(): GlassStyle {
         val c = IrisTheme.colors
         return surface(GlassMaterials.topBar(c.isDark)).copy(
-            rimHighlight = c.content.copy(alpha = 0.05f),
-            rimShade = c.content.copy(alpha = 0.045f),
-            // The round toolbar buttons: 20 levels under the disc, falling to 0 within 16 px.
-            outerGlow = Color.White.copy(alpha = if (c.isDark) 0.078f else 0.25f),
-            outerGlowOffset = 3.dp,
-            outerGlowRadius = 1.83.dp,
+            rimHighlight = Color.Transparent,
+            rimShade = Color.Transparent,
+            rimWidth = 0.dp,
+            outerGlow = Color.Transparent,
         )
     }
 
-    /** Popup menus: a brighter rim, strongest at the bottom edge, and no light along the inner edge. */
+    /** Popup menus: clean borderless frosted glass panel. */
     @Composable
     fun popup(): GlassStyle {
         val c = IrisTheme.colors
         return GlassStyle(
             material = GlassMaterials.popup(c.isDark),
             fallbackBackdrop = c.background,
-            rimHighlight = Color.White.copy(alpha = if (c.isDark) 0.24f else 0.5f),
-            rimShade = Color.White.copy(alpha = if (c.isDark) 0.31f else 0.5f),
-            rimWidth = 1.dp,
-            // Measured on the Clock menu over a black page: about 5 levels of light along the top and the sides that
-            // fades out over ~13 dp, plus another 6 levels along the bottom edge that reach ~17 dp inwards.
-            edgeGlowTop = Color.White.copy(alpha = 0.042f),
-            edgeGlowBottom = Color.White.copy(alpha = 0.052f),
-            edgeGlowRadius = 8.dp,
-            bottomGlow = Color.White.copy(alpha = 0.058f),
-            bottomGlowRadius = 12.dp,
+            rimHighlight = Color.Transparent,
+            rimShade = Color.Transparent,
+            rimWidth = 0.dp,
+            edgeGlowTop = Color.Transparent,
+            edgeGlowBottom = Color.Transparent,
+            bottomGlow = Color.Transparent,
+            outerGlow = Color.Transparent,
         )
     }
 
     /** Dialog panel (strong blur, translucent colour layers). */
     @Composable
-    fun dialog(): GlassStyle = surface(GlassMaterials.dialog(IrisTheme.colors.isDark)).copy(outerGlow = Color.Transparent)
+    fun dialog(): GlassStyle = surface(GlassMaterials.dialog(IrisTheme.colors.isDark)).copy(outerGlow = Color.Transparent, rimWidth = 0.dp)
 
-    /** Bottom sheet panel: the strongest blur of the system. Light along the top edge as measured on the Clock sheet. */
+    /** Bottom sheet panel: the strongest blur of the system, borderless. */
     @Composable
     fun bottomSheet(): GlassStyle {
         val c = IrisTheme.colors
         return GlassStyle(
             material = GlassMaterials.bottomSheet(c.isDark),
             fallbackBackdrop = c.background,
-            rimHighlight = Color.White.copy(alpha = if (c.isDark) 0.11f else 0.3f),
+            rimHighlight = Color.Transparent,
             rimShade = Color.Transparent,
-            rimWidth = 0.7.dp,
-            edgeGlowTop = Color.White.copy(alpha = 0.047f),
-            edgeGlowBottom = Color.White.copy(alpha = 0.047f),
-            edgeGlowRadius = 8.dp,
+            rimWidth = 0.dp,
+            edgeGlowTop = Color.Transparent,
+            edgeGlowBottom = Color.Transparent,
+            bottomGlow = Color.Transparent,
+            outerGlow = Color.Transparent,
         )
     }
 

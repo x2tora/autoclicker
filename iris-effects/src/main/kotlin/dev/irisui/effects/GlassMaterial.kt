@@ -191,14 +191,14 @@ object GlassMaterials {
     fun dialog(dark: Boolean) = if (dark) {
         GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0x8C777777), BlendMode.SrcOver), GlassLayer(c(0xB2292929), BlendMode.Overlay)), sampleOutside = true)
     } else {
-        GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0xDC909090), BlendMode.SrcOver), GlassLayer(c(0x509F9F9F), BlendMode.ColorDodge)), sampleOutside = true)
+        GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0xF5FFFFFF), BlendMode.SrcOver)), sampleOutside = true)
     }
 
     /** Bottom sheet (system blur radius 400, the strongest blur in the system). */
     fun bottomSheet(dark: Boolean) = if (dark) {
         GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xA4515151), BlendMode.SrcOver), GlassLayer(c(0xB30F0F0F), BlendMode.Overlay)), sampleOutside = true)
     } else {
-        GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xDCC8C8C8), BlendMode.SrcOver), GlassLayer(c(0x376E6E6E), BlendMode.ColorDodge)), sampleOutside = true)
+        GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xF2FFFFFF), BlendMode.SrcOver)), sampleOutside = true)
     }
 }
 

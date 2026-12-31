@@ -214,7 +214,7 @@ fun RunHistoryScreen(
                             onClick = onExportCsv,
                         )
                     }
-                    IrisTicketDivider(color = surfaces.hairlineStrong)
+                    IrisTicketDivider(color = colors.content.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -286,6 +286,7 @@ fun RunHistoryScreen(
                     onQueryChange = { searchQuery = it },
                     placeholder = stringResource(R.string.history_search_placeholder),
                     cancelText = stringResource(R.string.action_cancel),
+                    clearContentDescription = stringResource(R.string.action_clear),
                 )
             }
         }
@@ -319,8 +320,9 @@ fun RunHistoryScreen(
                             ?: selectedMonthFilter?.let { stringResource(R.string.history_month_label, it.year, it.month) }
                             ?: ""
                         IrisChip(
-                            text = "✕ $label",
+                            text = label,
                             selected = true,
+                            trailingIcon = SolarIcons.Close,
                             onClick = {
                                 selectedDateKey = null
                                 selectedMonthFilter = null
@@ -737,7 +739,6 @@ private fun SummaryMetricChip(
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = IrisDesign.shapes.sm,
         containerColor = surfaces.surfaceElevated,
-        borderWidth = 0.5.dp,
         contentPadding = PaddingValues(horizontal = IrisDesign.spacing.sm, vertical = IrisDesign.spacing.xs),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

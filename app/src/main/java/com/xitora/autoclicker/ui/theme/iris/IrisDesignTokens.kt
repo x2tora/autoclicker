@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.xitora.autoclicker.model.ClickMode
+import com.xitora.autoclicker.model.ScenarioStepType
+import com.xitora.autoclicker.model.ScrollDirection
 import dev.irisui.core.IrisColors
 import dev.irisui.core.IrisTypography
 import dev.irisui.core.SmoothPillShape
@@ -74,12 +76,12 @@ data class IrisSurfacePalette(
 internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = false): IrisSurfacePalette {
     val isDark = iris.isDark
     val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
-    val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE68A00)
+    val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFB45309)
     val actionStart = if (isDark) Color(0xFF20B263) else Color(0xFF1A9853)
-    val actionWarning = if (isDark) Color(0xFFE58A00) else Color(0xFFD47A00)
+    val actionWarning = if (isDark) Color(0xFFE58A00) else Color(0xFFB45309)
     val modeSingle = iris.accent
-    val modeMulti = if (isDark) Color(0xFFFF9F0A) else Color(0xFFE07C00)
-    val modeScenario = if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
+    val modeMulti = if (isDark) Color(0xFFFF9F0A) else Color(0xFFB45309)
+    val modeScenario = if (isDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
     val softAlpha = if (isDark) 0.18f else 0.10f
     return IrisSurfacePalette(
         isDark = isDark,
@@ -125,9 +127,9 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = fal
             else -> Color(0xFF131120)
         },
         shadowAmbient = when {
-            !isDark -> Color(0x140F172A)
-            amoledBlack -> Color(0x66000000)
-            else -> Color(0x52000000)
+            !isDark -> Color(0x16000000)
+            amoledBlack -> Color(0x5C000000)
+            else -> Color(0x4D000000)
         },
         shimmerBase = when {
             !isDark -> Color(0xFFEAE7F5)
@@ -179,6 +181,34 @@ fun ClickMode.localizedTitle(): String = stringResource(titleRes())
 @Composable
 @ReadOnlyComposable
 fun ClickMode.localizedDescription(): String = stringResource(descriptionRes())
+
+/** Localized label for [ScenarioStepType] so UI never mixes Korean/English strings. */
+fun ScenarioStepType.titleRes(): Int = when (this) {
+    ScenarioStepType.REPEAT_UNTIL_DETECT -> R.string.scenario_type_repeat_until_detect
+    ScenarioStepType.SINGLE_TAP -> R.string.scenario_type_single_tap
+    ScenarioStepType.SCROLL -> R.string.scenario_type_scroll
+    ScenarioStepType.WAIT_FOR_IMAGE -> R.string.scenario_type_wait_for_image
+    ScenarioStepType.TAP_DETECTED_IMAGE -> R.string.scenario_type_tap_detected_image
+    ScenarioStepType.LONG_PRESS -> R.string.scenario_type_long_press
+    ScenarioStepType.DELAY_RANDOM -> R.string.scenario_type_delay_random
+    ScenarioStepType.COLOR_MATCH -> R.string.scenario_type_color_match
+}
+
+@Composable
+@ReadOnlyComposable
+fun ScenarioStepType.localizedLabel(): String = stringResource(titleRes())
+
+/** Localized short label for [ScrollDirection] chips. */
+fun ScrollDirection.labelRes(): Int = when (this) {
+    ScrollDirection.DOWN -> R.string.scenario_scroll_dir_down
+    ScrollDirection.UP -> R.string.scenario_scroll_dir_up
+    ScrollDirection.LEFT -> R.string.scenario_scroll_dir_left
+    ScrollDirection.RIGHT -> R.string.scenario_scroll_dir_right
+}
+
+@Composable
+@ReadOnlyComposable
+fun ScrollDirection.localizedLabel(): String = stringResource(labelRes())
 
 /** Korean display titles kept in UI layer so serializable domain models remain untouched. */
 fun ClickMode.uiTitle(): String = when (this) {

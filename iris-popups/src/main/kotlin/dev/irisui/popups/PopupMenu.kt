@@ -430,7 +430,6 @@ private fun MenuPanel(
                 ),
             )
             .clip(shape)
-            .menuEdgeLight(shape, colors.isDark)
             // A wide soft light under the finger.
             .touchGlow(strength = 0.11f, radius = 180.dp)
             .widthIn(min = 196.dp, max = 256.dp)

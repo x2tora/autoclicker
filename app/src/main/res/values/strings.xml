@@ -35,6 +35,7 @@
     <string name="action_search">검색</string>
     <string name="action_settings">설정</string>
     <string name="action_cancel">취소</string>
+    <string name="action_clear">지우기</string>
     <string name="action_close">닫기</string>
     <string name="action_delete">삭제</string>
     <string name="action_restore">복원</string>
@@ -322,6 +323,18 @@
     <string name="scenario_scroll_duration">소요 시간 (ms)</string>
     <string name="scenario_step_saved">단계를 저장했습니다.</string>
     <string name="scenario_step_edit_hint">탭하여 상세 편집</string>
+    <string name="scenario_type_repeat_until_detect">반복 터치 + 이미지 감지</string>
+    <string name="scenario_type_single_tap">지정 위치 1회 클릭</string>
+    <string name="scenario_type_scroll">지정 위치 스크롤</string>
+    <string name="scenario_type_wait_for_image">이미지 대기 (클릭 없음)</string>
+    <string name="scenario_type_tap_detected_image">감지된 이미지 위치 클릭</string>
+    <string name="scenario_type_long_press">길게 누르기 (롱프레스)</string>
+    <string name="scenario_type_delay_random">랜덤 시간 대기</string>
+    <string name="scenario_type_color_match">픽셀 색상 감지 대기</string>
+    <string name="scenario_scroll_dir_down">아래로</string>
+    <string name="scenario_scroll_dir_up">위로</string>
+    <string name="scenario_scroll_dir_left">왼쪽으로</string>
+    <string name="scenario_scroll_dir_right">오른쪽으로</string>
 
     <!-- Run History -->
     <string name="history_hero_total_clicks">누적 실행 클릭 수</string>
@@ -395,6 +408,8 @@
     <string name="onboarding_quick_single_name">빠른 단일 클릭</string>
     <string name="onboarding_quick_multi_name">빠른 다중 클릭</string>
     <string name="onboarding_quick_scenario_name">빠른 시나리오</string>
+    <string name="onboarding_quick_multi_note">2개 위치</string>
+    <string name="onboarding_quick_scenario_note">단계별 워크플로</string>
     <string name="onboarding_quick_cta">생성하고 시작</string>
     <string name="onboarding_created_toast">\'%1$s\' 프리셋을 생성했습니다.</string>
     <string name="onboarding_reopen">온보딩 가이드 다시 보기</string>

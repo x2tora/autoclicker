@@ -2,7 +2,6 @@ package com.xitora.autoclicker.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -170,7 +169,6 @@ fun AppUpdateDialog(
                                     .heightIn(max = 240.dp)
                                     .clip(notesShape)
                                     .background(surfaces.surfaceElevated)
-                                    .border(0.5.dp, surfaces.hairline, notesShape)
                                     .verticalScroll(rememberScrollState())
                                     .padding(spacing.sm),
                             ) {

@@ -3,7 +3,6 @@ package com.xitora.autoclicker.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,7 +56,6 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalColorOSHaptics
-import dev.irisui.effects.persistentGlow
 import dev.irisui.effects.softShadow
 import dev.irisui.effects.touchGlow
 import dev.irisui.navigation.IrisBackButton
@@ -233,22 +230,13 @@ fun TouchTestScreen(
                         }
                     }
 
-                    val padAmbient = when {
-                        tapCount > 0 -> Modifier.persistentGlow(
-                            color = surfaces.actionStart,
-                            spread = 14.dp,
-                            offsetY = 4.dp,
-                            alpha = if (surfaces.isDark) 0.22f else 0.14f,
-                        )
-                        !surfaces.isDark -> Modifier.softShadow(
-                            shape = padShape,
-                            blur = 14.dp,
-                            color = surfaces.shadowAmbient,
-                            offsetY = 4.dp,
-                            cutOut = false,
-                        )
-                        else -> Modifier
-                    }
+                    val padAmbient = Modifier.softShadow(
+                        shape = padShape,
+                        blur = 14.dp,
+                        color = surfaces.shadowAmbient,
+                        offsetY = 4.dp,
+                        cutOut = false,
+                    )
 
                     Box(
                         modifier = Modifier
@@ -257,11 +245,6 @@ fun TouchTestScreen(
                             .then(padAmbient)
                             .clip(padShape)
                             .background(surfaces.surfaceBase)
-                            .border(
-                                width = 0.75.dp,
-                                brush = Brush.verticalGradient(listOf(surfaces.heroRimTop, surfaces.heroRimBottom)),
-                                shape = padShape,
-                            )
                             .touchGlow(strength = 0.22f, radius = 140.dp)
                             .onGloballyPositioned { coords ->
                                 padOriginInWindow = coords.positionInWindow()

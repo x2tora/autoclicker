@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,7 +26,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.IrisHaptic
@@ -47,6 +50,7 @@ fun IrisChip(
     modifier: Modifier = Modifier,
     badge: Boolean = false,
     enabled: Boolean = true,
+    trailingIcon: ImageVector? = null,
 ) {
     val colors = IrisTheme.colors
     val tint = if (colors.isDark) Color.White else Color.Black
@@ -74,10 +78,18 @@ fun IrisChip(
                 .clip(IrisTheme.shapes.pill)
                 .background(fill)
                 .irisClickable(onClick, enabled, haptic = IrisHaptic.Selection)
-                .padding(horizontal = 12.dp),
+                .padding(start = 12.dp, end = if (trailingIcon != null) 8.dp else 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            IrisText(text, style = IrisTheme.typography.chip, color = label, maxLines = 1)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                IrisText(text, style = IrisTheme.typography.chip, color = label, maxLines = 1)
+                if (trailingIcon != null) {
+                    IrisIcon(trailingIcon, null, tint = label, size = 14.dp)
+                }
+            }
         }
         if (badge) {
             Box(

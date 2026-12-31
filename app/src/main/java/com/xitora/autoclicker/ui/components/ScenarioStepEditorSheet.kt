@@ -54,6 +54,7 @@ import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
+import com.xitora.autoclicker.ui.theme.iris.localizedLabel
 import dev.irisui.buttons.IconButtonStyle
 import dev.irisui.buttons.IrisIconButton
 import dev.irisui.buttons.IrisPrimaryButton
@@ -219,7 +220,7 @@ private fun ScenarioStepEditorSheetBody(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             IrisText(
-                text = "#${step.order} ${step.type.label}",
+                text = "#${step.order} ${step.type.localizedLabel()}",
                 style = IrisDesign.type.titleLarge,
             )
             IrisText(
@@ -499,7 +500,7 @@ private fun ScenarioStepEditorSheetBody(
                     ScrollDirection.entries.forEach { dir ->
                         item {
                             IrisChip(
-                                text = "${dir.arrowSymbol} ${dir.name}",
+                                text = "${dir.arrowSymbol} ${dir.localizedLabel()}",
                                 selected = scrollDirection == dir,
                                 onClick = { scrollDirection = dir },
                             )

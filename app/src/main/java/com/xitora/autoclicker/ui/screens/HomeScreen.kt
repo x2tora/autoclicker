@@ -10,12 +10,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,6 +59,7 @@ import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.model.ClickPreset
 import com.xitora.autoclicker.model.ExecutionRunRecord
 import com.xitora.autoclicker.model.OverlayRuntimeState
+import com.xitora.autoclicker.ui.components.IrisCodeCopyPill
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
@@ -268,6 +269,8 @@ fun HomeScreen(
                             query = searchQuery,
                             onQueryChange = onSearchQueryChange,
                             placeholder = stringResource(R.string.home_search_placeholder),
+                            cancelText = stringResource(R.string.action_cancel),
+                            clearContentDescription = stringResource(R.string.action_clear),
                         )
                     }
                 }
@@ -778,7 +781,6 @@ private fun UrgentBriefingCard(
                         .animateContentSize(motion.smoothIntSize),
                     containerColor = if (runtime.isClicking) surfaces.actionStartSoft else surfaces.surfaceBase,
                     glowColor = if (runtime.isClicking) surfaces.actionStart else null,
-                    borderColor = if (runtime.isClicking) surfaces.actionStart.copy(alpha = 0.45f) else null,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -873,7 +875,6 @@ private fun UrgentBriefingCard(
             "attention" -> {
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    borderColor = surfaces.actionWarning.copy(alpha = 0.4f),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -988,6 +989,7 @@ fun modeSoftColor(mode: ClickMode): Color {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MacroPresetSwipeCard(
     preset: ClickPreset,
@@ -1074,13 +1076,6 @@ private fun MacroPresetSwipeCard(
             }
         }
 
-        val borderMod = when {
-            isSelected -> Modifier.border(1.5.dp, colors.accent, cardShape)
-            isRunning -> Modifier.border(1.2.dp, surfaces.actionStart.copy(alpha = 0.55f), cardShape)
-            issueText != null -> Modifier.border(1.dp, surfaces.actionWarning.copy(alpha = 0.4f), cardShape)
-            else -> Modifier.border(0.5.dp, surfaces.hairline, cardShape)
-        }
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1095,7 +1090,6 @@ private fun MacroPresetSwipeCard(
                 )
                 .clip(cardShape)
                 .background(if (isSelected) semantic.accentSoft else surfaces.surfaceBase, cardShape)
-                .then(borderMod)
                 .then(
                     if (!isMultiSelectActive) {
                         Modifier.pointerInput(preset.id, preset.isPinned) {
@@ -1164,35 +1158,21 @@ private fun MacroPresetSwipeCard(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
-                    IrisText(
-                        text = preset.shortCode.ifBlank { ReportCalculator.generateShortCode(preset.id, preset.mode) },
-                        style = IrisDesign.type.numericCaption,
-                        color = colors.contentTertiary,
-                        maxLines = 1,
-                    )
+                    val shortCode = preset.shortCode.ifBlank { ReportCalculator.generateShortCode(preset.id, preset.mode) }
                     if (!isMultiSelectActive) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .irisPressable(
-                                    onClick = onCopyCode,
-                                    shape = IrisDesign.shapes.xs,
-                                    pressedScale = 0.92f,
-                                    haptic = IrisHaptic.Tap,
-                                    lightweight = true,
-                                )
-                                .clip(IrisDesign.shapes.xs),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            IrisIcon(
-                                imageVector = SolarIcons.Copy,
-                                contentDescription = stringResource(R.string.action_copy_code),
-                                tint = colors.contentTertiary,
-                                size = 14.dp,
-                            )
-                        }
+                        IrisCodeCopyPill(
+                            code = shortCode,
+                            onClick = onCopyCode,
+                        )
+                    } else {
+                        IrisText(
+                            text = shortCode,
+                            style = IrisDesign.type.numericCaption,
+                            color = colors.contentTertiary,
+                            maxLines = 1,
+                        )
                     }
                     IrisText(
                         text = "· ${intervalMs}ms",
@@ -1210,9 +1190,9 @@ private fun MacroPresetSwipeCard(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     when {
                         isRunning -> IrisStatusPill(

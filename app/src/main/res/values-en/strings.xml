@@ -35,6 +35,7 @@
     <string name="action_search">Search</string>
     <string name="action_settings">Settings</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
     <string name="action_close">Close</string>
     <string name="action_delete">Delete</string>
     <string name="action_restore">Restore</string>
@@ -322,6 +323,18 @@
     <string name="scenario_scroll_duration">Duration (ms)</string>
     <string name="scenario_step_saved">Step saved.</string>
     <string name="scenario_step_edit_hint">Tap to edit details</string>
+    <string name="scenario_type_repeat_until_detect">Repeat tap + image detect</string>
+    <string name="scenario_type_single_tap">Single tap at point</string>
+    <string name="scenario_type_scroll">Scroll at point</string>
+    <string name="scenario_type_wait_for_image">Wait for image (no tap)</string>
+    <string name="scenario_type_tap_detected_image">Tap detected image</string>
+    <string name="scenario_type_long_press">Long press</string>
+    <string name="scenario_type_delay_random">Random delay</string>
+    <string name="scenario_type_color_match">Wait for pixel color</string>
+    <string name="scenario_scroll_dir_down">Down</string>
+    <string name="scenario_scroll_dir_up">Up</string>
+    <string name="scenario_scroll_dir_left">Left</string>
+    <string name="scenario_scroll_dir_right">Right</string>
 
     <!-- Run History -->
     <string name="history_hero_total_clicks">Total Recorded Clicks</string>
@@ -395,6 +408,8 @@
     <string name="onboarding_quick_single_name">Quick Single Tap</string>
     <string name="onboarding_quick_multi_name">Quick Multi Tap</string>
     <string name="onboarding_quick_scenario_name">Quick Scenario</string>
+    <string name="onboarding_quick_multi_note">2 points</string>
+    <string name="onboarding_quick_scenario_note">Step workflow</string>
     <string name="onboarding_quick_cta">Create &amp; Start</string>
     <string name="onboarding_created_toast">Created \'%1$s\'.</string>
     <string name="onboarding_reopen">View Welcome Guide</string>

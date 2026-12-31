@@ -151,8 +151,8 @@ fun IrisScaffold(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            floatingActionButton?.invoke()
-                            bottomBar?.invoke()
+                            floatingActionButton.invoke()
+                            bottomBar.invoke()
                         }
                     } else {
                         Row(

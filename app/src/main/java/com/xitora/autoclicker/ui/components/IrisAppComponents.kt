@@ -35,13 +35,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.xitora.autoclicker.R
+import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
+import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.tabular
 import dev.irisui.buttons.IrisSecondaryButton
 import dev.irisui.content.IrisIconTile
@@ -50,7 +57,6 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
 import dev.irisui.effects.IrisHaptic
-import dev.irisui.effects.buttonRim
 import dev.irisui.effects.glass
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.softShadow
@@ -98,7 +104,50 @@ fun IrisStatusPill(
 }
 
 /**
- * Compact 38 dp pill button styled with Iris motion, rim highlight, and touch glow.
+ * Compact clickable short-code pill (`SG-1024 [copy]`) keeping card metadata rows tight.
+ */
+@Composable
+fun IrisCodeCopyPill(
+    code: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = IrisTheme.colors
+    val shape = IrisDesign.shapes.pill
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 26.dp)
+            .irisPressable(
+                onClick = onClick,
+                shape = shape,
+                pressedScale = 0.94f,
+                haptic = IrisHaptic.Tap,
+                lightweight = true,
+            )
+            .clip(shape)
+            .background(IrisDesign.surfaces.surfaceElevated)
+            .semantics(mergeDescendants = true) { role = Role.Button }
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IrisText(
+            text = code,
+            style = IrisDesign.type.numericCaption,
+            color = colors.contentSecondary,
+            maxLines = 1,
+        )
+        IrisIcon(
+            imageVector = SolarIcons.Copy,
+            contentDescription = stringResource(R.string.action_copy_code),
+            tint = colors.contentTertiary,
+            size = 12.dp,
+        )
+    }
+}
+
+/**
+ * Compact 38 dp pill button styled with Iris motion and touch glow.
  * Reserved for tight 2-column mode tiles, 3-up action rows, and trailing list row actions
  * where standard 50 dp `IrisPrimaryButton` / `IrisSecondaryButton` padding would wrap text.
  */
@@ -116,11 +165,6 @@ fun IrisCompactButton(
     val shape = IrisDesign.shapes.pill
     val spacing = IrisDesign.spacing
     val onAccent = IrisTheme.colors.onAccent
-    val rimStrength = when {
-        isPrimary -> 0.30f
-        IrisTheme.colors.isDark -> 0.14f
-        else -> 0.72f
-    }
     val glowStrength = if (isPrimary) 0.26f else 0.14f
 
     val bgModifier = if (isPrimary) {
@@ -140,7 +184,6 @@ fun IrisCompactButton(
             .touchMotion(enabled = enabled, shape = shape, highlightAlpha = 0f)
             .clip(shape)
             .then(bgModifier)
-            .buttonRim(shape, rimStrength)
             .touchGlow(strength = glowStrength, enabled = enabled)
             .irisClickable(onClick, enabled = enabled, haptic = IrisHaptic.Tap)
             .padding(horizontal = spacing.sm, vertical = spacing.xs),

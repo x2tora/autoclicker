@@ -211,16 +211,7 @@ fun IrisBottomSheet(
                                 .fillMaxWidth()
                                 .then(if (fullHeight) Modifier.fillMaxHeight() else Modifier)
                                 .graphicsLayer {}
-                                .clip(cardShape)
-                                .drawWithCache {
-                                    val outline = cardShape.createOutline(size, layoutDirection, this)
-                                    val rimBrush = Brush.verticalGradient(listOf(topRim, bottomRim))
-                                    val stroke = Stroke(width = 0.75.dp.toPx())
-                                    onDrawWithContent {
-                                        drawContent()
-                                        drawOutline(outline, brush = rimBrush, style = stroke)
-                                    }
-                                },
+                                .clip(cardShape),
                         ) {
                             if (showHandle) {
                                 Box(

@@ -3,15 +3,16 @@ package com.xitora.autoclicker.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,7 @@ import com.xitora.autoclicker.model.OverlayRuntimeState
 import com.xitora.autoclicker.model.RepeatMode
 import com.xitora.autoclicker.model.ScenarioStep
 import com.xitora.autoclicker.model.ScenarioStepType
+import com.xitora.autoclicker.ui.components.IrisCodeCopyPill
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisStatusPill
 import com.xitora.autoclicker.ui.components.ScenarioStepEditorSheet
@@ -67,6 +69,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
+import com.xitora.autoclicker.ui.theme.iris.localizedLabel
 import com.xitora.autoclicker.ui.theme.iris.uiTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IconButtonStyle
@@ -336,7 +339,6 @@ fun MacroDetailScreen(
                         shape = ticketShape,
                         contentPadding = PaddingValues(0.dp),
                         glowColor = if (isHeroRunning) surfaces.actionStart else null,
-                        borderColor = if (isHeroRunning) surfaces.actionStart.copy(alpha = 0.45f) else null,
                     ) {
                         Column(
                             modifier = Modifier
@@ -368,36 +370,10 @@ fun MacroDetailScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
-                                        ) {
-                                            IrisText(
-                                                text = effectiveCode,
-                                                style = IrisDesign.type.numericCaption,
-                                                color = colors.contentTertiary,
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .irisPressable(
-                                                        onClick = { actions.copyCodeText(effectiveCode) },
-                                                        shape = IrisDesign.shapes.xs,
-                                                        pressedScale = 0.92f,
-                                                        haptic = IrisHaptic.Tap,
-                                                        lightweight = true,
-                                                    )
-                                                    .clip(IrisDesign.shapes.xs),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                IrisIcon(
-                                                    imageVector = SolarIcons.Copy,
-                                                    contentDescription = "코드 복사",
-                                                    tint = colors.contentTertiary,
-                                                    size = 14.dp,
-                                                )
-                                            }
-                                        }
+                                        IrisCodeCopyPill(
+                                            code = effectiveCode,
+                                            onClick = { actions.copyCodeText(effectiveCode) },
+                                        )
                                     }
                                 }
                                 IrisStatusPill(
@@ -436,7 +412,7 @@ fun MacroDetailScreen(
                         }
 
                         // Perforated boarding-pass dashed line aligned with semicircular edge cutouts
-                        IrisTicketDivider(color = surfaces.hairlineStrong)
+                        IrisTicketDivider(color = colors.content.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
 
                         Column(
                             modifier = Modifier.padding(spacing.md),
@@ -497,7 +473,6 @@ fun MacroDetailScreen(
                         IrisContainerCard(
                             modifier = Modifier.fillMaxWidth(),
                             containerColor = semantic.warningSoft,
-                            borderColor = semantic.warning.copy(alpha = 0.35f),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -543,7 +518,7 @@ fun MacroDetailScreen(
                         Spacer(Modifier.height(spacing.md))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Top,
                         ) {
                             stages.forEachIndexed { idx, st ->
                                 val isSelected = selectedStageIdx == idx
@@ -561,7 +536,7 @@ fun MacroDetailScreen(
                                             lightweight = true,
                                         )
                                         .clip(IrisDesign.shapes.xs)
-                                        .padding(vertical = spacing.xxs),
+                                        .padding(bottom = spacing.xxs),
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -573,15 +548,6 @@ fun MacroDetailScreen(
                                                     st.ok -> semantic.successSoft
                                                     else -> semantic.warningSoft
                                                 },
-                                            )
-                                            .border(
-                                                width = if (isSelected) 2.dp else 1.dp,
-                                                color = when {
-                                                    isSelected -> colors.accent
-                                                    st.ok -> semantic.success.copy(alpha = 0.5f)
-                                                    else -> semantic.warning.copy(alpha = 0.5f)
-                                                },
-                                                shape = IrisDesign.shapes.pill,
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -609,6 +575,7 @@ fun MacroDetailScreen(
                                 if (idx < stages.lastIndex) {
                                     Box(
                                         modifier = Modifier
+                                            .padding(top = 13.dp)
                                             .width(12.dp)
                                             .height(2.dp)
                                             .background(if (st.ok) semantic.success.copy(alpha = 0.4f) else surfaces.dividerSoft),
@@ -707,7 +674,7 @@ fun MacroDetailScreen(
                     )
                 }
                 itemsIndexed(effectiveTargets, key = { _, pt -> pt.id }) { idx, pt ->
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
                         TimelineRowCard(
                             leftLabel = "#${pt.order}",
                             leftSub = "${pt.xPx.toInt()},${pt.yPx.toInt()}",
@@ -776,8 +743,9 @@ fun MacroDetailScreen(
                             if (step.onMatchJumpOrder != null) add("성공→#${step.onMatchJumpOrder}")
                             if (step.onTimeoutJumpOrder != null) add("초과→#${step.onTimeoutJumpOrder}")
                         }
+                        val localizedTypeLabel = step.type.localizedLabel()
                         val metaLine = buildString {
-                            append("${step.type.label} · (${step.xPx.toInt()}, ${step.yPx.toInt()})")
+                            append("$localizedTypeLabel · (${step.xPx.toInt()}, ${step.yPx.toInt()})")
                             if (stepTags.isNotEmpty()) {
                                 append(" · ")
                                 append(stepTags.joinToString(" · "))
@@ -786,7 +754,7 @@ fun MacroDetailScreen(
                                 append(stringResource(R.string.scenario_step_edit_hint))
                             }
                         }
-                        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        Box(Modifier.padding(horizontal = 16.dp)) {
                             TimelineRowCard(
                                 leftLabel = step.badgeText(),
                                 leftSub = if (step.type == ScenarioStepType.DELAY_RANDOM) "${step.delayMinMs}ms" else "${step.postDelayMs}ms",
@@ -864,7 +832,7 @@ fun MacroDetailScreen(
                 }
             } else {
                 itemsIndexed(relatedRuns, key = { _, run -> run.id }) { idx, run ->
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
                         TimelineRowCard(
                             leftLabel = ReportCalculator.formatTime(run.startedAtMs).take(5),
                             leftSub = run.dateKey.takeLast(5),
@@ -972,8 +940,9 @@ fun MacroDetailScreen(
             IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
                 ScenarioStepType.entries.forEach { stepType ->
                     item {
+                        val stepTypeLabel = stepType.localizedLabel()
                         IrisListItem(
-                            headline = stepType.label,
+                            headline = stepTypeLabel,
                             showChevron = true,
                             onClick = {
                                 if (preset != null) {
@@ -994,7 +963,7 @@ fun MacroDetailScreen(
                                     onAddScenarioStep(stepType)
                                 }
                                 showAddStepSheet = false
-                                onFeedback("'${stepType.label}' 단계를 추가했습니다.")
+                                onFeedback("'$stepTypeLabel' 단계를 추가했습니다.")
                             },
                         )
                     }
@@ -1072,7 +1041,9 @@ private fun TimelineRowCard(
     val surfaces = IrisDesign.surfaces
     val spacing = IrisDesign.spacing
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.Top,
     ) {
         Column(
@@ -1095,6 +1066,7 @@ private fun TimelineRowCard(
         Column(
             modifier = Modifier
                 .width(24.dp)
+                .fillMaxHeight()
                 .padding(top = spacing.xxs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1108,13 +1080,15 @@ private fun TimelineRowCard(
                 Box(
                     modifier = Modifier
                         .width(2.dp)
-                        .height(48.dp)
+                        .weight(1f)
                         .background(surfaces.dividerSoft),
                 )
             }
         }
         IrisContainerCard(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = 8.dp),
             contentPadding = PaddingValues(horizontal = spacing.sm, vertical = spacing.sm),
             onClick = onClick,
         ) {

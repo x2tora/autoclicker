@@ -234,17 +234,7 @@ private fun searchSurface(shape: Shape, glass: Boolean): Modifier {
         // The search bar material is the top bar colour layers without any blur.
         Modifier.glass(shape, GlassDefaults.searchBar())
     } else {
-        Modifier
-            .background(colors.field, shape)
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    0f to colors.content.copy(alpha = 0.15f),
-                    0.5f to colors.content.copy(alpha = 0f),
-                    1f to colors.content.copy(alpha = 0.11f),
-                ),
-                shape,
-            )
+        Modifier.background(colors.field, shape)
     }
 }
 

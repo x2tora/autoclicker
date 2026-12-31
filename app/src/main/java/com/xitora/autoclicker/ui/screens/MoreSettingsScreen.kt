@@ -228,7 +228,11 @@ fun MoreSettingsScreen(
     @Composable
     fun themeAndDisplaySection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_theme), topPadding = spacing.sm)
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_theme),
+                topPadding = spacing.sm,
+                horizontalPadding = spacing.md,
+            )
             IrisHeroCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     IrisText(text = stringResource(R.string.settings_theme_mode), style = IrisDesign.type.headline)
@@ -295,7 +299,11 @@ fun MoreSettingsScreen(
     @Composable
     fun overlayDisplaySection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_overlay), topPadding = spacing.sm)
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_overlay),
+                topPadding = spacing.sm,
+                horizontalPadding = spacing.md,
+            )
             var targetSizeDraft by remember(settings.targetSizeDp) { mutableIntStateOf(settings.targetSizeDp) }
             var targetOpacityDraft by remember(settings.targetOpacityPercent) { mutableIntStateOf(settings.targetOpacityPercent) }
             IrisHairlineGroup {
@@ -384,7 +392,10 @@ fun MoreSettingsScreen(
     @Composable
     fun safetySection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_safety))
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_safety),
+                horizontalPadding = spacing.md,
+            )
             IrisHairlineGroup {
                 item {
                     IrisListItem(
@@ -477,7 +488,10 @@ fun MoreSettingsScreen(
     @Composable
     fun dataAndSafSection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_auto_backup))
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_auto_backup),
+                horizontalPadding = spacing.md,
+            )
             IrisHairlineGroup(dividerStart = 56.dp) {
                 item {
                     val lastLabel = if (settings.lastAutoBackupMillis > 0L) {
@@ -570,7 +584,10 @@ fun MoreSettingsScreen(
                 }
             }
 
-            IrisSectionHeader(stringResource(R.string.settings_section_data))
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_data),
+                horizontalPadding = spacing.md,
+            )
             IrisHairlineGroup(dividerStart = 56.dp) {
                 item {
                     IrisListItem(
@@ -631,7 +648,10 @@ fun MoreSettingsScreen(
     @Composable
     fun snapshotsSection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_snapshots))
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_snapshots),
+                horizontalPadding = spacing.md,
+            )
             IrisHairlineGroup {
                 if (snapshots.isEmpty()) {
                     item {
@@ -673,7 +693,10 @@ fun MoreSettingsScreen(
     @Composable
     fun aboutSection(modifier: Modifier = Modifier) {
         Column(modifier = modifier) {
-            IrisSectionHeader(stringResource(R.string.settings_section_about))
+            IrisSectionHeader(
+                stringResource(R.string.settings_section_about),
+                horizontalPadding = spacing.md,
+            )
             IrisHairlineGroup {
                 item {
                     IrisListItem(

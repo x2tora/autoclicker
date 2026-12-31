@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon.png" alt="오토 클리커" width="88" height="88" />
 
-  <h1>AutoClicker v5.2.0</h1>
+  <h1>AutoClicker v6.0.0</h1>
   <p>ColorOS 17 스타일 Iris UI Kit(Liquid Glass)과 3슬롯 인박스·보딩패스 상세·월별 리포트 UI 구조, SQLite 로컬 DB 백업을 결합한 안드로이드 오토 클리커</p>
 
   <p>
@@ -22,7 +22,7 @@
 
 ---
 
-## 주요 기능 (v5.2.0)
+## 주요 기능 (v6.0.0)
 
 | 기능 | 설명 |
 | --- | --- |
@@ -47,10 +47,10 @@
 
 | ABI | 파일 | 권장 대상 |
 | --- | --- | --- |
-| `arm64-v8a` | `autoclicker-v5.2.0-arm64-v8a.apk` | 최신 64비트 안드로이드 스마트폰 **(추천)** |
-| `armeabi-v7a` | `autoclicker-v5.2.0-armeabi-v7a.apk` | 구형 32비트 기기 |
-| `x86` / `x86_64` | `autoclicker-v5.2.0-x86.apk` / `autoclicker-v5.2.0-x86_64.apk` | 에뮬레이터 / 태블릿 |
-| `universal` | `autoclicker-v5.2.0-universal.apk` | 통합 설치본 |
+| `arm64-v8a` | `autoclicker-v6.0.0-arm64-v8a.apk` | 최신 64비트 안드로이드 스마트폰 **(추천)** |
+| `armeabi-v7a` | `autoclicker-v6.0.0-armeabi-v7a.apk` | 구형 32비트 기기 |
+| `x86` / `x86_64` | `autoclicker-v6.0.0-x86.apk` / `autoclicker-v6.0.0-x86_64.apk` | 에뮬레이터 / 태블릿 |
+| `universal` | `autoclicker-v6.0.0-universal.apk` | 통합 설치본 |
 
 ## 오픈소스 &amp; 라이선스 고지
 

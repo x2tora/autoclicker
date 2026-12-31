@@ -303,25 +303,7 @@ private fun DockedCradleNavBar(
                     color = shadowColor,
                     offsetY = (-4).dp,
                 )
-                .glass(barShape, dockedGlassStyle, backdrop)
-                .drawWithCache {
-                    val topPath = buildDockedCradleTopPath(
-                        widthPx = size.width,
-                        density = this,
-                        fabRadius = fabRadius,
-                        fabCenterY = fabCenterY,
-                        notchGap = notchGap,
-                        shoulderRadius = shoulderRadius,
-                    )
-                    val strokeMain = Stroke(width = 0.75.dp.toPx(), cap = StrokeCap.Round)
-                    val strokeSub = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-                    onDrawBehind {
-                        if (contourEdge.alpha > 0f) {
-                            drawPath(topPath, color = contourEdge, style = strokeSub)
-                        }
-                        drawPath(topPath, color = contourHighlight, style = strokeMain)
-                    }
-                },
+                .glass(barShape, dockedGlassStyle, backdrop),
         ) {
             Row(
                 modifier = Modifier
@@ -463,19 +445,6 @@ private fun DockedNavTabItem(
                 }
                 .drawBehind {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val glowRadius = 6.dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.34f),
-                                Color.Transparent,
-                            ),
-                            center = center,
-                            radius = glowRadius,
-                        ),
-                        radius = glowRadius,
-                        center = center,
-                    )
                     drawCircle(
                         color = accentColor,
                         radius = 2.25.dp.toPx(),
@@ -544,13 +513,6 @@ private fun FloatingPillNavBar(
                     topLeft = Offset(x0, insetV),
                     size = Size((x1 - x0).coerceAtLeast(0f), capsuleH),
                     cornerRadius = radius,
-                )
-                drawRoundRect(
-                    color = capsuleBorder,
-                    topLeft = Offset(x0, insetV),
-                    size = Size((x1 - x0).coerceAtLeast(0f), capsuleH),
-                    cornerRadius = radius,
-                    style = Stroke(width = 0.75.dp.toPx()),
                 )
             }
             .touchGlow(strength = 0.135f, radius = 140.dp)

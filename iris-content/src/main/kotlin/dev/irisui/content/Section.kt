@@ -28,11 +28,12 @@ fun IrisSectionHeader(
     trailing: (@Composable () -> Unit)? = null,
     /** Space above the text: 23.33 dp after a card, 18 dp when it is the first thing under the top bar. */
     topPadding: Dp = 23.33.dp,
+    horizontalPadding: Dp = 32.dp,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = topPadding, bottom = 8.67.dp),
+            .padding(start = horizontalPadding, end = horizontalPadding, top = topPadding, bottom = 8.67.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

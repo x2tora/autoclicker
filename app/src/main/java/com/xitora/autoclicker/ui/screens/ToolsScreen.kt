@@ -72,7 +72,6 @@ fun ToolsScreen(
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                     glowColor = surfaces.actionStart,
-                    borderColor = surfaces.actionStart.copy(alpha = 0.28f),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -116,8 +115,6 @@ fun ToolsScreen(
                 IrisContainerCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = if (enabled) surfaces.surfaceBase else surfaces.actionWarningSoft,
-                    borderColor = if (enabled) surfaces.hairline else surfaces.actionWarning.copy(alpha = 0.36f),
-                    borderWidth = if (enabled) 0.5.dp else 1.dp,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

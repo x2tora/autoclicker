@@ -405,8 +405,8 @@ private fun OnboardingStepQuickPreset(
 
     val items = listOf(
         Triple(ClickMode.SINGLE, singleName, "100ms"),
-        Triple(ClickMode.MULTI, multiName, "2 points"),
-        Triple(ClickMode.SCENARIO, scenarioName, "Step workflow"),
+        Triple(ClickMode.MULTI, multiName, stringResource(R.string.onboarding_quick_multi_note)),
+        Triple(ClickMode.SCENARIO, scenarioName, stringResource(R.string.onboarding_quick_scenario_note)),
     )
 
     Column(
@@ -465,7 +465,7 @@ private fun OnboardingStepQuickPreset(
                     IrisCompactButton(
                         text = stringResource(R.string.onboarding_quick_cta),
                         isPrimary = true,
-                        containerColor = tint,
+                        containerColor = colors.accent,
                         onClick = { onCreateQuickPreset(mode, presetName) },
                     )
                 }

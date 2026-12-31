@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,7 +138,6 @@ fun QrShareDialog(
                         .size(220.dp)
                         .clip(qrShape)
                         .background(surfaces.qrPaper)
-                        .border(0.5.dp, surfaces.hairline, qrShape)
                         .padding(spacing.sm),
                     contentAlignment = Alignment.Center,
                 ) {

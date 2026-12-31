@@ -6,12 +6,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -33,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +45,7 @@ import com.xitora.autoclicker.model.AutoClickerDataState
 import com.xitora.autoclicker.model.ClickMode
 import com.xitora.autoclicker.model.ClickPreset
 import com.xitora.autoclicker.model.OverlayRuntimeState
+import com.xitora.autoclicker.ui.components.IrisCodeCopyPill
 import com.xitora.autoclicker.ui.components.IrisCompactButton
 import com.xitora.autoclicker.ui.components.IrisEmptyStateCard
 import com.xitora.autoclicker.ui.components.IrisOdometerText
@@ -56,7 +55,6 @@ import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
-import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.localizedDescription
 import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.iris.titleRes
@@ -216,6 +214,8 @@ fun PresetsScreen(
                                 query = searchQuery,
                                 onQueryChange = onSearchQueryChange,
                                 placeholder = stringResource(R.string.presets_search_placeholder),
+                                cancelText = stringResource(R.string.action_cancel),
+                                clearContentDescription = stringResource(R.string.action_clear),
                             )
                         }
                     }
@@ -239,8 +239,6 @@ fun PresetsScreen(
                                     .weight(1f)
                                     .semantics(mergeDescendants = true) {},
                                 containerColor = if (isSelected) modeSoft else surfaces.surfaceBase,
-                                borderColor = if (isSelected) modeColor else surfaces.hairline,
-                                borderWidth = if (isSelected) 1.5.dp else 0.5.dp,
                                 contentPadding = PaddingValues(spacing.sm),
                                 onClick = {
                                     selectedModeFilter = if (isSelected) null else mode
@@ -366,73 +364,56 @@ fun PresetsScreen(
                                     IrisContainerCard(
                                         modifier = Modifier.fillMaxWidth(),
                                         containerColor = if (isPaneSelected) surfaces.accentSoft else surfaces.surfaceBase,
-                                        borderColor = if (isPaneSelected) colors.accent else surfaces.hairline,
-                                        borderWidth = if (isPaneSelected) 1.5.dp else 0.5.dp,
-                                        contentPadding = PaddingValues(0.dp),
+                                        contentPadding = PaddingValues(spacing.md),
                                         onClick = if (isMasterDetail) {
                                             { selectedPresetId = preset.id }
                                         } else null,
                                     ) {
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(IntrinsicSize.Min),
+                                            modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(4.dp)
-                                                    .fillMaxHeight()
-                                                    .background(modeColor),
+                                            IrisIconTile(
+                                                icon = icon,
+                                                color = modeColor,
+                                                size = 40.dp,
+                                                shape = IrisDesign.shapes.xs,
                                             )
-                                            Row(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(spacing.md),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
                                             ) {
-                                                IrisIconTile(
-                                                    icon = icon,
-                                                    color = modeColor,
-                                                    size = 40.dp,
-                                                    shape = IrisDesign.shapes.xs,
+                                                IrisText(
+                                                    text = preset.name,
+                                                    style = IrisDesign.type.headline,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
-                                                Column(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-                                                ) {
-                                                    IrisText(
-                                                        text = preset.name,
-                                                        style = IrisDesign.type.headline,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                    IrisText(
-                                                        text = "${preset.mode.localizedTitle()} · ${preset.shortCode}",
-                                                        style = IrisDesign.type.numericCaption,
-                                                        color = colors.contentTertiary,
-                                                    )
-                                                }
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
-                                                ) {
-                                                    IrisCompactButton(
-                                                        text = stringResource(R.string.action_restore),
-                                                        containerColor = surfaces.accentSoft,
-                                                        contentColor = colors.accentText,
-                                                        onClick = { onRestoreArchived(preset.id) },
-                                                    )
-                                                    IrisIconButton(
-                                                        icon = SolarIcons.Trash,
-                                                        onClick = { actions.requestDelete(preset) },
-                                                        contentDescription = stringResource(R.string.action_delete),
-                                                        style = IconButtonStyle.Plain,
-                                                        size = 48.dp,
-                                                        tint = colors.destructive,
-                                                    )
-                                                }
+                                                IrisText(
+                                                    text = "${preset.mode.localizedTitle()} · ${preset.shortCode}",
+                                                    style = IrisDesign.type.numericCaption,
+                                                    color = colors.contentTertiary,
+                                                )
+                                            }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
+                                            ) {
+                                                IrisCompactButton(
+                                                    text = stringResource(R.string.action_restore),
+                                                    containerColor = surfaces.accentSoft,
+                                                    contentColor = colors.accentText,
+                                                    onClick = { onRestoreArchived(preset.id) },
+                                                )
+                                                IrisIconButton(
+                                                    icon = SolarIcons.Trash,
+                                                    onClick = { actions.requestDelete(preset) },
+                                                    contentDescription = stringResource(R.string.action_delete),
+                                                    style = IconButtonStyle.Plain,
+                                                    size = 48.dp,
+                                                    tint = colors.destructive,
+                                                )
                                             }
                                         }
                                     }
@@ -523,7 +504,6 @@ fun PresetsScreen(
                                 Box(Modifier.padding(horizontal = spacing.md, vertical = spacing.xxs)) {
                                     IrisContainerCard(
                                         modifier = Modifier.fillMaxWidth(),
-                                        borderColor = modeColor.copy(alpha = 0.25f),
                                         contentPadding = PaddingValues(spacing.md),
                                     ) {
                                         Row(
@@ -591,7 +571,7 @@ fun PresetsScreen(
             }
         }
 
-        if (isMasterDetail && detailPane != null) {
+        if (isMasterDetail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 listPaneContent(Modifier.weight(0.42f).fillMaxHeight())
                 Box(
@@ -637,6 +617,7 @@ fun PresetsScreen(
     actions.Dialogs()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresetModeCard(
     preset: ClickPreset,
@@ -669,191 +650,134 @@ private fun PresetModeCard(
         ClickMode.SCENARIO -> stringResource(R.string.presets_spec_scenario, preset.scenarioSteps.size, intervalMs)
     }
 
-    val borderColor = when {
-        isPaneSelected -> colors.accent
-        isRunning -> surfaces.actionStart.copy(alpha = 0.55f)
-        issueText != null -> surfaces.actionWarning.copy(alpha = 0.42f)
-        else -> surfaces.hairline
-    }
-
     IrisContainerCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = if (isPaneSelected) surfaces.accentSoft else surfaces.surfaceBase,
-        borderColor = borderColor,
-        borderWidth = when {
-            isPaneSelected -> 1.5.dp
-            isRunning || issueText != null -> 1.dp
-            else -> 0.5.dp
-        },
-        contentPadding = PaddingValues(0.dp),
+        contentPadding = PaddingValues(start = spacing.sm, end = spacing.xs, top = spacing.sm, bottom = spacing.sm),
         onClick = onCardClick,
         haptic = IrisHaptic.Tick,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
-            // Left vertical accent bar in mode color for instant visual separation
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(modeColor),
+            IrisIconTile(
+                icon = modeIcon,
+                color = modeColor,
+                size = 42.dp,
+                shape = IrisDesign.shapes.xs,
             )
 
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = spacing.sm, end = spacing.xs, top = spacing.sm, bottom = spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
             ) {
-                IrisIconTile(
-                    icon = modeIcon,
-                    color = modeColor,
-                    size = 42.dp,
-                    shape = IrisDesign.shapes.xs,
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
-                    ) {
-                        if (preset.isPinned) {
-                            IrisIcon(
-                                imageVector = SolarIcons.Pin,
-                                contentDescription = stringResource(R.string.home_group_pinned),
-                                tint = modeColor,
-                                size = 13.dp,
-                            )
-                        }
-                        IrisText(
-                            text = preset.name,
-                            style = IrisDesign.type.headline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                    if (preset.isPinned) {
+                        IrisIcon(
+                            imageVector = SolarIcons.Pin,
+                            contentDescription = stringResource(R.string.home_group_pinned),
+                            tint = modeColor,
+                            size = 13.dp,
                         )
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xxs),
-                    ) {
-                        IrisText(
-                            text = shortCode,
-                            style = IrisDesign.type.numericCaption,
-                            color = colors.contentTertiary,
-                            maxLines = 1,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .irisPressable(
-                                    onClick = onCopyCode,
-                                    shape = IrisDesign.shapes.xs,
-                                    pressedScale = 0.92f,
-                                    haptic = IrisHaptic.Tap,
-                                    lightweight = true,
-                                )
-                                .clip(IrisDesign.shapes.xs),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            IrisIcon(
-                                imageVector = SolarIcons.Copy,
-                                contentDescription = stringResource(R.string.action_copy_code),
-                                tint = colors.contentTertiary,
-                                size = 13.dp,
-                            )
-                        }
-                    }
-
                     IrisText(
-                        text = specSummary,
-                        style = IrisDesign.type.numericCaption,
-                        color = colors.contentSecondary,
+                        text = preset.name,
+                        style = IrisDesign.type.headline,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                    ) {
-                        when {
-                            isRunning -> IrisStatusPill(
-                                text = stringResource(R.string.home_briefing_overlay_running),
-                                containerColor = surfaces.actionStartSoft,
-                                contentColor = surfaces.actionStart,
-                                dotColor = surfaces.actionStart,
-                            )
-                            issueText != null -> IrisStatusPill(
-                                text = issueText,
-                                containerColor = semantic.warningSoft,
-                                contentColor = semantic.warning,
-                                dotColor = semantic.warning,
-                            )
-                            else -> IrisStatusPill(
-                                text = stringResource(R.string.home_status_ready),
-                                containerColor = semantic.successSoft,
-                                contentColor = semantic.success,
-                            )
-                        }
-                        preset.tags.take(2).forEach { tag ->
-                            IrisStatusPill(
-                                text = "#$tag",
-                                containerColor = colors.surfaceVariant,
-                                contentColor = colors.contentSecondary,
-                            )
-                        }
-                    }
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                IrisCodeCopyPill(
+                    code = shortCode,
+                    onClick = onCopyCode,
+                )
+
+                IrisText(
+                    text = specSummary,
+                    style = IrisDesign.type.numericCaption,
+                    color = colors.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
-                    IrisCompactButton(
-                        text = stringResource(R.string.action_run),
-                        leadingIcon = SolarIcons.Play,
-                        containerColor = surfaces.actionStartSoft,
-                        contentColor = surfaces.actionStart,
-                        onClick = onLaunch,
-                    )
-                    IrisPopupMenuBox(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                        menu = {
-                            IrisMenuItem(
-                                if (preset.isPinned) stringResource(R.string.action_unpin) else stringResource(R.string.action_pin_top),
-                                onClick = onTogglePin,
-                                icon = SolarIcons.Pin,
-                            )
-                            IrisMenuItem(stringResource(R.string.action_move_archive), onClick = onToggleArchive, icon = SolarIcons.Archive)
-                            IrisMenuDivider()
-                            IrisMenuItem(stringResource(R.string.action_copy_code), onClick = onCopyCode, icon = SolarIcons.Copy)
-                            IrisMenuItem(stringResource(R.string.action_copy_json), onClick = onCopyJson, icon = SolarIcons.Paste)
-                            IrisMenuItem(stringResource(R.string.action_share_png), onClick = onSharePngCard, icon = SolarIcons.ImageCard)
-                            IrisMenuItem(stringResource(R.string.action_share_qr), onClick = onShareQr, icon = SolarIcons.QrCode)
-                            IrisMenuDivider()
-                            IrisMenuItem(stringResource(R.string.action_delete), onClick = onDelete, icon = SolarIcons.Trash, destructive = true)
-                        },
-                    ) {
-                        IrisIconButton(
-                            icon = SolarIcons.More,
-                            onClick = { menuOpen = true },
-                            contentDescription = stringResource(R.string.action_more),
-                            style = IconButtonStyle.Plain,
-                            size = 48.dp,
-                            tint = colors.contentSecondary,
+                    when {
+                        isRunning -> IrisStatusPill(
+                            text = stringResource(R.string.home_briefing_overlay_running),
+                            containerColor = surfaces.actionStartSoft,
+                            contentColor = surfaces.actionStart,
+                            dotColor = surfaces.actionStart,
+                        )
+                        issueText != null -> IrisStatusPill(
+                            text = issueText,
+                            containerColor = semantic.warningSoft,
+                            contentColor = semantic.warning,
+                            dotColor = semantic.warning,
+                        )
+                        else -> IrisStatusPill(
+                            text = stringResource(R.string.home_status_ready),
+                            containerColor = semantic.successSoft,
+                            contentColor = semantic.success,
                         )
                     }
+                    preset.tags.take(2).forEach { tag ->
+                        IrisStatusPill(
+                            text = "#$tag",
+                            containerColor = colors.surfaceVariant,
+                            contentColor = colors.contentSecondary,
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+            ) {
+                IrisCompactButton(
+                    text = stringResource(R.string.action_run),
+                    leadingIcon = SolarIcons.Play,
+                    containerColor = surfaces.actionStartSoft,
+                    contentColor = surfaces.actionStart,
+                    onClick = onLaunch,
+                )
+                IrisPopupMenuBox(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    menu = {
+                        IrisMenuItem(
+                            if (preset.isPinned) stringResource(R.string.action_unpin) else stringResource(R.string.action_pin_top),
+                            onClick = onTogglePin,
+                            icon = SolarIcons.Pin,
+                        )
+                        IrisMenuItem(stringResource(R.string.action_move_archive), onClick = onToggleArchive, icon = SolarIcons.Archive)
+                        IrisMenuDivider()
+                        IrisMenuItem(stringResource(R.string.action_copy_code), onClick = onCopyCode, icon = SolarIcons.Copy)
+                        IrisMenuItem(stringResource(R.string.action_copy_json), onClick = onCopyJson, icon = SolarIcons.Paste)
+                        IrisMenuItem(stringResource(R.string.action_share_png), onClick = onSharePngCard, icon = SolarIcons.ImageCard)
+                        IrisMenuItem(stringResource(R.string.action_share_qr), onClick = onShareQr, icon = SolarIcons.QrCode)
+                        IrisMenuDivider()
+                        IrisMenuItem(stringResource(R.string.action_delete), onClick = onDelete, icon = SolarIcons.Trash, destructive = true)
+                    },
+                ) {
+                    IrisIconButton(
+                        icon = SolarIcons.More,
+                        onClick = { menuOpen = true },
+                        contentDescription = stringResource(R.string.action_more),
+                        style = IconButtonStyle.Plain,
+                        size = 48.dp,
+                        tint = colors.contentSecondary,
+                    )
                 }
             }
         }

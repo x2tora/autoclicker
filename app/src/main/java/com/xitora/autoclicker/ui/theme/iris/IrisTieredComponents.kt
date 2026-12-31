@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -46,7 +45,6 @@ import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.TouchMotionDefaults
-import dev.irisui.effects.persistentGlow
 import dev.irisui.effects.softShadow
 import dev.irisui.effects.touchMotion
 import kotlinx.coroutines.delay
@@ -129,7 +127,7 @@ fun Modifier.irisPressable(
 
 /**
  * Tier 1 — Primary / Hero surface.
- * Uses `xl` (24dp) squircle, top-lit gradient hairline rim, and optional ambient glow
+ * Uses `xl` (24dp) squircle, subtle gradient surface, and neutral black ambient shadow
  * (zero real-time blur so it stays locked at 60/120fps inside scrolling feeds).
  */
 @Composable
@@ -138,7 +136,6 @@ fun IrisHeroCard(
     shape: Shape = IrisDesign.shapes.xl,
     containerColor: Color = IrisDesign.surfaces.surfaceBase,
     glowColor: Color? = null,
-    borderColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(IrisDesign.spacing.md),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -146,17 +143,9 @@ fun IrisHeroCard(
     val surfaces = IrisDesign.surfaces
     val isDark = surfaces.isDark
     val useHeroGradient = containerColor == surfaces.surfaceBase
-    val shadowColor = glowColor?.copy(alpha = if (isDark) 0.16f else 0.10f) ?: surfaces.shadowAmbient
-    val topBorder = borderColor?.copy(alpha = if (isDark) 0.44f else 0.28f)
-        ?: glowColor?.copy(alpha = if (isDark) 0.44f else 0.26f)
-        ?: surfaces.heroRimTop
-    val midBorder = surfaces.hairline
-    val bottomBorder = borderColor?.copy(alpha = if (isDark) 0.18f else 0.12f)
-        ?: glowColor?.copy(alpha = if (isDark) 0.14f else 0.08f)
-        ?: surfaces.heroRimBottom
 
     val surfaceDrawMod = Modifier
-        .softShadow(shape = shape, blur = 20.dp, offsetY = 8.dp, color = shadowColor, cutOut = false)
+        .softShadow(shape = shape, blur = 20.dp, offsetY = 8.dp, color = surfaces.shadowAmbient, cutOut = false)
         .clip(shape)
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -170,12 +159,6 @@ fun IrisHeroCard(
                     1f to Color.Transparent,
                 )
             }
-            val rimBrush = Brush.verticalGradient(
-                0f to topBorder,
-                0.45f to midBorder,
-                1f to bottomBorder,
-            )
-            val borderStroke = Stroke(width = 0.75.dp.toPx() * 2f)
             onDrawWithContent {
                 if (baseBrush != null) {
                     drawOutline(outline, brush = baseBrush)
@@ -186,7 +169,6 @@ fun IrisHeroCard(
                     drawOutline(outline, brush = accentWash)
                 }
                 drawContent()
-                drawOutline(outline, brush = rimBrush, style = borderStroke)
             }
         }
     val pressMod = if (onClick != null) {
@@ -211,7 +193,7 @@ fun IrisHeroCard(
 
 /**
  * Tier 2 — Secondary / Container surface.
- * Uses `lg` (20dp) squircle, crisp 0.75dp hairline border, and restrained flat surface contrast.
+ * Uses `lg` (20dp) squircle and restrained tonal surface contrast (borderless by default).
  */
 @Composable
 fun IrisContainerCard(
@@ -219,7 +201,7 @@ fun IrisContainerCard(
     shape: Shape = IrisDesign.shapes.lg,
     containerColor: Color = IrisDesign.surfaces.surfaceBase,
     borderColor: Color = IrisDesign.surfaces.hairline,
-    borderWidth: Dp = 0.75.dp,
+    borderWidth: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(IrisDesign.spacing.md),
     onClick: (() -> Unit)? = null,
     haptic: IrisHaptic? = IrisHaptic.Tick,
@@ -240,7 +222,7 @@ fun IrisContainerCard(
             .then(pressMod)
             .clip(shape)
             .background(containerColor)
-            .border(borderWidth, borderColor, shape)
+            .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier)
             .padding(contentPadding),
         content = content,
     )
@@ -273,8 +255,8 @@ class IrisHairlineGroupScope internal constructor() {
 }
 
 /**
- * Grouped settings/list card with a crisp 0.5dp outer hairline border and
- * ultra-subtle inset dividers (or divider-free when [showDividers] is false).
+ * Borderless grouped settings/list card with ultra-subtle inset dividers
+ * (or divider-free when [showDividers] is false).
  */
 @Composable
 fun IrisHairlineGroup(
@@ -283,7 +265,6 @@ fun IrisHairlineGroup(
     showDividers: Boolean = true,
     shape: Shape = IrisDesign.shapes.lg,
     containerColor: Color = IrisDesign.surfaces.surfaceBase,
-    borderColor: Color = IrisDesign.surfaces.hairline,
     content: IrisHairlineGroupScope.() -> Unit,
 ) {
     val scope = IrisHairlineGroupScope().apply(content)
@@ -291,8 +272,7 @@ fun IrisHairlineGroup(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(containerColor)
-            .border(0.75.dp, borderColor, shape),
+            .background(containerColor),
     ) {
         scope.items.forEachIndexed { index, item ->
             if (showDividers && index > 0) {

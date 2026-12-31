@@ -83,10 +83,6 @@ object ShareCardGenerator {
         paint.color = bgCard
         paint.style = Paint.Style.FILL
         canvas.drawRoundRect(cardRect, 40f, 40f, paint)
-        paint.color = borderCol
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 3f
-        canvas.drawRoundRect(cardRect, 40f, 40f, paint)
 
         // Top mode accent pill
         val pillRect = RectF(96f, 96f, 340f, 152f)
