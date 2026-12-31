@@ -182,21 +182,21 @@ object GlassMaterials {
      * colours behind the popup stay vivid, then the second colour is laid over it with Overlay.
      */
     fun popup(dark: Boolean) = if (dark) {
-        GlassMaterial(px(160f / 6f), listOf(GlassLayer(c(0x99262626), BlendMode.Luminosity), GlassLayer(c(0x99262626), BlendMode.Overlay)), sampleOutside = true)
+        GlassMaterial(px(160f / 6f), listOf(GlassLayer(c(0xCC221E36), BlendMode.SrcOver)), sampleOutside = true)
     } else {
         GlassMaterial(px(160f / 6f), listOf(GlassLayer(c(0x99CDCDCD), BlendMode.Luminosity), GlassLayer(c(0xBFEEEEEE), BlendMode.ColorDodge)), sampleOutside = true)
     }
 
-    /** Dialog (system blur radius 200): plain mix colour, then Overlay (dark) / ColorDodge (light). */
+    /** Dialog (system blur radius 200): dark violet-tinted glass in dark/AMOLED, crisp white veil in light. */
     fun dialog(dark: Boolean) = if (dark) {
-        GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0x8C777777), BlendMode.SrcOver), GlassLayer(c(0xB2292929), BlendMode.Overlay)), sampleOutside = true)
+        GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0xD9231F38), BlendMode.SrcOver)), sampleOutside = true)
     } else {
         GlassMaterial(px(200f / 6f), listOf(GlassLayer(c(0xF5FFFFFF), BlendMode.SrcOver)), sampleOutside = true)
     }
 
     /** Bottom sheet (system blur radius 400, the strongest blur in the system). */
     fun bottomSheet(dark: Boolean) = if (dark) {
-        GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xA4515151), BlendMode.SrcOver), GlassLayer(c(0xB30F0F0F), BlendMode.Overlay)), sampleOutside = true)
+        GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xE0211D34), BlendMode.SrcOver)), sampleOutside = true)
     } else {
         GlassMaterial(px(400f / 6f), listOf(GlassLayer(c(0xF2FFFFFF), BlendMode.SrcOver)), sampleOutside = true)
     }

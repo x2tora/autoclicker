@@ -82,7 +82,9 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.core.OverlayPortal
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.TouchDragAxes
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.glass
 import dev.irisui.effects.touchMotion
@@ -417,7 +419,8 @@ private fun MenuPanel(
                 highlightAlpha = 0f,
                 yieldToConsumers = false,
             )
-            // Blur and colours of the popup glass. Its rim and glows are off: [menuEdgeLight] draws the edge.
+            // Blur and colours of the popup glass.
+            .irisCardShadow(shape, IrisCardElevation.Overlay)
             .glass(
                 shape,
                 GlassDefaults.popup().copy(
@@ -762,7 +765,7 @@ private fun MenuRow(
         IrisText(text, Modifier.weight(1f), style = IrisTheme.typography.menuItem, color = tint)
         if (checked) {
             Spacer(Modifier.width(8.dp))
-            IrisIcon(IrisIcons.Check, null, tint = if (destructive) tint else colors.accent, size = 20.dp)
+            IrisIcon(IrisIcons.Check, null, tint = if (destructive) tint else colors.accentText, size = 20.dp)
         }
         if (trailing != null) {
             Spacer(Modifier.width(4.dp))

@@ -237,7 +237,7 @@ private fun ScenarioStepEditorSheetBody(
             placeholder = stringResource(R.string.scenario_step_title_placeholder),
         )
 
-        IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
+        IrisHairlineGroup(containerColor = surfaces.surfaceElevated, showShadow = false) {
             item {
                 IrisListItem(
                     headline = stringResource(R.string.scenario_step_enabled),
@@ -266,6 +266,7 @@ private fun ScenarioStepEditorSheetBody(
                     IrisContainerCard(
                         modifier = Modifier.fillMaxWidth(),
                         containerColor = surfaces.surfaceElevated,
+                        showShadow = false,
                         contentPadding = PaddingValues(spacing.md),
                     ) {
                         IrisText(
@@ -374,6 +375,7 @@ private fun ScenarioStepEditorSheetBody(
                 IrisContainerCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = surfaces.surfaceElevated,
+                    showShadow = false,
                     contentPadding = PaddingValues(spacing.sm),
                 ) {
                     Row(
@@ -530,7 +532,7 @@ private fun ScenarioStepEditorSheetBody(
 
         // Common detect options: invert, timeout, branch jump
         if (isDetectStep) {
-            IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
+            IrisHairlineGroup(containerColor = surfaces.surfaceElevated, showShadow = false) {
                 item {
                     IrisListItem(
                         headline = stringResource(R.string.scenario_invert_condition),
@@ -753,6 +755,7 @@ private fun TemplateImageRow(
     IrisContainerCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = surfaces.surfaceElevated,
+        showShadow = false,
         contentPadding = PaddingValues(horizontal = spacing.sm, vertical = spacing.xs),
     ) {
         Row(

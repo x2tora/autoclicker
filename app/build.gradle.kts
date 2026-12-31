@@ -13,8 +13,8 @@ android {
         applicationId = "com.xitora.autoclicker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "6.0.0"
+        versionCode = 37
+        versionName = "6.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -279,8 +279,6 @@ private fun DockedCradleNavBar(
         bottomGlow = Color.Transparent,
     )
     val shadowColor = Color.Black.copy(alpha = if (colors.isDark) 0.34f else 0.08f)
-    val contourHighlight = Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.85f)
-    val contourEdge = Color.Black.copy(alpha = if (colors.isDark) 0f else 0.06f)
     val fabColor = if (centerAction.color != Color.Unspecified) centerAction.color else colors.accent
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnChange by rememberUpdatedState(onSelectedChange)
@@ -322,7 +320,7 @@ private fun DockedCradleNavBar(
                     DockedNavTabItem(
                         item = item,
                         selected = selected,
-                        accentColor = colors.accent,
+                        accentColor = colors.accentText,
                         unselectedColor = colors.contentSecondary,
                         badgeColor = colors.destructiveContainer,
                         modifier = Modifier
@@ -481,7 +479,6 @@ private fun FloatingPillNavBar(
     val left = remember { Animatable(clampedIndex.toFloat()) }
     val right = remember { Animatable(clampedIndex + 1f) }
     val capsuleFill = if (colors.isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.065f)
-    val capsuleBorder = if (colors.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.70f)
 
     LaunchedEffect(clampedIndex) {
         val targetLeft = clampedIndex.toFloat()

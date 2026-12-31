@@ -38,8 +38,10 @@ import dev.irisui.core.IrisEasing
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.core.OverlayPortal
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.glass
 import dev.irisui.effects.touchGlow
@@ -115,15 +117,12 @@ fun IrisDialog(
 @Composable
 internal fun DialogButton(text: String, color: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = IrisTheme.colors
-    // Measured in the Settings "device name" dialog: 44 dp pills, the active one 25 % white, a disabled one about half
-    // of that with dimmed text.
-    val tint = if (colors.isDark) Color.White else Color.Black
     Box(
         modifier
             .height(44.dp)
             .touchMotion(enabled = enabled, shape = IrisTheme.shapes.pill, highlightAlpha = 0f)
             .clip(IrisTheme.shapes.pill)
-            .background(tint.copy(alpha = if (enabled) 0.25f else 0.14f))
+            .background(if (enabled) colors.surfaceVariant else colors.surfaceVariant.copy(alpha = 0.55f))
             .touchGlow(enabled = enabled)
             .irisClickable(onClick, enabled, haptic = IrisHaptic.Tap),
         contentAlignment = Alignment.Center,
@@ -178,6 +177,7 @@ fun IrisDialogContainer(
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .fillMaxWidth()
+                    .irisCardShadow(IrisTheme.shapes.dialog, IrisCardElevation.Overlay)
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 DialogGlassBackground(IrisTheme.shapes.dialog, Modifier.matchParentSize())

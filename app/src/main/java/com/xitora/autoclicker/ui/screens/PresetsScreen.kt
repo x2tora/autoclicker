@@ -55,6 +55,7 @@ import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.iris.localizedDescription
 import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.iris.titleRes
@@ -253,9 +254,11 @@ fun PresetsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    val tileColor = modeTileColor(mode)
                                     IrisIconTile(
                                         icon = icon,
-                                        color = modeColor,
+                                        color = tileColor,
+                                        iconTint = adaptiveIconTint(tileColor),
                                         size = 30.dp,
                                         shape = IrisDesign.shapes.xs,
                                     )
@@ -374,9 +377,11 @@ fun PresetsScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                         ) {
+                                            val tileColor = modeTileColor(preset.mode)
                                             IrisIconTile(
                                                 icon = icon,
-                                                color = modeColor,
+                                                color = tileColor,
+                                                iconTint = adaptiveIconTint(tileColor),
                                                 size = 40.dp,
                                                 shape = IrisDesign.shapes.xs,
                                             )
@@ -457,9 +462,11 @@ fun PresetsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                             ) {
+                                val tileColor = modeTileColor(mode)
                                 IrisIconTile(
                                     icon = modeIcon,
-                                    color = modeColor,
+                                    color = tileColor,
+                                    iconTint = adaptiveIconTint(tileColor),
                                     size = 34.dp,
                                     shape = IrisDesign.shapes.xs,
                                 )
@@ -662,9 +669,11 @@ private fun PresetModeCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
+            val tileColor = modeTileColor(preset.mode)
             IrisIconTile(
                 icon = modeIcon,
-                color = modeColor,
+                color = tileColor,
+                iconTint = adaptiveIconTint(tileColor),
                 size = 42.dp,
                 shape = IrisDesign.shapes.xs,
             )

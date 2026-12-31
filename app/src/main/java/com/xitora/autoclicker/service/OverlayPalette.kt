@@ -46,43 +46,43 @@ data class OverlayPalette(
         val RETICLE_RING = Color.parseColor("#2B2D30")
         val RETICLE_TEXT = Color.parseColor("#D94B64")
         val SCROLL_ARROW = Color.parseColor("#0284C7")
-        val ACCENT_ADD = Color.parseColor("#7A5AF8")
-        val ACCENT_REMOVE = Color.parseColor("#D94B64")
-        val ACCENT_LOCK_ACTIVE = Color.parseColor("#F59E0B")
-        val ACCENT_RECORD = Color.parseColor("#E05263")
-        val ACCENT_PLAY = Color.parseColor("#3DA34D")
-        val ACCENT_PAUSE = Color.parseColor("#E67E22")
+        val ACCENT_ADD = Color.parseColor("#6B4AEF")
+        val ACCENT_REMOVE = Color.parseColor("#C8231C")
+        val ACCENT_LOCK_ACTIVE = Color.parseColor("#B04E00")
+        val ACCENT_RECORD = Color.parseColor("#CC2B22")
+        val ACCENT_PLAY = Color.parseColor("#127A3B")
+        val ACCENT_PAUSE = Color.parseColor("#B04E00")
         val MODAL_BACKDROP = Color.argb(145, 0, 0, 0)
-        val DANGER_SOFT_BG = Color.argb(36, 224, 82, 99)
+        val DANGER_SOFT_BG = Color.argb(36, 200, 35, 28)
 
         fun of(isDark: Boolean, isAmoledBlack: Boolean = false): OverlayPalette {
             return if (isDark) {
                 OverlayPalette(
-                    bgColor = Color.parseColor(if (isAmoledBlack) "#FF000000" else "#FF232323"),
-                    cardSurface = Color.parseColor(if (isAmoledBlack) "#FF141418" else "#FF303030"),
-                    textPrimary = Color.parseColor("#E6FFFFFF"),
-                    textSecondary = Color.parseColor("#8AFFFFFF"),
-                    primaryBlue = Color.parseColor(if (isAmoledBlack) "#7F61FF" else "#7A5AF8"),
+                    bgColor = Color.parseColor(if (isAmoledBlack) "#FF000000" else "#FF161425"),
+                    cardSurface = Color.parseColor(if (isAmoledBlack) "#FF161424" else "#FF221E36"),
+                    textPrimary = Color.parseColor("#EBFFFFFF"),
+                    textSecondary = Color.parseColor("#94FFFFFF"),
+                    primaryBlue = Color.parseColor(if (isAmoledBlack) "#6F4EF5" else "#6B4AEF"),
                     dangerRed = Color.parseColor("#FF6C61"),
-                    emerald = Color.parseColor("#32D74B"),
-                    warning = Color.parseColor("#FF9F0A"),
+                    emerald = Color.parseColor("#4ADE80"),
+                    warning = Color.parseColor("#FFB74D"),
                     modalStroke = Color.parseColor(if (isAmoledBlack) "#29FFFFFF" else "#33FFFFFF"),
                     swatchStroke = Color.parseColor("#44FFFFFF"),
-                    panelBg = Color.parseColor(if (isAmoledBlack) "#F5000000" else "#F01B1B1B"),
+                    panelBg = Color.parseColor(if (isAmoledBlack) "#F5000000" else "#F0161425"),
                     panelStroke = Color.parseColor(if (isAmoledBlack) "#29FFFFFF" else "#33FFFFFF"),
-                    panelLabel = Color.parseColor("#E6FFFFFF"),
-                    panelIconTint = Color.parseColor("#8AFFFFFF")
+                    panelLabel = Color.parseColor("#EBFFFFFF"),
+                    panelIconTint = Color.parseColor("#94FFFFFF")
                 )
             } else {
                 OverlayPalette(
                     bgColor = Color.parseColor("#FFFFFFFF"),
-                    cardSurface = Color.parseColor("#FFE8E8EC"),
+                    cardSurface = Color.parseColor("#FFEEECF7"),
                     textPrimary = Color.parseColor("#E6000000"),
-                    textSecondary = Color.parseColor("#8A000000"),
+                    textSecondary = Color.parseColor("#9E000000"),
                     primaryBlue = BRAND_PURPLE,
-                    dangerRed = Color.parseColor("#DB382C"),
-                    emerald = Color.parseColor("#28A745"),
-                    warning = Color.parseColor("#E68A00"),
+                    dangerRed = Color.parseColor("#C8231C"),
+                    emerald = Color.parseColor("#127337"),
+                    warning = Color.parseColor("#9A4400"),
                     modalStroke = Color.parseColor("#1F000000"),
                     swatchStroke = Color.parseColor("#28000000"),
                     panelBg = Color.parseColor("#F4FFFFFF"),

@@ -35,17 +35,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalColorOSHaptics
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.TouchMotionDefaults
-import dev.irisui.effects.softShadow
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.touchMotion
 import kotlinx.coroutines.delay
 
@@ -137,15 +139,21 @@ fun IrisHeroCard(
     containerColor: Color = IrisDesign.surfaces.surfaceBase,
     glowColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(IrisDesign.spacing.md),
+    showShadow: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val surfaces = IrisDesign.surfaces
     val isDark = surfaces.isDark
     val useHeroGradient = containerColor == surfaces.surfaceBase
+    val resolvedContainer = if (containerColor.alpha < 0.99f) {
+        containerColor.compositeOver(surfaces.surfaceBase)
+    } else {
+        containerColor
+    }
 
     val surfaceDrawMod = Modifier
-        .softShadow(shape = shape, blur = 20.dp, offsetY = 8.dp, color = surfaces.shadowAmbient, cutOut = false)
+        .irisCardShadow(shape = shape, elevation = IrisCardElevation.Hero, enabled = showShadow, cutOut = true)
         .clip(shape)
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
@@ -163,7 +171,7 @@ fun IrisHeroCard(
                 if (baseBrush != null) {
                     drawOutline(outline, brush = baseBrush)
                 } else {
-                    drawOutline(outline, color = containerColor)
+                    drawOutline(outline, color = resolvedContainer)
                 }
                 if (accentWash != null) {
                     drawOutline(outline, brush = accentWash)
@@ -203,10 +211,16 @@ fun IrisContainerCard(
     borderColor: Color = IrisDesign.surfaces.hairline,
     borderWidth: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(IrisDesign.spacing.md),
+    showShadow: Boolean = true,
     onClick: (() -> Unit)? = null,
     haptic: IrisHaptic? = IrisHaptic.Tick,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val resolvedBg = if (containerColor.alpha < 0.99f) {
+        containerColor.compositeOver(IrisDesign.surfaces.surfaceBase)
+    } else {
+        containerColor
+    }
     val pressMod = if (onClick != null) {
         Modifier.irisPressable(
             onClick = onClick,
@@ -220,8 +234,9 @@ fun IrisContainerCard(
     Column(
         modifier = modifier
             .then(pressMod)
+            .irisCardShadow(shape = shape, elevation = IrisCardElevation.Card, enabled = showShadow, cutOut = true)
             .clip(shape)
-            .background(containerColor)
+            .background(resolvedBg)
             .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier)
             .padding(contentPadding),
         content = content,
@@ -265,14 +280,21 @@ fun IrisHairlineGroup(
     showDividers: Boolean = true,
     shape: Shape = IrisDesign.shapes.lg,
     containerColor: Color = IrisDesign.surfaces.surfaceBase,
+    showShadow: Boolean = true,
     content: IrisHairlineGroupScope.() -> Unit,
 ) {
     val scope = IrisHairlineGroupScope().apply(content)
+    val resolvedBg = if (containerColor.alpha < 0.99f) {
+        containerColor.compositeOver(IrisDesign.surfaces.surfaceBase)
+    } else {
+        containerColor
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .irisCardShadow(shape = shape, elevation = IrisCardElevation.Card, enabled = showShadow, cutOut = true)
             .clip(shape)
-            .background(containerColor),
+            .background(resolvedBg),
     ) {
         scope.items.forEachIndexed { index, item ->
             if (showDividers && index > 0) {

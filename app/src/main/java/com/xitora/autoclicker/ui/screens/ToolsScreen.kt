@@ -28,6 +28,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
 import dev.irisui.buttons.IrisPrimaryButton
 import dev.irisui.content.IrisIconTile
@@ -121,9 +122,11 @@ fun ToolsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
+                        val permTileColor = if (enabled) surfaces.actionStart else surfaces.actionWarning
                         IrisIconTile(
                             icon = if (enabled) SolarIcons.CheckCircle else SolarIcons.Warning,
-                            color = if (enabled) semantic.success else surfaces.actionWarning,
+                            color = permTileColor,
+                            iconTint = adaptiveIconTint(permTileColor),
                             size = 40.dp,
                             shape = IrisDesign.shapes.xs,
                         )
@@ -138,8 +141,8 @@ fun ToolsScreen(
                                 IrisText(text = "접근성 권한", style = IrisDesign.type.headline)
                                 IrisStatusPill(
                                     text = if (enabled) "활성" else "꺼짐",
-                                    containerColor = if (enabled) semantic.successSoft else surfaces.actionWarningSoft,
-                                    contentColor = if (enabled) semantic.success else surfaces.actionWarning,
+                                    containerColor = if (enabled) semantic.successSoft else surfaces.surfaceBase,
+                                    contentColor = if (enabled) semantic.success else surfaces.warning,
                                 )
                             }
                             IrisText(

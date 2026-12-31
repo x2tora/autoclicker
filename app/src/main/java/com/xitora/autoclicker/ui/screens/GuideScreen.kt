@@ -119,7 +119,7 @@ fun GuideScreen(
                             ) {
                                 IrisIconTile(
                                     icon = if (isAccessibilityEnabled) SolarIcons.CheckCircle else SolarIcons.Warning,
-                                    color = if (isAccessibilityEnabled) semantic.success else semantic.warning,
+                                    color = if (isAccessibilityEnabled) IrisDesign.surfaces.actionStart else IrisDesign.surfaces.actionWarning,
                                     size = 40.dp,
                                     shape = IrisDesign.shapes.xs,
                                 )

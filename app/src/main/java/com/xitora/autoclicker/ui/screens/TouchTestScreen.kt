@@ -54,9 +54,10 @@ import dev.irisui.content.IrisIconTile
 import dev.irisui.content.IrisListItem
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalColorOSHaptics
-import dev.irisui.effects.softShadow
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.touchGlow
 import dev.irisui.navigation.IrisBackButton
 import dev.irisui.navigation.IrisLargeTitleScaffold
@@ -230,19 +231,11 @@ fun TouchTestScreen(
                         }
                     }
 
-                    val padAmbient = Modifier.softShadow(
-                        shape = padShape,
-                        blur = 14.dp,
-                        color = surfaces.shadowAmbient,
-                        offsetY = 4.dp,
-                        cutOut = false,
-                    )
-
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(padHeight)
-                            .then(padAmbient)
+                            .irisCardShadow(padShape, IrisCardElevation.Card)
                             .clip(padShape)
                             .background(surfaces.surfaceBase)
                             .touchGlow(strength = 0.22f, radius = 140.dp)

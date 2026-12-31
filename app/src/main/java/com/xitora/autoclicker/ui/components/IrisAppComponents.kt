@@ -56,10 +56,11 @@ import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.glass
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.irisClickable
-import dev.irisui.effects.softShadow
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
 import kotlinx.coroutines.delay
@@ -170,7 +171,7 @@ fun IrisCompactButton(
     val bgModifier = if (isPrimary) {
         Modifier.background(
             Brush.verticalGradient(
-                listOf(lerp(containerColor, onAccent, 0.04f), lerp(containerColor, onAccent, 0.14f)),
+                listOf(lerp(containerColor, Color.White, 0.03f), lerp(containerColor, Color.Black, 0.06f)),
             ),
         )
     } else {
@@ -318,12 +319,7 @@ fun IrisToastBanner(
             modifier = Modifier
                 .padding(horizontal = spacing.xl)
                 .widthIn(max = 380.dp)
-                .softShadow(
-                    shape = shape,
-                    blur = 18.dp,
-                    color = surfaces.shadowAmbient,
-                    offsetY = 4.dp,
-                )
+                .irisCardShadow(shape = shape, elevation = IrisCardElevation.Overlay)
                 .glass(shape, GlassDefaults.popup())
                 .clip(shape)
                 .irisClickable(onClick = { state.dismiss() }, haptic = null)
@@ -398,7 +394,8 @@ fun IrisEmptyStateCard(
         ) {
             IrisIconTile(
                 icon = icon,
-                color = colors.contentTertiary,
+                color = IrisDesign.surfaces.surfaceElevated,
+                iconTint = colors.contentSecondary,
                 size = 52.dp,
                 shape = IrisDesign.shapes.sm,
             )

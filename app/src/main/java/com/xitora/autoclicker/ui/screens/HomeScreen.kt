@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,6 +71,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
@@ -80,8 +82,10 @@ import dev.irisui.content.IrisSectionHeader
 import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalColorOSHaptics
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.inputs.IrisSearchBar
 import dev.irisui.navigation.IrisChip
 import dev.irisui.navigation.IrisChipRow
@@ -779,7 +783,7 @@ private fun UrgentBriefingCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize(motion.smoothIntSize),
-                    containerColor = if (runtime.isClicking) surfaces.actionStartSoft else surfaces.surfaceBase,
+                    containerColor = surfaces.surfaceBase,
                     glowColor = if (runtime.isClicking) surfaces.actionStart else null,
                 ) {
                     Row(
@@ -834,7 +838,7 @@ private fun UrgentBriefingCard(
             "permission" -> {
                 IrisHeroCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = surfaces.actionWarningSoft,
+                    containerColor = surfaces.surfaceBase,
                     glowColor = surfaces.actionWarning,
                 ) {
                     Row(
@@ -956,7 +960,8 @@ private fun WorkspaceQuickTile(
         onClick = onClick,
         contentPadding = PaddingValues(spacing.sm),
     ) {
-        IrisIconTile(icon = icon, color = tileColor, size = 32.dp, shape = IrisDesign.shapes.xs)
+        val tileColor = modeTileColor(mode)
+        IrisIconTile(icon = icon, color = tileColor, iconTint = adaptiveIconTint(tileColor), size = 32.dp, shape = IrisDesign.shapes.xs)
         Spacer(Modifier.height(spacing.xs))
         IrisText(text = mode.localizedTitle(), style = IrisDesign.type.headline, maxLines = 1)
         IrisText(
@@ -976,6 +981,16 @@ fun modeVisual(mode: ClickMode): Pair<ImageVector, Color> {
         ClickMode.SINGLE -> SolarIcons.SingleTarget to surfaces.modeSingle
         ClickMode.MULTI -> SolarIcons.MultiTarget to surfaces.modeMulti
         ClickMode.SCENARIO -> SolarIcons.Scenario to surfaces.modeScenario
+    }
+}
+
+@Composable
+fun modeTileColor(mode: ClickMode): Color {
+    val surfaces = IrisDesign.surfaces
+    return when (mode) {
+        ClickMode.SINGLE -> surfaces.modeSingleTile
+        ClickMode.MULTI -> surfaces.modeMultiTile
+        ClickMode.SCENARIO -> surfaces.modeScenarioTile
     }
 }
 
@@ -1038,6 +1053,7 @@ private fun MacroPresetSwipeCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .irisCardShadow(cardShape, IrisCardElevation.Card)
             .clip(cardShape),
     ) {
         if (abs(swipeOffset.value) > 4f) {
@@ -1089,7 +1105,10 @@ private fun MacroPresetSwipeCard(
                     longClickHaptic = IrisHaptic.LongPress,
                 )
                 .clip(cardShape)
-                .background(if (isSelected) semantic.accentSoft else surfaces.surfaceBase, cardShape)
+                .background(
+                    if (isSelected) semantic.accentSoft.compositeOver(surfaces.surfaceBase) else surfaces.surfaceBase,
+                    cardShape,
+                )
                 .then(
                     if (!isMultiSelectActive) {
                         Modifier.pointerInput(preset.id, preset.isPinned) {
@@ -1127,9 +1146,11 @@ private fun MacroPresetSwipeCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
+            val presetTileColor = if (isSelected) colors.accent else modeTileColor(preset.mode)
             IrisIconTile(
                 icon = if (isSelected) SolarIcons.Check else modeIcon,
-                color = if (isSelected) colors.accent else modeColor,
+                color = presetTileColor,
+                iconTint = adaptiveIconTint(presetTileColor),
                 size = 44.dp,
                 shape = IrisDesign.shapes.xs,
             )

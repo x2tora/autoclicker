@@ -35,22 +35,15 @@ import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
 
 private fun accentGradient(color: Color) = Brush.verticalGradient(
-    listOf(lerp(color, Color.White, 0.04f), lerp(color, Color.White, 0.16f)),
+    listOf(lerp(color, Color.White, 0.03f), lerp(color, Color.Black, 0.06f)),
 )
 
 /**
- * Fill of the round accent buttons: a slight vertical gradient that gets lighter and more cyan towards the
- * bottom. For the default accent (#1A8CFF) it is exactly the Clock FAB (#27A0FE at the top, #35AFFA at the bottom).
+ * Fill of the round accent buttons: a subtle top-lit sheen that preserves WCAG contrast on every hue.
  */
-internal fun fabGradient(color: Color): Brush {
-    fun shift(dr: Int, dg: Int, db: Int) = Color(
-        red = (color.red + dr / 255f).coerceIn(0f, 1f),
-        green = (color.green + dg / 255f).coerceIn(0f, 1f),
-        blue = (color.blue + db / 255f).coerceIn(0f, 1f),
-        alpha = color.alpha,
-    )
-    return Brush.verticalGradient(listOf(shift(13, 20, -1), shift(27, 35, -5)))
-}
+internal fun fabGradient(color: Color): Brush = Brush.verticalGradient(
+    listOf(lerp(color, Color.White, 0.06f), lerp(color, Color.Black, 0.08f)),
+)
 
 /**
  * Filled accent pill, without any light underneath (ColorOS has none under its large buttons). [glow] is the light that
@@ -301,7 +294,7 @@ fun IrisTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = IrisTheme.colors.accent,
+    color: Color = IrisTheme.colors.accentText,
 ) {
     val shape = IrisTheme.shapes.small
     IrisText(

@@ -16,8 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.TouchMotionDefaults
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.touchMotion
 
@@ -35,6 +37,7 @@ fun IrisCard(
     color: Color = IrisTheme.colors.surface,
     shape: Shape = IrisTheme.shapes.card,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    elevated: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val touchable = if (onClick != null || onLongClick != null) {
@@ -60,11 +63,15 @@ fun IrisCard(
                 highlightIn = TouchMotionDefaults.RowHighlightIn,
                 highlightOut = TouchMotionDefaults.RowHighlightOut,
             )
+            .irisCardShadow(shape = shape, elevation = IrisCardElevation.Card, enabled = elevated)
             .clip(shape)
             .background(color)
             .then(clickMod)
     } else {
-        modifier.clip(shape).background(color)
+        modifier
+            .irisCardShadow(shape = shape, elevation = IrisCardElevation.Card, enabled = elevated)
+            .clip(shape)
+            .background(color)
     }
     Column(touchable.padding(contentPadding), content = content)
 }

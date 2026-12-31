@@ -33,8 +33,10 @@ import dev.irisui.core.IrisIcon
 import dev.irisui.core.IrisIcons
 import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.TouchDragAxes
 import dev.irisui.effects.TouchMotionDefaults
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.touchMotion
 
@@ -168,12 +170,13 @@ fun IrisIconTile(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
     shape: Shape = IrisTheme.shapes.small,
+    iconTint: Color = Color.White,
 ) {
     Box(
         modifier.size(size).clip(shape).background(color),
         contentAlignment = Alignment.Center,
     ) {
-        IrisIcon(icon, null, tint = Color.White, size = size * 0.6f)
+        IrisIcon(icon, null, tint = iconTint, size = size * 0.6f)
     }
 }
 
@@ -197,15 +200,16 @@ fun IrisGroupedList(
     modifier: Modifier = Modifier,
     dividerStart: Dp = 16.dp,
     color: Color = IrisTheme.colors.surface,
+    shape: Shape = IrisTheme.shapes.card,
+    elevated: Boolean = false,
     content: GroupedListScope.() -> Unit,
 ) {
     val scope = GroupedListScope().apply(content)
-    val colors = IrisTheme.colors
-    val cardShape = IrisTheme.shapes.card
     Column(
         modifier
             .fillMaxWidth()
-            .clip(cardShape)
+            .irisCardShadow(shape = shape, elevation = IrisCardElevation.Card, enabled = elevated)
+            .clip(shape)
             .background(color),
     ) {
         scope.items.forEachIndexed { index, item ->

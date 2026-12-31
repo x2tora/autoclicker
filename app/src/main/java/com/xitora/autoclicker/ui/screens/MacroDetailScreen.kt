@@ -68,6 +68,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHairlineGroup
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.iris.irisPressable
 import com.xitora.autoclicker.ui.theme.iris.localizedLabel
 import com.xitora.autoclicker.ui.theme.iris.uiTitle
@@ -357,9 +358,11 @@ fun MacroDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                     modifier = Modifier.weight(1f),
                                 ) {
+                                    val tileColor = modeTileColor(effectiveMode)
                                     IrisIconTile(
                                         icon = modeIcon,
-                                        color = modeColor,
+                                        color = tileColor,
+                                        iconTint = adaptiveIconTint(tileColor),
                                         size = 44.dp,
                                         shape = IrisDesign.shapes.xs,
                                     )
@@ -481,7 +484,8 @@ fun MacroDetailScreen(
                             ) {
                                 IrisIconTile(
                                     icon = SolarIcons.Warning,
-                                    color = semantic.warning,
+                                    color = IrisDesign.surfaces.actionWarning,
+                                    iconTint = adaptiveIconTint(IrisDesign.surfaces.actionWarning),
                                     size = 40.dp,
                                     shape = IrisDesign.shapes.xs,
                                 )
@@ -937,7 +941,7 @@ fun MacroDetailScreen(
                 style = IrisDesign.type.titleLarge,
                 modifier = Modifier.padding(horizontal = spacing.xxs),
             )
-            IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
+            IrisHairlineGroup(containerColor = surfaces.surfaceElevated, showShadow = false) {
                 ScenarioStepType.entries.forEach { stepType ->
                     item {
                         val stepTypeLabel = stepType.localizedLabel()
@@ -1226,7 +1230,7 @@ private fun EditTimingSheetBody(
             repeatDurationUnitSymbol = initialTiming.repeatDurationUnit.symbol,
         )
 
-        IrisHairlineGroup(containerColor = surfaces.surfaceElevated) {
+        IrisHairlineGroup(containerColor = surfaces.surfaceElevated, showShadow = false) {
             item {
                 TimingAntiBotRow(form = form, randomRadiusDp = initialTiming.randomRadiusDp)
             }

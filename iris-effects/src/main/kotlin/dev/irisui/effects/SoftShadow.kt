@@ -3,6 +3,7 @@ package dev.irisui.effects
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.os.Build
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,7 +31,57 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.irisui.core.IrisTheme
 import kotlin.math.ceil
+
+/** Unified shadow elevation tiers for borderless Iris surfaces. */
+enum class IrisCardElevation {
+    Card,
+    Hero,
+    Overlay,
+}
+
+/**
+ * Applies the unified neutral-black Iris drop shadow tuned per theme polarity.
+ * Use [enabled] = false on nested cards inside another card, sheet, or dialog to prevent double shadows.
+ */
+@Composable
+fun Modifier.irisCardShadow(
+    shape: Shape,
+    elevation: IrisCardElevation = IrisCardElevation.Card,
+    enabled: Boolean = true,
+    cutOut: Boolean = true,
+): Modifier {
+    if (!enabled) return this
+    val isDark = IrisTheme.colors.isDark
+    val blur: Dp
+    val offsetY: Dp
+    val alpha: Float
+    when (elevation) {
+        IrisCardElevation.Card -> {
+            blur = 14.dp
+            offsetY = 4.dp
+            alpha = if (isDark) 0.26f else 0.075f
+        }
+        IrisCardElevation.Hero -> {
+            blur = 16.dp
+            offsetY = 5.dp
+            alpha = if (isDark) 0.30f else 0.09f
+        }
+        IrisCardElevation.Overlay -> {
+            blur = 22.dp
+            offsetY = 8.dp
+            alpha = if (isDark) 0.42f else 0.16f
+        }
+    }
+    return this.softShadow(
+        shape = shape,
+        blur = blur,
+        color = Color.Black.copy(alpha = alpha),
+        offsetY = offsetY,
+        cutOut = cutOut,
+    )
+}
 
 /**
  * A soft drop shadow that looks the same on every Android version from 26 on.

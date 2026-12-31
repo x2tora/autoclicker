@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.xitora.autoclicker.R
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -69,20 +70,30 @@ data class IrisSurfacePalette(
     val modeMultiSoft: Color,
     val modeScenario: Color,
     val modeScenarioSoft: Color,
+    val modeSingleTile: Color = modeSingle,
+    val modeMultiTile: Color = modeMulti,
+    val modeScenarioTile: Color = modeScenario,
     val qrPaper: Color = Color(0xFFFFFFFF),
     val qrInk: Color = Color(0xFF000000),
 )
 
+/** Picks dark ink or white glyph so any icon tile background stays crisp across themes. */
+fun adaptiveIconTint(background: Color): Color =
+    if (background.luminance() > 0.36f) Color(0xFF141222) else Color.White
+
 internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = false): IrisSurfacePalette {
     val isDark = iris.isDark
-    val success = if (isDark) Color(0xFF32D74B) else Color(0xFF28A745)
-    val warning = if (isDark) Color(0xFFFF9F0A) else Color(0xFFB45309)
-    val actionStart = if (isDark) Color(0xFF20B263) else Color(0xFF1A9853)
-    val actionWarning = if (isDark) Color(0xFFE58A00) else Color(0xFFB45309)
-    val modeSingle = iris.accent
-    val modeMulti = if (isDark) Color(0xFFFF9F0A) else Color(0xFFB45309)
-    val modeScenario = if (isDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
-    val softAlpha = if (isDark) 0.18f else 0.10f
+    val success = if (isDark) Color(0xFF4ADE80) else Color(0xFF127337)
+    val warning = if (isDark) Color(0xFFFFB74D) else Color(0xFF9A4400)
+    val actionStart = Color(0xFF127A3B)
+    val actionWarning = Color(0xFFB04E00)
+    val modeSingle = iris.accentText
+    val modeMulti = if (isDark) Color(0xFFFFB74D) else Color(0xFF9A4400)
+    val modeScenario = if (isDark) Color(0xFF56DFEE) else Color(0xFF0B6982)
+    val modeSingleTile = iris.accent
+    val modeMultiTile = if (isDark) Color(0xFFF59E0B) else Color(0xFFC25800)
+    val modeScenarioTile = if (isDark) Color(0xFF22D3EE) else Color(0xFF0E7490)
+    val softAlpha = if (isDark) 0.18f else 0.12f
     return IrisSurfacePalette(
         isDark = isDark,
         canvas = iris.background,
@@ -118,19 +129,15 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = fal
         },
         heroGradientTop = when {
             !isDark -> Color(0xFFFFFFFF)
-            amoledBlack -> Color(0xFF1B172C)
-            else -> Color(0xFF1F1B33)
+            amoledBlack -> Color(0xFF211D35)
+            else -> Color(0xFF221E38)
         },
         heroGradientBottom = when {
-            !isDark -> Color(0xFFF5F3FE)
-            amoledBlack -> Color(0xFF0C0A14)
-            else -> Color(0xFF131120)
+            !isDark -> Color(0xFFFAF9FE)
+            amoledBlack -> Color(0xFF161424)
+            else -> Color(0xFF161425)
         },
-        shadowAmbient = when {
-            !isDark -> Color(0x16000000)
-            amoledBlack -> Color(0x5C000000)
-            else -> Color(0x4D000000)
-        },
+        shadowAmbient = if (!isDark) Color(0x14000000) else Color(0x45000000),
         shimmerBase = when {
             !isDark -> Color(0xFFEAE7F5)
             amoledBlack -> Color(0xFF161324)
@@ -152,11 +159,14 @@ internal fun irisSurfacePaletteFrom(iris: IrisColors, amoledBlack: Boolean = fal
         actionWarning = actionWarning,
         actionWarningSoft = actionWarning.copy(alpha = softAlpha),
         modeSingle = modeSingle,
-        modeSingleSoft = modeSingle.copy(alpha = softAlpha),
+        modeSingleSoft = iris.accent.copy(alpha = softAlpha),
         modeMulti = modeMulti,
-        modeMultiSoft = modeMulti.copy(alpha = softAlpha),
+        modeMultiSoft = modeMultiTile.copy(alpha = softAlpha),
         modeScenario = modeScenario,
-        modeScenarioSoft = modeScenario.copy(alpha = softAlpha),
+        modeScenarioSoft = modeScenarioTile.copy(alpha = softAlpha),
+        modeSingleTile = modeSingleTile,
+        modeMultiTile = modeMultiTile,
+        modeScenarioTile = modeScenarioTile,
     )
 }
 

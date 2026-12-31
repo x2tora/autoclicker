@@ -58,6 +58,7 @@ import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
 import com.xitora.autoclicker.ui.theme.iris.IrisStaggeredItem
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.iris.titleRes
 import dev.irisui.buttons.IconButtonStyle
@@ -541,7 +542,7 @@ private fun SixMonthBarChartCard(
                                 .background(
                                     when {
                                         isSelected -> colors.accent
-                                        point.runCount > 0 -> colors.accent.copy(alpha = 0.42f)
+                                        point.runCount > 0 -> colors.accent.copy(alpha = if (IrisDesign.surfaces.isDark) 0.56f else 0.48f)
                                         else -> surfaces.dividerSoft
                                     },
                                 ),
@@ -739,6 +740,7 @@ private fun SummaryMetricChip(
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = IrisDesign.shapes.sm,
         containerColor = surfaces.surfaceElevated,
+        showShadow = false,
         contentPadding = PaddingValues(horizontal = IrisDesign.spacing.sm, vertical = IrisDesign.spacing.xs),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -766,9 +768,11 @@ private fun HistoryRunCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
+            val tileColor = modeTileColor(run.mode)
             IrisIconTile(
                 icon = modeIcon,
-                color = modeColor,
+                color = tileColor,
+                iconTint = adaptiveIconTint(tileColor),
                 size = 38.dp,
                 shape = IrisDesign.shapes.xs,
             )

@@ -136,8 +136,6 @@ fun IrisBottomSheet(
                     .pointerInput(Unit) { detectTapGestures { onDismissRequest() } },
             )
             if (floatingCard) {
-                val topRim = Color.White.copy(alpha = if (colors.isDark) 0.22f else 0.82f)
-                val bottomRim = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
                 val cardShadowColor = Color.Black.copy(alpha = if (colors.isDark) 0.48f else 0.18f)
                 Box(
                     Modifier
@@ -270,6 +268,13 @@ fun IrisBottomSheet(
                                 val h = if (sheetHeight.value > 0f) sheetHeight.value else 2400f
                                 translationY = (1f - transition.progress.value) * h + dragOffset.value
                             }
+                            .softShadow(
+                                shape = cardShape,
+                                blur = 20.dp,
+                                color = Color.Black.copy(alpha = if (colors.isDark) 0.36f else 0.12f),
+                                offsetY = (-6).dp,
+                                cutOut = true,
+                            )
                             .pointerInput(floatingCard) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)

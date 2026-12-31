@@ -58,21 +58,21 @@ object ShareCardGenerator {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val bgCanvas = if (isDark) Color.parseColor("#0B0A14") else Color.parseColor("#F4F3FA")
-        val bgCard = if (isDark) Color.parseColor("#141222") else Color.parseColor("#FFFFFF")
+        val bgCanvas = if (isDark) Color.parseColor("#0B0A14") else Color.parseColor("#F2F1F8")
+        val bgCard = if (isDark) Color.parseColor("#161425") else Color.parseColor("#FFFFFF")
         val bgSub = if (isDark) Color.parseColor("#25213B") else Color.parseColor("#EAE7F5")
         val borderCol = if (isDark) Color.parseColor("#24FFFFFF") else Color.parseColor("#0F000000")
-        val textPrimary = if (isDark) Color.parseColor("#E6FFFFFF") else Color.parseColor("#E6000000")
-        val textSecondary = if (isDark) Color.parseColor("#8AFFFFFF") else Color.parseColor("#8A000000")
-        val textTertiary = if (isDark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#42000000")
-        val brand = if (isDark) Color.parseColor("#7A5AF8") else Color.parseColor("#6038FF")
-        val brandSoft = if (isDark) Color.parseColor("#2E7A5AF8") else Color.parseColor("#1A6038FF")
-        val onBrandSoft = if (isDark) Color.parseColor("#A892FF") else Color.parseColor("#522CE8")
+        val textPrimary = if (isDark) Color.parseColor("#EBFFFFFF") else Color.parseColor("#E6000000")
+        val textSecondary = if (isDark) Color.parseColor("#94FFFFFF") else Color.parseColor("#9E000000")
+        val textTertiary = if (isDark) Color.parseColor("#80FFFFFF") else Color.parseColor("#8C000000")
+        val brand = if (isDark) Color.parseColor("#6B4AEF") else Color.parseColor("#6038FF")
+        val brandSoft = if (isDark) Color.parseColor("#2E6B4AEF") else Color.parseColor("#1A6038FF")
+        val onBrandSoft = if (isDark) Color.parseColor("#AE99FF") else Color.parseColor("#522CE8")
 
         val modeColor = when (preset.mode) {
-            ClickMode.SINGLE -> brand
-            ClickMode.MULTI -> if (isDark) Color.parseColor("#FF9F0A") else Color.parseColor("#E07C00")
-            ClickMode.SCENARIO -> if (isDark) Color.parseColor("#22D3EE") else Color.parseColor("#0891B2")
+            ClickMode.SINGLE -> onBrandSoft
+            ClickMode.MULTI -> if (isDark) Color.parseColor("#FFB74D") else Color.parseColor("#9A4400")
+            ClickMode.SCENARIO -> if (isDark) Color.parseColor("#56DFEE") else Color.parseColor("#0B6982")
         }
 
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

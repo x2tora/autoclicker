@@ -32,9 +32,11 @@ import dev.irisui.core.IrisText
 import dev.irisui.core.IrisTheme
 import dev.irisui.effects.Backdrop
 import dev.irisui.effects.GlassDefaults
+import dev.irisui.effects.IrisCardElevation
 import dev.irisui.effects.IrisHaptic
 import dev.irisui.effects.LocalBackdrop
 import dev.irisui.effects.glass
+import dev.irisui.effects.irisCardShadow
 import dev.irisui.effects.irisClickable
 import dev.irisui.effects.touchGlow
 import dev.irisui.effects.touchMotion
@@ -96,6 +98,7 @@ fun IrisFloatingToolbar(
                 .width(ItemWidth * slots + ToolbarInset * 2)
                 .height(56.dp)
                 .touchMotion(shape = shape, yieldToConsumers = false, highlightAlpha = 0f)
+                .irisCardShadow(shape, IrisCardElevation.Overlay)
                 .glass(shape, GlassDefaults.bottomBar(), backdrop)
                 .clip(shape)
                 .touchGlow(strength = 0.135f, radius = 140.dp)

@@ -48,6 +48,7 @@ import com.xitora.autoclicker.ui.icons.SolarIcons
 import com.xitora.autoclicker.ui.theme.iris.IrisContainerCard
 import com.xitora.autoclicker.ui.theme.iris.IrisDesign
 import com.xitora.autoclicker.ui.theme.iris.IrisHeroCard
+import com.xitora.autoclicker.ui.theme.iris.adaptiveIconTint
 import com.xitora.autoclicker.ui.theme.iris.localizedDescription
 import com.xitora.autoclicker.ui.theme.iris.localizedTitle
 import com.xitora.autoclicker.ui.theme.rememberAppSemanticColors
@@ -149,7 +150,7 @@ fun OnboardingScreen(
                     val active = pagerState.currentPage == idx
                     val dotWidth by animateDpAsState(if (active) 24.dp else 8.dp, label = "dotW_$idx")
                     val dotColor by animateColorAsState(
-                        if (active) colors.accent else surfaces.hairlineStrong,
+                        if (active) colors.accent else colors.switchTrackOff,
                         label = "dotC_$idx",
                     )
                     Box(
@@ -241,9 +242,11 @@ private fun OnboardingStepModes() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
+                    val tileColor = modeTileColor(mode)
                     IrisIconTile(
                         icon = icon,
-                        color = tint,
+                        color = tileColor,
+                        iconTint = adaptiveIconTint(tileColor),
                         size = 46.dp,
                         shape = IrisDesign.shapes.sm,
                     )
@@ -317,9 +320,11 @@ private fun OnboardingStepPermissions(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
+                val accTileColor = if (isAccessibilityEnabled) surfaces.actionStart else surfaces.actionWarning
                 IrisIconTile(
                     icon = if (isAccessibilityEnabled) SolarIcons.CheckCircle else SolarIcons.Warning,
-                    color = if (isAccessibilityEnabled) semantic.success else semantic.warning,
+                    color = accTileColor,
+                    iconTint = adaptiveIconTint(accTileColor),
                     size = 42.dp,
                     shape = IrisDesign.shapes.xs,
                 )
@@ -357,9 +362,11 @@ private fun OnboardingStepPermissions(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
+                val batTileColor = if (isIgnoringBattery) surfaces.actionStart else colors.accent
                 IrisIconTile(
                     icon = if (isIgnoringBattery) SolarIcons.CheckCircle else SolarIcons.Settings,
-                    color = if (isIgnoringBattery) semantic.success else colors.accent,
+                    color = batTileColor,
+                    iconTint = adaptiveIconTint(batTileColor),
                     size = 42.dp,
                     shape = IrisDesign.shapes.xs,
                 )
@@ -453,7 +460,8 @@ private fun OnboardingStepQuickPreset(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
-                    IrisIconTile(icon = icon, color = tint, size = 44.dp, shape = IrisDesign.shapes.sm)
+                    val tileColor = modeTileColor(mode)
+                    IrisIconTile(icon = icon, color = tileColor, iconTint = adaptiveIconTint(tileColor), size = 44.dp, shape = IrisDesign.shapes.sm)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         IrisText(text = presetName, style = IrisDesign.type.headline)
                         IrisText(
